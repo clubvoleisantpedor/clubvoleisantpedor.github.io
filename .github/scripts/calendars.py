@@ -209,9 +209,7 @@ def main():
     if not (email and password):
         print("Calendars not configured yet (service account secrets missing): nothing to do.")
         return 0
-    auth = W.http("POST", "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + W.API_KEY,
-                  {"email": email, "password": password, "returnSecureToken": True})
-    token = auth["idToken"]
+    token = W.sign_in(email.strip(), password.strip())
     n = build(W.list_all("agenda", token), W.list_all("amistosos", token), OUT)
     print("calendar files changed: %d" % n)
     return 0

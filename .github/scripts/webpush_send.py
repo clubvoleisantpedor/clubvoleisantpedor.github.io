@@ -274,16 +274,40 @@ def list_all(coll, token):
             return out
 
 
+def sign_in(email, password):
+    """The service account's id token. On failure, says why in plain words (Firebase's error code,
+    never the secrets) instead of a bare «HTTP Error 400»."""
+    try:
+        return http("POST", "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + API_KEY,
+                    {"email": email, "password": password, "returnSecureToken": True})["idToken"]
+    except urllib.error.HTTPError as e:
+        try:
+            code = json.loads(e.read().decode()).get("error", {}).get("message", "")
+        except Exception:
+            code = ""
+        hint = {
+            "INVALID_LOGIN_CREDENTIALS": "the e-mail or the password of the secrets do not match the Firebase user",
+            "INVALID_PASSWORD": "the password secret does not match the Firebase user",
+            "EMAIL_NOT_FOUND": "there is no Firebase user with that e-mail (Authentication > Users)",
+            "INVALID_EMAIL": "the e-mail secret is not a valid address",
+            "USER_DISABLED": "the Firebase user is disabled",
+            "OPERATION_NOT_ALLOWED": "the Email/Password sign-in method is off (Authentication > Sign-in method)",
+            "PASSWORD_LOGIN_DISABLED": "the Email/Password sign-in method is off (Authentication > Sign-in method)",
+        }.get(code.split(" ")[0], "")
+        print("Firebase sign-in failed: HTTP %d %s%s" % (e.code, code or "(no code)", (" — " + hint) if hint else ""))
+        raise SystemExit(1)
+
+
 def main():
-    email, password = os.environ.get("WEBPUSH_SERVICE_EMAIL"), os.environ.get("WEBPUSH_SERVICE_PASSWORD")
-    vapid = os.environ.get("VAPID_PRIVATE_KEY")
+    # secrets pasted with a space or a line break at the end still work
+    email = (os.environ.get("WEBPUSH_SERVICE_EMAIL") or "").strip()
+    password = (os.environ.get("WEBPUSH_SERVICE_PASSWORD") or "").strip()
+    vapid = (os.environ.get("VAPID_PRIVATE_KEY") or "").strip()
     if not (email and password and vapid):
         print("Web push not configured yet (secrets missing): nothing to do.")
         return 0
     subject = os.environ.get("VAPID_SUBJECT") or "mailto:voleisantpedor@hotmail.com"
-    auth = http("POST", "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + API_KEY,
-                {"email": email, "password": password, "returnSecureToken": True})
-    token = auth["idToken"]
+    token = sign_in(email, password)
     try:
         state = doc(http("GET", BASE + "/config/webpush", token=token))
     except urllib.error.HTTPError as e:
