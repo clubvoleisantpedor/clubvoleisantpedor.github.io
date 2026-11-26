@@ -15,7 +15,7 @@
   VSP.CLUB_ID = 206572812;
   VSP.SEASON = "2627";
   /** Web version = the service worker cache name: keep it in sync by hand with CACHE in sw.js. */
-  VSP.WEB_VERSION = "vsp-v31";
+  VSP.WEB_VERSION = "vsp-v32";
 
   // ---------- teams (ClubConfig.ALL_TEAMS, same order and names as the app)
   function sq(list) { return list.map(function (x) { return { nom: x[0], rol: x[1], dorsal: "" }; }); }
@@ -168,11 +168,11 @@
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
     return k || "sense-nom";
   };
-  VSP.toast = function (msg) {
+  VSP.toast = function (msg, ms) {
     var t = $("toast"); if (!t) return;
     t.textContent = msg; t.hidden = false; t.classList.add("on");
     clearTimeout(VSP._toast);
-    VSP._toast = setTimeout(function () { t.classList.remove("on"); t.hidden = true; }, 3500);
+    VSP._toast = setTimeout(function () { t.classList.remove("on"); t.hidden = true; }, ms || 3500);
   };
   VSP.getJson = function (url, opts) {
     return fetch(url, opts).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });

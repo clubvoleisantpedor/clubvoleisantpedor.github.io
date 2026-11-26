@@ -24,7 +24,7 @@ import urllib.request
 API_KEY = os.environ.get("FIREBASE_API_KEY", "AIzaSyAfdF-SxBI89qHnq_Ke2jCki_HnXosBxoY")   # public web key (same as js/core.js)
 PROJECT = "volei-santpedor-eaa1d"
 BASE = "https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents" % PROJECT
-SITE = "https://dpericas.github.io"
+SITE = "https://clubvoleisantpedor.github.io"
 KEEP = 600   # ids remembered per kind
 TEAMS = {3629: "Sènior Femení", 4578: "Sènior Masculí", -3: "Màsters Mixt", 3630: "Juvenil Femení V",
          3631: "Juvenil Femení N", 3632: "Cadet Femení V", 3633: "Cadet Femení N", 3634: "Infantil Femení V",

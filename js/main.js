@@ -109,6 +109,12 @@
   VSP.initLive();
   if (VSP.initPush) VSP.initPush();
 
+  // 🏠 just arrived from the old address (js/mudanca.js): say so once, and what must be done again here
+  if (VSP.store("mudanca_done") && !VSP.store("mudanca_seen")) {
+    VSP.store("mudanca_seen", "1");
+    setTimeout(function () { VSP.toast(VSP.t("mud.welcome"), 9000); }, 1200);
+  }
+
   VSP.loaded = VSP.load().then(function (d) {
     VSP.renderBanner();
     VSP.setupMatches(d.agenda, d.amistosos, d.convocatories);
@@ -154,7 +160,7 @@
 
   // latest Android app version
   function code(tag) { var m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(tag); return m ? (+m[1]) * 10000 + (+m[2]) * 100 + (+m[3]) : -1; }
-  if (!ios) VSP.getJson("https://api.github.com/repos/dpericas/voleimanagerV/tags?per_page=100").then(function (tags) {
+  if (!ios) VSP.getJson("https://api.github.com/repos/clubvoleisantpedor/voleimanagerV/tags?per_page=100").then(function (tags) {
     var best = tags.map(function (t) { return t.name; }).filter(function (n) { return code(n) >= 0; })
       .sort(function (a, b) { return code(b) - code(a); })[0];
     if (best) $("ver").textContent = VSP.t("main.version", best.replace(/^v/, ""));

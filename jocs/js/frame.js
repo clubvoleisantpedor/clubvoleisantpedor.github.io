@@ -12,7 +12,7 @@
   var VSP = window.VSP, P = VSPG.progress, esc = VSP.esc, t = VSPG.t, th = VSPG.th;
 
   VSPG.COLORS = { green: "#1E8C34", dark: "#0D3B1E", accent: "#B9F6C0", black: "#1C211E", white: "#fff" };
-  VSPG.SITE_URL = "https://dpericas.github.io/jocs/";
+  VSPG.SITE_URL = "https://clubvoleisantpedor.github.io/jocs/";
 
   // ---------------------------------------------------------------- registry
 

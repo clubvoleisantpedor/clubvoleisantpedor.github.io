@@ -1,7 +1,7 @@
 # Contingut del club per a l'app
 
-L'app del Vòlei Santpedor llegeix aquests fitxers de `https://dpericas.github.io/club/`.
-Per canviar-los no cal tocar l'app: s'editen a GitHub (repositori `dpericas.github.io`,
+L'app del Vòlei Santpedor llegeix aquests fitxers de `https://clubvoleisantpedor.github.io/club/`.
+Per canviar-los no cal tocar l'app: s'editen a GitHub (repositori `clubvoleisantpedor.github.io`,
 carpeta `club/`, botó del llapis ✏️ i "Commit changes"). L'app els torna a llegir en obrir
 la pestanya **Club** (o amb el botó d'actualitzar). Comproveu que el JSON és vàlid
 (cometes dobles, comes entre elements, sense coma després de l'últim): https://jsonlint.com

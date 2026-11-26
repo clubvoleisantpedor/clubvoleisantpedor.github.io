@@ -19,7 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import webpush_send as W   # noqa: E402  (Firestore REST helpers and the team names)
 
-SITE = os.environ.get("SITE", "https://dpericas.github.io")
+SITE = os.environ.get("SITE", "https://clubvoleisantpedor.github.io")
 OUT = os.environ.get("CAL_DIR", "cal")
 VTIMEZONE = "\r\n".join([
     "BEGIN:VTIMEZONE", "TZID:Europe/Madrid",
