@@ -50,7 +50,7 @@
   <div class="card video" id="video">
     <h2>🎬 Coneix l’app</h2>
     <video id="film" controls playsinline preload="none" poster="video/coneix-app.jpg">
-      <source src="video/coneix-app.mp4" type="video/mp4">
+      <source src="video/coneix-app.mp4?v=2" type="video/mp4">
       <track kind="subtitles" srclang="ca" label="Català" src="video/coneix-app.ca.vtt">
     </video>
     <p class="muted">La Pili t’ensenya en un minut i mig què fa l’app: equips, agenda, directes, avisos i molt més.</p>
@@ -60,7 +60,7 @@
     (function () {
       var v = document.getElementById("film");
       if (v && window.matchMedia && matchMedia("(max-width: 600px) and (orientation: portrait)").matches) {
-        v.querySelector("source").src = "video/coneix-app-vertical.mp4"; v.load();
+        v.querySelector("source").src = "video/coneix-app-vertical.mp4?v=2"; v.load();
       }
     })();
   </script>
