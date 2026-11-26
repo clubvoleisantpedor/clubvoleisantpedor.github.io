@@ -1,0 +1,218 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Club Volei Santpedor//Calendari//CA
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Vòlei Santpedor · Juvenil Femení V
+X-WR-TIMEZONE:Europe/Madrid
+X-WR-CALDESC:Partits del Juvenil Femení V (Club Vòlei Santpedor). S'actu
+ alitza sol.
+REFRESH-INTERVAL;VALUE=DURATION:PT6H
+X-PUBLISHED-TTL:PT6H
+BEGIN:VTIMEZONE
+TZID:Europe/Madrid
+BEGIN:DAYLIGHT
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+TZNAME:CEST
+DTSTART:19700329T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+TZNAME:CET
+DTSTART:19701025T030000
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:89776@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20260927T160000
+DTEND;TZID=Europe/Madrid:20260927T180000
+SUMMARY:🏐 Juvenil Femení V: Volei Sant Fruitos Blanc – Santpedor V (
+ 3-1)
+DESCRIPTION:Jornada 1 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A fora\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/89776
+LOCATION:Pavello Municipal Sant Fruitos de Bages - Pista 3\, CARR. DE LES 
+ BRUCARDES\, S/N\, 08272 SANT FRUITóS DE BAGES\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/89776
+END:VEVENT
+BEGIN:VEVENT
+UID:89780@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261003T111500
+DTEND;TZID=Europe/Madrid:20261003T131500
+SUMMARY:🏐 Juvenil Femení V: Santpedor V – AE Volei Manresa Taronja (
+ 3-0)
+DESCRIPTION:Jornada 2 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A casa\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/89780
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/89780
+END:VEVENT
+BEGIN:VEVENT
+UID:89784@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261017T200000
+DTEND;TZID=Europe/Madrid:20261017T220000
+SUMMARY:🏐 Juvenil Femení V: Igualada V.c. Juvenil Femeni 2 – Santped
+ or V (3-1)
+DESCRIPTION:Jornada 3 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A fora\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/89784
+LOCATION:Complex Esportiu les Comes Pista 2\, CARRER DE CARLES RIBA\, 68\,
+  08700 IGUALADA\, BARCELONA\, ESPANYA
+URL:https://clubvoleisantpedor.github.io/#partit/89784
+END:VEVENT
+BEGIN:VEVENT
+UID:89788@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261024T120000
+DTEND;TZID=Europe/Madrid:20261024T140000
+SUMMARY:🏐 Juvenil Femení V: Santpedor V – La Torre de Claramunt VC J
+ FB (3-0)
+DESCRIPTION:Jornada 4 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A casa\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/89788
+LOCATION:Pavelló Rafa Martínez - Pista 2\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/89788
+END:VEVENT
+BEGIN:VEVENT
+UID:89792@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261107T173000
+DTEND;TZID=Europe/Madrid:20261107T193000
+SUMMARY:🏐 Juvenil Femení V: Cecell Blanc – Santpedor V (3-0)
+DESCRIPTION:Jornada 5 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A fora\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/89792
+LOCATION:Pavelló Joan Oró - Pista 3\, CAMI DE RUFEA\, 25194\, LéRIDA\, 
+ ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/89792
+END:VEVENT
+BEGIN:VEVENT
+UID:89796@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261114T111500
+DTEND;TZID=Europe/Madrid:20261114T131500
+SUMMARY:🏐 Juvenil Femení V: Santpedor V – Saga Volei Solsona (3-0)
+DESCRIPTION:Jornada 6 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A casa\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/89796
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/89796
+END:VEVENT
+BEGIN:VEVENT
+UID:89800@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261121T180000
+DTEND;TZID=Europe/Madrid:20261121T200000
+SUMMARY:🏐 Juvenil Femení V: Alpicat Volei Vermell – Santpedor V (3-2
+ )
+DESCRIPTION:Jornada 7 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A fora\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/89800
+LOCATION:Pavelló Municipal Antoni Roure Vila - Pista Central\, AV. DEL PA
+ RC\, 25110 ALPICAT\, LLEIDA\, ESPANYA
+URL:https://clubvoleisantpedor.github.io/#partit/89800
+END:VEVENT
+BEGIN:VEVENT
+UID:89804@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261128T111500
+DTEND;TZID=Europe/Madrid:20261128T131500
+SUMMARY:🏐 Juvenil Femení V: Santpedor V – Volei Sant Fruitos Blanc
+DESCRIPTION:Jornada 8 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A casa\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/89804
+LOCATION:Pavelló Rafa Martínez - Pista 2\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/89804
+END:VEVENT
+BEGIN:VEVENT
+UID:89808@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20261213
+DTEND;VALUE=DATE:20261214
+SUMMARY:🏐 Juvenil Femení V: AE Volei Manresa Taronja – Santpedor V 
+ · hora per confirmar
+DESCRIPTION:Jornada 9 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A fora\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/89808
+LOCATION:Ateneu les Bases - Pista 3\, CARRER DELS CINTAIRES\, 32\, 08241 M
+ ANRESA\, BARCELONA\, ESPANYA
+URL:https://clubvoleisantpedor.github.io/#partit/89808
+END:VEVENT
+BEGIN:VEVENT
+UID:89812@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20261220
+DTEND;VALUE=DATE:20261221
+SUMMARY:🏐 Juvenil Femení V: Santpedor V – Igualada V.c. Juvenil Feme
+ ni 2 · hora per confirmar
+DESCRIPTION:Jornada 10 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A casa
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/89812
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/89812
+END:VEVENT
+BEGIN:VEVENT
+UID:89816@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270110
+DTEND;VALUE=DATE:20270111
+SUMMARY:🏐 Juvenil Femení V: La Torre de Claramunt VC JFB – Santpedor
+  V · hora per confirmar
+DESCRIPTION:Jornada 11 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A fora
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/89816
+URL:https://clubvoleisantpedor.github.io/#partit/89816
+END:VEVENT
+BEGIN:VEVENT
+UID:89820@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270117
+DTEND;VALUE=DATE:20270118
+SUMMARY:🏐 Juvenil Femení V: Santpedor V – Cecell Blanc · hora per c
+ onfirmar
+DESCRIPTION:Jornada 12 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A casa
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/89820
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/89820
+END:VEVENT
+BEGIN:VEVENT
+UID:89824@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270124
+DTEND;VALUE=DATE:20270125
+SUMMARY:🏐 Juvenil Femení V: Saga Volei Solsona – Santpedor V · hora
+  per confirmar
+DESCRIPTION:Jornada 13 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A fora
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/89824
+URL:https://clubvoleisantpedor.github.io/#partit/89824
+END:VEVENT
+BEGIN:VEVENT
+UID:89828@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270131
+DTEND;VALUE=DATE:20270201
+SUMMARY:🏐 Juvenil Femení V: Santpedor V – Alpicat Volei Vermell · h
+ ora per confirmar
+DESCRIPTION:Jornada 14 · CAMPIONAT DE CATALUNYA 4a DIV. JUV FEM · A casa
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/89828
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/89828
+END:VEVENT
+END:VCALENDAR

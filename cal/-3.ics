@@ -1,0 +1,51 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Club Volei Santpedor//Calendari//CA
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Vòlei Santpedor · Màsters Mixt
+X-WR-TIMEZONE:Europe/Madrid
+X-WR-CALDESC:Partits del Màsters Mixt (Club Vòlei Santpedor). S'actualit
+ za sol.
+REFRESH-INTERVAL;VALUE=DURATION:PT6H
+X-PUBLISHED-TTL:PT6H
+BEGIN:VTIMEZONE
+TZID:Europe/Madrid
+BEGIN:DAYLIGHT
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+TZNAME:CEST
+DTSTART:19700329T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+TZNAME:CET
+DTSTART:19701025T030000
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:-1486131191@voleisantpedor
+DTSTAMP:20261119T104831Z
+DTSTART;TZID=Europe/Madrid:20261128T180000
+DTEND;TZID=Europe/Madrid:20261128T200000
+SUMMARY:🏐 Màsters Mixt: Avinyó – Santpedor Màsters Mixt
+DESCRIPTION:Amistós · A fora\nConvocatòria\, com arribar-hi i cotxes: h
+ ttps://clubvoleisantpedor.github.io/#partit/-1486131191
+LOCATION:Pavelló Municipal d'Avinyó\, indústria 9
+URL:https://clubvoleisantpedor.github.io/#partit/-1486131191
+END:VEVENT
+BEGIN:VEVENT
+UID:-992881007@voleisantpedor
+DTSTAMP:20261119T104903Z
+DTSTART;TZID=Europe/Madrid:20261208T090000
+DTEND;TZID=Europe/Madrid:20261208T110000
+SUMMARY:🏐 Màsters Mixt: Sant Fruitós – Santpedor Màsters Mixt
+DESCRIPTION:Torneig Santes Fruites · A fora\nConvocatòria\, com arribar-
+ hi i cotxes: https://clubvoleisantpedor.github.io/#partit/-992881007
+LOCATION:Pavelló Municipal Sant Fruitós de Bages
+URL:https://clubvoleisantpedor.github.io/#partit/-992881007
+END:VEVENT
+END:VCALENDAR

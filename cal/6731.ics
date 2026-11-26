@@ -1,0 +1,162 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Club Volei Santpedor//Calendari//CA
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Vòlei Santpedor · Aleví Femení
+X-WR-TIMEZONE:Europe/Madrid
+X-WR-CALDESC:Partits del Aleví Femení (Club Vòlei Santpedor). S'actuali
+ tza sol.
+REFRESH-INTERVAL;VALUE=DURATION:PT6H
+X-PUBLISHED-TTL:PT6H
+BEGIN:VTIMEZONE
+TZID:Europe/Madrid
+BEGIN:DAYLIGHT
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+TZNAME:CEST
+DTSTART:19700329T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+TZNAME:CET
+DTSTART:19701025T030000
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:95689@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261010T124000
+DTEND;TZID=Europe/Madrid:20261010T144000
+SUMMARY:🏐 Aleví Femení: Santpedor – DSV Sant Cugat Rosa (0-5)
+DESCRIPTION:Jornada 1 · CAMPIONAT DE CATALUNYA ALEVÍ (3X3) · A casa\nCo
+ nvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.github.
+ io/#partit/95689
+LOCATION:Mar Bella 7\, AV. DEL LITORAL\, 86\, SANT MARTí\, 08005 BARCELON
+ A\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/95689
+END:VEVENT
+BEGIN:VEVENT
+UID:95693@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261017T110000
+DTEND;TZID=Europe/Madrid:20261017T130000
+SUMMARY:🏐 Aleví Femení: Club. Volei la Palma Negre – Santpedor (1-4
+ )
+DESCRIPTION:Jornada 2 · CAMPIONAT DE CATALUNYA ALEVÍ (3X3) · A fora\nCo
+ nvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.github.
+ io/#partit/95693
+LOCATION:Poliesportiu Municipal la Palma de Cervelló - Pista 1\, CARRER D
+ EL CANIGó\, 9\, 08756 LA PALMA DE CERVELLó\, BARCELONA\, ESPANYA
+URL:https://clubvoleisantpedor.github.io/#partit/95693
+END:VEVENT
+BEGIN:VEVENT
+UID:95695@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261024T104500
+DTEND;TZID=Europe/Madrid:20261024T124500
+SUMMARY:🏐 Aleví Femení: Santpedor – AE Volei Manresa Blanc (4-1)
+DESCRIPTION:Jornada 3 · CAMPIONAT DE CATALUNYA ALEVÍ (3X3) · A casa\nCo
+ nvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.github.
+ io/#partit/95695
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/95695
+END:VEVENT
+BEGIN:VEVENT
+UID:95700@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261107T100000
+DTEND;TZID=Europe/Madrid:20261107T120000
+SUMMARY:🏐 Aleví Femení: Santpedor – CE Hortons AB (0-5)
+DESCRIPTION:Jornada 4 · CAMPIONAT DE CATALUNYA ALEVÍ (3X3) · A casa\nCo
+ nvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.github.
+ io/#partit/95700
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/95700
+END:VEVENT
+BEGIN:VEVENT
+UID:95703@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261114T104500
+DTEND;TZID=Europe/Madrid:20261114T124500
+SUMMARY:🏐 Aleví Femení: Volei Molins Negre – Santpedor (1-4)
+DESCRIPTION:Jornada 5 · CAMPIONAT DE CATALUNYA ALEVÍ (3X3) · A fora\nCo
+ nvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.github.
+ io/#partit/95703
+LOCATION:Poliesportiu Municipal de Molins de Rei - Pista 3\, CARRER DE SAN
+ T ANTONI MARIA CLARET\, 1 BIS\, 08750 MOLINS DE REI\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/95703
+END:VEVENT
+BEGIN:VEVENT
+UID:95704@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261128T103000
+DTEND;TZID=Europe/Madrid:20261128T123000
+SUMMARY:🏐 Aleví Femení: DSV Sant Cugat Rosa – Santpedor
+DESCRIPTION:Jornada 6 · CAMPIONAT DE CATALUNYA ALEVÍ (3X3) · A fora\nCo
+ nvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.github.
+ io/#partit/95704
+LOCATION:Valldoreix 1\, ESCOLA JAUME FERRAN I CLUA\, 08197 VALLDOREIX\, BA
+ RCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/95704
+END:VEVENT
+BEGIN:VEVENT
+UID:95708@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20261213
+DTEND;VALUE=DATE:20261214
+SUMMARY:🏐 Aleví Femení: Santpedor – Club. Volei la Palma Negre · h
+ ora per confirmar
+DESCRIPTION:Jornada 7 · CAMPIONAT DE CATALUNYA ALEVÍ (3X3) · A casa\nCo
+ nvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.github.
+ io/#partit/95708
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/95708
+END:VEVENT
+BEGIN:VEVENT
+UID:95710@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20261220
+DTEND;VALUE=DATE:20261221
+SUMMARY:🏐 Aleví Femení: AE Volei Manresa Blanc – Santpedor · hora 
+ per confirmar
+DESCRIPTION:Jornada 8 · CAMPIONAT DE CATALUNYA ALEVÍ (3X3) · A fora\nCo
+ nvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.github.
+ io/#partit/95710
+URL:https://clubvoleisantpedor.github.io/#partit/95710
+END:VEVENT
+BEGIN:VEVENT
+UID:95715@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270117
+DTEND;VALUE=DATE:20270118
+SUMMARY:🏐 Aleví Femení: CE Hortons AB – Santpedor · hora per confi
+ rmar
+DESCRIPTION:Jornada 9 · CAMPIONAT DE CATALUNYA ALEVÍ (3X3) · A fora\nCo
+ nvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.github.
+ io/#partit/95715
+LOCATION:Hortons 1\, CARRER DE CATALUNYA\, 25\, 08791 SANT LLORENÇ D'HORT
+ ONS\, BARCELONA\, ESPAÑA
+URL:https://clubvoleisantpedor.github.io/#partit/95715
+END:VEVENT
+BEGIN:VEVENT
+UID:95718@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270124
+DTEND;VALUE=DATE:20270125
+SUMMARY:🏐 Aleví Femení: Santpedor – Volei Molins Negre · hora per 
+ confirmar
+DESCRIPTION:Jornada 10 · CAMPIONAT DE CATALUNYA ALEVÍ (3X3) · A casa\nC
+ onvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.github
+ .io/#partit/95718
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/95718
+END:VEVENT
+END:VCALENDAR

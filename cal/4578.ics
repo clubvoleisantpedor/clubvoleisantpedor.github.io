@@ -1,0 +1,216 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Club Volei Santpedor//Calendari//CA
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Vòlei Santpedor · Sènior Masculí
+X-WR-TIMEZONE:Europe/Madrid
+X-WR-CALDESC:Partits del Sènior Masculí (Club Vòlei Santpedor). S'actua
+ litza sol.
+REFRESH-INTERVAL;VALUE=DURATION:PT6H
+X-PUBLISHED-TTL:PT6H
+BEGIN:VTIMEZONE
+TZID:Europe/Madrid
+BEGIN:DAYLIGHT
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+TZNAME:CEST
+DTSTART:19700329T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+TZNAME:CET
+DTSTART:19701025T030000
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:86116@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20260927T103000
+DTEND;TZID=Europe/Madrid:20260927T123000
+SUMMARY:🏐 Sènior Masculí: Santpedor – CV Encamp (3-0)
+DESCRIPTION:Jornada 1 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A casa
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/86116
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/86116
+END:VEVENT
+BEGIN:VEVENT
+UID:86118@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261004T180000
+DTEND;TZID=Europe/Madrid:20261004T200000
+SUMMARY:🏐 Sènior Masculí: Santpedor – Club Volei Castellet (3-2)
+DESCRIPTION:Jornada 2 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A casa
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/86118
+LOCATION:Pavelló Rafa Martínez - Pista 2\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/86118
+END:VEVENT
+BEGIN:VEVENT
+UID:86123@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261018T170000
+DTEND;TZID=Europe/Madrid:20261018T190000
+SUMMARY:🏐 Sènior Masculí: Santpedor – Club Volei Gironella (0-3)
+DESCRIPTION:Jornada 3 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A casa
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/86123
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/86123
+END:VEVENT
+BEGIN:VEVENT
+UID:86127@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261025T114500
+DTEND;TZID=Europe/Madrid:20261025T134500
+SUMMARY:🏐 Sènior Masculí: AE Volei Manresa C – Santpedor (1-3)
+DESCRIPTION:Jornada 4 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A fora
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/86127
+LOCATION:Ateneu les Bases - Pista 2\, CARRER DELS CINTAIRES\, 32\, 08241 M
+ ANRESA\, BARCELONA\, ESPANYA
+URL:https://clubvoleisantpedor.github.io/#partit/86127
+END:VEVENT
+BEGIN:VEVENT
+UID:86130@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261108T100000
+DTEND;TZID=Europe/Madrid:20261108T120000
+SUMMARY:🏐 Sènior Masculí: Santpedor – Vic Volei Callis (0-3)
+DESCRIPTION:Jornada 5 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A casa
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/86130
+LOCATION:Pavelló Rafa Martínez - Pista 2\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/86130
+END:VEVENT
+BEGIN:VEVENT
+UID:86136@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261114T183000
+DTEND;TZID=Europe/Madrid:20261114T203000
+SUMMARY:🏐 Sènior Masculí: Finca't Volei Moià – Santpedor (0-3)
+DESCRIPTION:Jornada 6 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A fora
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/86136
+LOCATION:Pavelló Municipal D\\\\esports - 1\, CARRER DE L\\'ESPORT\, 12\,
+  EL MOIANèS\, 08180 MOIà\, BARCELONA\, ESPANYA
+URL:https://clubvoleisantpedor.github.io/#partit/86136
+END:VEVENT
+BEGIN:VEVENT
+UID:86137@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261122T170000
+DTEND;TZID=Europe/Madrid:20261122T190000
+SUMMARY:🏐 Sènior Masculí: Santpedor – Club Voleibol Berga (2-3)
+DESCRIPTION:Jornada 7 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A casa
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/86137
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/86137
+END:VEVENT
+BEGIN:VEVENT
+UID:86144@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261128T180000
+DTEND;TZID=Europe/Madrid:20261128T200000
+SUMMARY:🏐 Sènior Masculí: CV Encamp – Santpedor
+DESCRIPTION:Jornada 8 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A fora
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/86144
+LOCATION:Complex Esportiu Encamp - Pista 1 - Lateral\, CARRER DEL SOLà\, 
+ 8B\, AD200 ENCAMP\, ANDORRA
+URL:https://clubvoleisantpedor.github.io/#partit/86144
+END:VEVENT
+BEGIN:VEVENT
+UID:86146@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20261213
+DTEND;VALUE=DATE:20261214
+SUMMARY:🏐 Sènior Masculí: Club Volei Castellet – Santpedor · hora 
+ per confirmar
+DESCRIPTION:Jornada 9 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A fora
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/86146
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/86146
+END:VEVENT
+BEGIN:VEVENT
+UID:86151@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261220T140000
+DTEND;TZID=Europe/Madrid:20261220T160000
+SUMMARY:🏐 Sènior Masculí: Club Volei Gironella – Santpedor
+DESCRIPTION:Jornada 10 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A for
+ a\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gi
+ thub.io/#partit/86151
+LOCATION:Pavelló de Gironella - Pista 1\, AVINGUDA PAïSOS CATALANS\, 57P
+ \, 08680\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/86151
+END:VEVENT
+BEGIN:VEVENT
+UID:86155@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270110
+DTEND;VALUE=DATE:20270111
+SUMMARY:🏐 Sènior Masculí: Santpedor – AE Volei Manresa C · hora pe
+ r confirmar
+DESCRIPTION:Jornada 11 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A cas
+ a\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gi
+ thub.io/#partit/86155
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/86155
+END:VEVENT
+BEGIN:VEVENT
+UID:86158@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270117
+DTEND;VALUE=DATE:20270118
+SUMMARY:🏐 Sènior Masculí: Vic Volei Callis – Santpedor · hora per 
+ confirmar
+DESCRIPTION:Jornada 12 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A for
+ a\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gi
+ thub.io/#partit/86158
+LOCATION:Institut Jaume Callis\, AVINGUDA D\\'OLíMPIA\, 2\, 08500 VIC\, B
+ ARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/86158
+END:VEVENT
+BEGIN:VEVENT
+UID:86164@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270124
+DTEND;VALUE=DATE:20270125
+SUMMARY:🏐 Sènior Masculí: Santpedor – Finca't Volei Moià · hora p
+ er confirmar
+DESCRIPTION:Jornada 13 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A cas
+ a\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gi
+ thub.io/#partit/86164
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/86164
+END:VEVENT
+BEGIN:VEVENT
+UID:86165@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270131
+DTEND;VALUE=DATE:20270201
+SUMMARY:🏐 Sènior Masculí: Club Voleibol Berga – Santpedor · hora p
+ er confirmar
+DESCRIPTION:Jornada 14 · CAMPIONAT DE CATALUNYA 3a DIV. SEN MASC · A for
+ a\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gi
+ thub.io/#partit/86165
+LOCATION:Pavello Esports de Berga (vell) - Pista 1\, CARRER DE GUILLEM DE 
+ BERGUEDà\, 32\, 08600 BERGA\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/86165
+END:VEVENT
+END:VCALENDAR

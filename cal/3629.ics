@@ -1,0 +1,227 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Club Volei Santpedor//Calendari//CA
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Vòlei Santpedor · Sènior Femení
+X-WR-TIMEZONE:Europe/Madrid
+X-WR-CALDESC:Partits del Sènior Femení (Club Vòlei Santpedor). S'actual
+ itza sol.
+REFRESH-INTERVAL;VALUE=DURATION:PT6H
+X-PUBLISHED-TTL:PT6H
+BEGIN:VTIMEZONE
+TZID:Europe/Madrid
+BEGIN:DAYLIGHT
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+TZNAME:CEST
+DTSTART:19700329T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+TZNAME:CET
+DTSTART:19701025T030000
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:101688@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20260926T113000
+DTEND;TZID=Europe/Madrid:20260926T133000
+SUMMARY:🏐 Sènior Femení: Club Volei Tàrrega – Santpedor (3-0)
+DESCRIPTION:Jornada 1 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A fora\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/101688
+LOCATION:Tarrega 1\, CARRER DE JOAN BROSSA\, S/N\, 25300 TàRREGA\, LLEIDA
+ \, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/101688
+END:VEVENT
+BEGIN:VEVENT
+UID:85272@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261004T160000
+DTEND;TZID=Europe/Madrid:20261004T180000
+SUMMARY:🏐 Sènior Femení: Santpedor – La Torre de Claramunt VC SF (3
+ -2)
+DESCRIPTION:Jornada 2 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A casa\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/85272
+LOCATION:Pavelló Rafa Martínez - Pista 2\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/85272
+END:VEVENT
+BEGIN:VEVENT
+UID:85276@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261017T160000
+DTEND;TZID=Europe/Madrid:20261017T180000
+SUMMARY:🏐 Sènior Femení: Buff Ivc Senior Femeni 1 – Santpedor (0-3)
+DESCRIPTION:Jornada 3 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A fora\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/85276
+LOCATION:Complex Esportiu les Comes Pista 2\, CARRER DE CARLES RIBA\, 68\,
+  08700 IGUALADA\, BARCELONA\, ESPANYA
+URL:https://clubvoleisantpedor.github.io/#partit/85276
+END:VEVENT
+BEGIN:VEVENT
+UID:85280@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261025T160000
+DTEND;TZID=Europe/Madrid:20261025T180000
+SUMMARY:🏐 Sènior Femení: Santpedor – Club Volei Moià (3-0)
+DESCRIPTION:Jornada 4 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A casa\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/85280
+LOCATION:Pavelló Rafa Martínez - Pista 2\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/85280
+END:VEVENT
+BEGIN:VEVENT
+UID:85268@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261031T113000
+DTEND;TZID=Europe/Madrid:20261031T133000
+SUMMARY:🏐 Sènior Femení: Club Volei Tàrrega – Santpedor (3-0)
+DESCRIPTION:Jornada 1 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A fora\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/85268
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/85268
+END:VEVENT
+BEGIN:VEVENT
+UID:85284@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261108T180000
+DTEND;TZID=Europe/Madrid:20261108T200000
+SUMMARY:🏐 Sènior Femení: Volei Sant Fruitos B – Santpedor (1-3)
+DESCRIPTION:Jornada 5 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A fora\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/85284
+LOCATION:Pavello Municipal Sant Fruitos de Bages - Pista 1\, CARR. DE LES 
+ BRUCARDES\, S/N\, 08272 SANT FRUITóS DE BAGES\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/85284
+END:VEVENT
+BEGIN:VEVENT
+UID:85288@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261115T170000
+DTEND;TZID=Europe/Madrid:20261115T190000
+SUMMARY:🏐 Sènior Femení: Santpedor – Club Vòlei Castellet (3-0)
+DESCRIPTION:Jornada 6 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A casa\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/85288
+LOCATION:Pavelló Rafa Martínez - Pista 2\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/85288
+END:VEVENT
+BEGIN:VEVENT
+UID:85292@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261122T100000
+DTEND;TZID=Europe/Madrid:20261122T120000
+SUMMARY:🏐 Sènior Femení: Alpicat Volei Senior B – Santpedor (1-3)
+DESCRIPTION:Jornada 7 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A fora\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/85292
+LOCATION:Pavelló Municipal Antoni Roure Vila - Pista Central\, AV. DEL PA
+ RC\, 25110 ALPICAT\, LLEIDA\, ESPANYA
+URL:https://clubvoleisantpedor.github.io/#partit/85292
+END:VEVENT
+BEGIN:VEVENT
+UID:85296@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;TZID=Europe/Madrid:20261129T160000
+DTEND;TZID=Europe/Madrid:20261129T180000
+SUMMARY:🏐 Sènior Femení: Santpedor – Club Volei Tàrrega
+DESCRIPTION:Jornada 8 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A casa\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/85296
+LOCATION:Pavelló Rafa Martínez - Pista 2\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/85296
+END:VEVENT
+BEGIN:VEVENT
+UID:85300@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20261213
+DTEND;VALUE=DATE:20261214
+SUMMARY:🏐 Sènior Femení: La Torre de Claramunt VC SF – Santpedor ·
+  hora per confirmar
+DESCRIPTION:Jornada 9 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A fora\
+ nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gith
+ ub.io/#partit/85300
+URL:https://clubvoleisantpedor.github.io/#partit/85300
+END:VEVENT
+BEGIN:VEVENT
+UID:85304@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20261220
+DTEND;VALUE=DATE:20261221
+SUMMARY:🏐 Sènior Femení: Santpedor – Buff Ivc Senior Femeni 1 · ho
+ ra per confirmar
+DESCRIPTION:Jornada 10 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A casa
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/85304
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/85304
+END:VEVENT
+BEGIN:VEVENT
+UID:85308@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270110
+DTEND;VALUE=DATE:20270111
+SUMMARY:🏐 Sènior Femení: Club Volei Moià – Santpedor · hora per c
+ onfirmar
+DESCRIPTION:Jornada 11 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A fora
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/85308
+URL:https://clubvoleisantpedor.github.io/#partit/85308
+END:VEVENT
+BEGIN:VEVENT
+UID:85312@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270117
+DTEND;VALUE=DATE:20270118
+SUMMARY:🏐 Sènior Femení: Santpedor – Volei Sant Fruitos B · hora p
+ er confirmar
+DESCRIPTION:Jornada 12 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A casa
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/85312
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/85312
+END:VEVENT
+BEGIN:VEVENT
+UID:85316@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270124
+DTEND;VALUE=DATE:20270125
+SUMMARY:🏐 Sènior Femení: Club Vòlei Castellet – Santpedor · hora 
+ per confirmar
+DESCRIPTION:Jornada 13 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A fora
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/85316
+LOCATION:Pem Castellet - Pista 1\, CARRER ALFONS XIII\, 24\, 08295 SANT VI
+ CENç DE CASTELLET\, BARCELONA\, ESPANYA
+URL:https://clubvoleisantpedor.github.io/#partit/85316
+END:VEVENT
+BEGIN:VEVENT
+UID:85320@voleisantpedor
+DTSTAMP:20261126T135337Z
+DTSTART;VALUE=DATE:20270131
+DTEND;VALUE=DATE:20270201
+SUMMARY:🏐 Sènior Femení: Santpedor – Alpicat Volei Senior B · hora
+  per confirmar
+DESCRIPTION:Jornada 14 · CAMPIONAT DE CATALUNYA 4a DIV. SEN FEM · A casa
+ \nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.git
+ hub.io/#partit/85320
+LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
+ SANTPEDOR\, BARCELONA\, ESPAñA
+URL:https://clubvoleisantpedor.github.io/#partit/85320
+END:VEVENT
+END:VCALENDAR
