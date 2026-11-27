@@ -189,6 +189,7 @@
         <button class="btn ghost small" type="button" data-signout>Surt</button>
       </div>
       <nav class="tabs" role="tablist" aria-label="Seccions">
+        <button type="button" role="tab" data-go="entrenador" aria-selected="false" id="tab-coach" hidden>🧑‍🏫 Les meves eines</button>
         <button type="button" role="tab" data-go="avisos" aria-selected="true">📢 Avisos</button>
         <button type="button" role="tab" data-go="contingut" aria-selected="false">🗓️ Activitats i horaris</button>
         <button type="button" role="tab" data-go="partits" aria-selected="false">🏐 Partits i convocatòries</button>
@@ -198,6 +199,20 @@
         <button type="button" role="tab" data-go="admin" aria-selected="false" id="tab-admin" hidden>🛠️ Administració</button>
       </nav>
     </section>
+
+    <!-- ---------- ENTRENADORS (role entrenador): only their tools, like Club › Entrenadors i junta in the app ---------- -->
+    <div data-tab="entrenador" hidden>
+      <section>
+        <h2>⚡ Missatge ràpid a l'equip <span class="spacer"></span><button class="btn primary small" type="button" id="q-open2">Escriu-ne un</button></h2>
+        <p class="muted small">Entrenament anul·lat, canvi d'hora, equipació, partit ajornat… Arriba als mòbils de l'equip en pocs minuts.</p>
+      </section>
+      <div id="coach-q"></div>
+      <div id="coach-sq"></div>
+      <section>
+        <h2>📱 A l'app</h2>
+        <p class="muted small">A <b>Club › Entrenadors i junta</b> de l'app tens també la 🎡 Ruleta, la 📋 Pissarra tàctica, els 🏋️ Entrenaments, les 🖼️ Imatges per compartir i 🙋 Volen provar el vòlei. Les convocatòries, a la pestanya «Partits i convocatòries».</p>
+      </section>
+    </div>
 
     <!-- ---------- AVISOS ---------- -->
     <div data-tab="avisos">
@@ -1808,14 +1823,28 @@
     $("app").hidden = which !== "app";
   }
   var loaded = {};
+  // coaches (not board): only "Les meves eines" and "Partits i convocatòries"
+  var COACH_TABS = ["entrenador", "partits"];
+  function isCoachOnly() { return !!S.me && !H.isJunta(S.me); }
+  // the quick message and the squads move to the coaches' tab (and back for the board)
+  var homeOf = { q: null, sq: null };
+  function placeCoachTools(coach) {
+    var q = $("q-sec"), sq = $("sq-sec");
+    if (!homeOf.q) homeOf.q = { parent: q.parentNode, next: q.nextSibling };
+    if (!homeOf.sq) homeOf.sq = { parent: sq.parentNode, next: sq.nextSibling };
+    if (coach) { $("coach-q").appendChild(q); $("coach-sq").appendChild(sq); }
+    else { homeOf.q.parent.insertBefore(q, homeOf.q.next); homeOf.sq.parent.insertBefore(sq, homeOf.sq.next); }
+  }
   function showTab(tab) {
+    if (isCoachOnly() && COACH_TABS.indexOf(tab) < 0) tab = "entrenador";
+    if (!isCoachOnly() && tab === "entrenador") tab = "avisos";
     if (tab === "admin" && !H.isAdmin(S.me)) tab = "avisos";
     if (tab === "junta" && !H.isJunta(S.me)) tab = "avisos";
     Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (el) { el.hidden = el.getAttribute("data-tab") !== tab; });
     Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"), function (b) {
       b.setAttribute("aria-selected", b.getAttribute("data-go") === tab ? "true" : "false"); });
     if (!loaded[tab]) { loaded[tab] = true; ({ avisos: loadNotices, membres: function () { loadMembers(); loadSquad(); }, admin: loadAdmin, contingut: loadContent,
-      partits: loadMatches, galeria: loadGallery, junta: loadJunta })[tab](); }
+      partits: loadMatches, galeria: loadGallery, junta: loadJunta, entrenador: loadSquad })[tab](); }
   }
   Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"), function (b) {
     b.onclick = function () { showTab(b.getAttribute("data-go")); };
@@ -1839,8 +1868,15 @@
       $("tab-admin").hidden = !H.isAdmin(me);
       $("tab-junta").hidden = !H.isJunta(me);
       $("ck-resultats").hidden = !H.isJunta(me);
-      screen("app"); showTab("avisos");
-      countPending(); countProposals();
+      var coach = !H.isJunta(me);
+      $("tab-coach").hidden = !coach;
+      Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"), function (b) {
+        var go = b.getAttribute("data-go");
+        if (["avisos", "contingut", "galeria", "membres"].indexOf(go) >= 0) b.hidden = coach;
+      });
+      placeCoachTools(coach);
+      screen("app"); showTab(coach ? "entrenador" : "avisos");
+      if (!coach) { countPending(); countProposals(); }
     }).catch(function (e) {
       if (e.code === "NOT_FOUND" || e.code === "PERMISSION_DENIED") { screen("noaccess"); return; }
       if (e.code === "NETWORK") { screen("login"); setMsg($("l-msg"), "Sense connexió", "err"); return; }
@@ -2103,6 +2139,7 @@
     pickTemplate(H.QM[0]); $("q-privat").checked = true; $("q-urgent").checked = false; setMsg($("q-msg"), "");
     renderQuick(); $("q-sec").hidden = false; $("q-sec").scrollIntoView({ behavior: "smooth", block: "start" }); $("q-titol").focus();
   };
+  $("q-open2").onclick = function () { $("q-open").onclick(); };
   $("q-cancel").onclick = function () { $("q-sec").hidden = true; $("q-open").focus(); };
   $("q-teams").onclick = function (ev) {
     var b = ev.target.closest("button[data-qt]"); if (!b) return;
@@ -2123,7 +2160,7 @@
     var data = H.stamp(n, S.me, S.uid, nowIso());
     $("q-send").disabled = true; setMsg(msg, "Enviant…");
     saveNotice(null, data, { doc: n, teams: [qTeam], privat: priv }, {}).then(function () {
-      pingNotice(); $("q-sec").hidden = true; toast("Avís publicat"); loadNotices();
+      pingNotice(); $("q-sec").hidden = true; toast("Avís publicat"); if (!isCoachOnly()) loadNotices(); else loaded.avisos = false;
     }).catch(function (e) { setMsg(msg, errOf(e), "err"); }).then(function () { $("q-send").disabled = false; });
   };
 
