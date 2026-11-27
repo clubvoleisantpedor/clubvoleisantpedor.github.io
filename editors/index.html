@@ -547,6 +547,18 @@
         <p class="msg" id="t-msg" role="status" aria-live="polite"></p>
       </section>
       <section>
+        <h2>🔔 Avisos web immediats</h2>
+        <p class="muted small">Sense això, els avisos web (iPhone i ordinadors) surten quan GitHub executa la tasca, que de vegades triga hores. Amb un testimoni de GitHub que només pot executar les Actions del web del club, cada vegada que algú publica un avís o una convocatòria la tasca s'engega al moment.</p>
+        <p id="gh-status" class="small"></p>
+        <div id="gh-admin" hidden>
+          <label class="f" for="gh-token">Testimoni de GitHub (github_pat_…)</label>
+          <input id="gh-token" type="password" autocomplete="off" spellcheck="false">
+          <div class="row" style="margin-top:8px"><button class="btn primary small" type="button" id="gh-save">Prova i desa</button>
+            <button class="btn ghost small" type="button" id="gh-remove" hidden>Treu</button></div>
+          <p class="msg" id="gh-msg" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+      <section>
         <h2>🩺 Estat de la configuració <span class="spacer"></span><button class="btn ghost small" type="button" id="h-check">Comprova</button></h2>
         <p class="muted small">Si les tasques automàtiques del club han funcionat darrerament, sense haver d'entrar a GitHub.</p>
         <div id="h-list"></div>
@@ -1034,6 +1046,14 @@
       var known = {}, playing = {};
       fixtures.forEach(function (f) { known[f.teamId] = 1; if (days.indexOf(f.date) >= 0) playing[f.teamId] = 1; });
       return order.filter(function (t) { return t > 0 && known[t] && !playing[t]; });
+    }
+    /** One match for WhatsApp, in the format of the weekly message; played: the result (🏆 when the club won). Same as the app's WeeklyMessage.matchMessage. */
+    function matchMessage(f, links, header, resultHeader) {
+      if (!f.played) return weeklyMessage([f], [f.date], links, [f.teamId], header).replace(/\s+$/, "");
+      var won = f.homeIsClub ? f.homeSets > f.awaySets : f.awaySets > f.homeSets;
+      function nice(x) { return String(x || "").trim().toLowerCase().replace(/(^|\s)\S/g, function (c) { return c.toUpperCase(); }); }
+      return resultHeader + "\n *" + CA_DOW[parseDay(f.date).getDay()] + " " + parseDay(f.date).getDate() + "*\n" + (won ? "🏆 " : "") +
+        nice(f.home) + " " + f.homeSets + " – " + f.awaySets + " " + nice(f.away);
     }
     function weeklyMessage(fixtures, days, links, order, header) {
       var byDay = {}, seen = {};
@@ -1603,7 +1623,7 @@
              fixtureFromAgenda: fixtureFromAgenda, fixtureFromFriendly: fixtureFromFriendly, rivalOf: rivalOf, mapsQuery: mapsQuery,
              isClubHall: isClubHall, defaultMeeting: defaultMeeting, defaultPlace: defaultPlace, shortPerson: shortPerson,
              convocationDoc: convocationDoc, convocationStub: convocationStub, convPrivatePath: convPrivatePath, convocationText: convocationText, sameName: sameName, rsvpOfFixture: rsvpOfFixture,
-             rsvpSummary: rsvpSummary, weekendDays: weekendDays, town: town, hallName: hallName, mapLink: mapLink, weeklyMessage: weeklyMessage,
+             rsvpSummary: rsvpSummary, weekendDays: weekendDays, matchMessage: matchMessage, town: town, hallName: hallName, mapLink: mapLink, weeklyMessage: weeklyMessage,
              SQUAD: SQUAD, cleanSquad: cleanSquad, isStaff: isStaff, ORD: ORD, parseSizes: parseSizes, parsePrice: parsePrice, priceText: priceText,
              euro: euro, campaignOf: campaignOf, requestOf: requestOf, ordTotal: ordTotal, grandTotal: grandTotal, tally: tally, hasPrices: hasPrices,
              ordSummary: ordSummary, csvField: csvField, ordCsv: ordCsv, csvFileName: csvFileName, checkCampaign: checkCampaign,
@@ -1779,6 +1799,21 @@
   }
   function pingNotice() {
     try { fetch(NTFY + "/" + CHANNEL, { method: "POST", body: JSON.stringify({ v: 1, k: "notice" }) }).catch(function () {}); } catch (e) {}
+    triggerWebPush();
+  }
+  // 🔔 5.18: right after a notice or a call-up, ask GitHub to run «Avisos web» now (its schedule is often hours late).
+  // The token (only the club web's Actions) is kept in privat/github, readable by editors; without it nothing happens.
+  var GH_DISPATCH = "https://api.github.com/repos/clubvoleisantpedor/clubvoleisantpedor.github.io/actions/workflows/webpush.yml/dispatches";
+  var ghToken = null, ghLast = 0;
+  function validGhToken(t) { return /^(ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})$/.test(String(t || "").trim()); }
+  function dispatchWebPush(token) {
+    return fetch(GH_DISPATCH, { method: "POST", headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+      body: JSON.stringify({ ref: "main" }) }).then(function (r) { return r.status; }, function () { return -1; });
+  }
+  function triggerWebPush() {
+    var now = Date.now(); if (now - ghLast < 60000) return; ghLast = now;
+    (ghToken ? Promise.resolve(ghToken) : fsGet("privat/github").then(function (d) { return d && d.d && validGhToken(d.d.token) ? (ghToken = d.d.token) : null; }, function () { return null; }))
+      .then(function (t) { if (t) dispatchWebPush(t).then(function (code) { if (code === 401 || code === 403 || code === 404) ghToken = null; }); });
   }
 
   // =====================================================================
@@ -2197,7 +2232,7 @@
   // =====================================================================
   // 4. ADMINISTRACIÓ (admin only)
   var requests = [], editorsList = [], edState = {};
-  function loadAdmin() { loadConfig(); loadLog(); loadErrors(); }
+  function loadAdmin() { loadConfig(); loadLog(); loadErrors(); loadGhStatus(); }
   function loadJunta() { loadPeople(); loadOrders(); loadUsage(); loadInvitations(); }
   function loadPeople() {
     $("a-req").innerHTML = $("a-ed").innerHTML = '<div class="empty">Carregant…</div>';
@@ -2732,7 +2767,8 @@
         '<div class="row" style="margin-top:8px">' +
         (c ? '<button class="btn primary small" type="button" data-cview="' + esc(fixKey(f)) + '">📋 Convocatòria (' + n + ")</button>"
            : '<button class="btn ghost small" type="button" data-cnew="' + esc(fixKey(f)) + '">📋 Convocatòria</button>') +
-        '<button class="btn ghost small" type="button" data-notes="' + esc(fixKey(f)) + '">📝 Notes</button></div></div>';
+        '<button class="btn ghost small" type="button" data-notes="' + esc(fixKey(f)) + '">📝 Notes</button>' +
+        '<button class="btn ghost small" type="button" data-wa="' + esc(fixKey(f)) + '">💬 WhatsApp</button></div></div>';
     });
     box.innerHTML = html;
   }
@@ -2743,6 +2779,16 @@
     if (b.hasAttribute("data-cnew")) { f = fixtureById(b.getAttribute("data-cnew")); if (f) openConvocation(f, null); }
     else if (b.hasAttribute("data-cview")) { f = fixtureById(b.getAttribute("data-cview")); if (f) viewConvocation(f); }
     else if (b.hasAttribute("data-notes")) { f = fixtureById(b.getAttribute("data-notes")); if (f) openNotes(f); }
+    else if (b.hasAttribute("data-wa")) {
+      // this match for the club's WhatsApp, in the format of the weekly message (it can still be edited in WhatsApp)
+      f = fixtureById(b.getAttribute("data-wa"));
+      if (f) {
+        var label = H.APP_NAME[f.teamId] || teamName(f.teamId);
+        var text = H.matchMessage(f, true, "Proper partit · " + label + ":", "Resultat · " + label + ":");
+        try { if (navigator.clipboard) navigator.clipboard.writeText(text); } catch (e) {}
+        window.open(waHref(text), "_blank", "noopener");
+      }
+    }
   };
   function convOf(c) {
     var d = c.d;
@@ -3454,6 +3500,29 @@
     pages: ["Publicació del web", "mira-ho a GitHub › Actions › pages"],
     agenda: ["Agenda publicada pels mòbils dels editors", "cal que algun editor obri l'Agenda de l'app amb connexió"] };
   function ago(m) { return m == null ? "mai o no s'ha pogut llegir" : m < 60 ? "fa " + m + " min" : m < 2880 ? "fa " + Math.floor(m / 60) + " h" : "fa " + Math.floor(m / 1440) + " dies"; }
+  function loadGhStatus() {
+    $("gh-admin").hidden = !H.isAdmin(S.me);
+    fsGet("privat/github").then(function (d) {
+      var on = d && d.d && validGhToken(d.d.token);
+      $("gh-status").textContent = on ? "✅ Activats (des del " + String(d.d.created || "").slice(0, 10) + ")" : "❔ No configurats: els avisos web surten quan GitHub executa la tasca";
+      $("gh-remove").hidden = !on;
+    }, function () { $("gh-status").textContent = "❔ No configurats"; $("gh-remove").hidden = true; });
+  }
+  $("gh-save").onclick = function () {
+    var t = $("gh-token").value.trim(), msg = $("gh-msg");
+    if (!validGhToken(t)) { setMsg(msg, "Això no sembla un testimoni de GitHub (github_pat_… o ghp_…).", "err"); return; }
+    $("gh-save").disabled = true; setMsg(msg, "Provant…");
+    dispatchWebPush(t).then(function (code) {
+      if (code !== 204) { setMsg(msg, "GitHub no l'accepta (codi " + code + "): revisa el testimoni i els seus permisos (Actions: lectura i escriptura).", "err"); return; }
+      return fsReplace("privat/github", { token: t, autor: S.uid, created: nowIso() }, null).then(function () {
+        ghToken = t; $("gh-token").value = ""; setMsg(msg, "Funciona: GitHub ha engegat la tasca i el testimoni s'ha desat.", "ok"); loadGhStatus();
+      });
+    }).catch(function (e) { setMsg(msg, errOf(e), "err"); }).then(function () { $("gh-save").disabled = false; });
+  };
+  $("gh-remove").onclick = function () {
+    if (!confirm("Vols treure el testimoni? Els avisos web tornaran a sortir quan GitHub executi la tasca.")) return;
+    fsDelete("privat/github", "Testimoni de GitHub").then(function () { ghToken = null; loadGhStatus(); }, function (e) { toast(errOf(e), true); });
+  };
   $("h-check").onclick = function () {
     var box = $("h-list"); box.innerHTML = loadingHtml(); $("h-check").disabled = true;
     var gh = "https://api.github.com/repos/clubvoleisantpedor/clubvoleisantpedor.github.io/actions/";
