@@ -28,7 +28,7 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:95689@voleisantpedor
-DTSTAMP:20261126T135337Z
+DTSTAMP:20261126T211608Z
 DTSTART;TZID=Europe/Madrid:20261010T124000
 DTEND;TZID=Europe/Madrid:20261010T144000
 SUMMARY:🏐 Aleví Femení: Santpedor – DSV Sant Cugat Rosa (0-5)
@@ -41,7 +41,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/95689
 END:VEVENT
 BEGIN:VEVENT
 UID:95693@voleisantpedor
-DTSTAMP:20261126T135337Z
+DTSTAMP:20261126T211608Z
 DTSTART;TZID=Europe/Madrid:20261017T110000
 DTEND;TZID=Europe/Madrid:20261017T130000
 SUMMARY:🏐 Aleví Femení: Club. Volei la Palma Negre – Santpedor (1-4
@@ -55,7 +55,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/95693
 END:VEVENT
 BEGIN:VEVENT
 UID:95695@voleisantpedor
-DTSTAMP:20261126T135337Z
+DTSTAMP:20261126T211608Z
 DTSTART;TZID=Europe/Madrid:20261024T104500
 DTEND;TZID=Europe/Madrid:20261024T124500
 SUMMARY:🏐 Aleví Femení: Santpedor – AE Volei Manresa Blanc (4-1)
@@ -68,7 +68,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/95695
 END:VEVENT
 BEGIN:VEVENT
 UID:95700@voleisantpedor
-DTSTAMP:20261126T135337Z
+DTSTAMP:20261126T211608Z
 DTSTART;TZID=Europe/Madrid:20261107T100000
 DTEND;TZID=Europe/Madrid:20261107T120000
 SUMMARY:🏐 Aleví Femení: Santpedor – CE Hortons AB (0-5)
@@ -81,7 +81,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/95700
 END:VEVENT
 BEGIN:VEVENT
 UID:95703@voleisantpedor
-DTSTAMP:20261126T135337Z
+DTSTAMP:20261126T211608Z
 DTSTART;TZID=Europe/Madrid:20261114T104500
 DTEND;TZID=Europe/Madrid:20261114T124500
 SUMMARY:🏐 Aleví Femení: Volei Molins Negre – Santpedor (1-4)
@@ -94,7 +94,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/95703
 END:VEVENT
 BEGIN:VEVENT
 UID:95704@voleisantpedor
-DTSTAMP:20261126T135337Z
+DTSTAMP:20261126T211608Z
 DTSTART;TZID=Europe/Madrid:20261128T103000
 DTEND;TZID=Europe/Madrid:20261128T123000
 SUMMARY:🏐 Aleví Femení: DSV Sant Cugat Rosa – Santpedor
@@ -107,7 +107,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/95704
 END:VEVENT
 BEGIN:VEVENT
 UID:95708@voleisantpedor
-DTSTAMP:20261126T135337Z
+DTSTAMP:20261126T211608Z
 DTSTART;VALUE=DATE:20261213
 DTEND;VALUE=DATE:20261214
 SUMMARY:🏐 Aleví Femení: Santpedor – Club. Volei la Palma Negre · h
@@ -121,7 +121,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/95708
 END:VEVENT
 BEGIN:VEVENT
 UID:95710@voleisantpedor
-DTSTAMP:20261126T135337Z
+DTSTAMP:20261126T211608Z
 DTSTART;VALUE=DATE:20261220
 DTEND;VALUE=DATE:20261221
 SUMMARY:🏐 Aleví Femení: AE Volei Manresa Blanc – Santpedor · hora 
@@ -133,7 +133,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/95710
 END:VEVENT
 BEGIN:VEVENT
 UID:95715@voleisantpedor
-DTSTAMP:20261126T135337Z
+DTSTAMP:20261126T211608Z
 DTSTART;VALUE=DATE:20270117
 DTEND;VALUE=DATE:20270118
 SUMMARY:🏐 Aleví Femení: CE Hortons AB – Santpedor · hora per confi
@@ -147,7 +147,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/95715
 END:VEVENT
 BEGIN:VEVENT
 UID:95718@voleisantpedor
-DTSTAMP:20261126T135337Z
+DTSTAMP:20261126T211608Z
 DTSTART;VALUE=DATE:20270124
 DTEND;VALUE=DATE:20270125
 SUMMARY:🏐 Aleví Femení: Santpedor – Volei Molins Negre · hora per 
