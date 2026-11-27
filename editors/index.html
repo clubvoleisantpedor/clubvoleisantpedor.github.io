@@ -377,23 +377,6 @@
         <div class="chips" id="p-teams" role="group" aria-label="Equip" style="margin-top:6px"></div>
         <div id="p-list" style="margin-top:10px"><div class="empty">Carregant…</div></div>
       </section>
-      <section id="w-sec" hidden>
-        <h2>📣 Missatge de propers partits</h2>
-        <p class="muted small">Es fa amb els partits de l'Agenda (federats i amistosos). Pots retocar el text abans d'enviar-lo.</p>
-        <div class="chips" role="group" aria-label="De quin equip" id="w-teams"></div>
-        <div class="chips" role="group" aria-label="Quants caps de setmana">
-          <button type="button" class="chip" data-wk="1" aria-pressed="true">Aquest cap de setmana</button>
-          <button type="button" class="chip" data-wk="2" aria-pressed="false">Dos caps de setmana</button>
-        </div>
-        <label class="check"><input id="w-links" type="checkbox" checked><span>Enllaç al pavelló (Google Maps)</span></label>
-        <label class="f" for="w-text">Missatge</label>
-        <textarea id="w-text" style="min-height:260px"></textarea>
-        <div class="row" style="margin-top:10px">
-          <button class="btn primary small" type="button" id="w-copy">📋 Copia</button>
-          <a class="btn ghost small" id="w-wa" target="_blank" rel="noopener noreferrer">Obre a WhatsApp</a>
-          <button class="btn ghost small" type="button" id="w-regen">Torna a generar</button>
-        </div>
-      </section>
     </div>
 
     <!-- ---------- GALERIA ---------- -->
@@ -1837,7 +1820,7 @@
   Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"), function (b) {
     b.onclick = function () { showTab(b.getAttribute("data-go")); };
   });
-  Array.prototype.forEach.call(document.querySelectorAll("[data-signout]"), function (b) { b.onclick = function () { signOut(); }; });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-signout]"), function (b) { b.onclick = function () { if (confirm("Vols sortir de la Zona d'editors? Hauràs de tornar a posar el correu i la contrasenya per tornar-hi a entrar.")) signOut(); }; });
 
   function afterAuth() {
     screen("wait");
@@ -1856,7 +1839,6 @@
       $("tab-admin").hidden = !H.isAdmin(me);
       $("tab-junta").hidden = !H.isJunta(me);
       $("ck-resultats").hidden = !H.isJunta(me);
-      $("w-sec").hidden = !H.isJunta(me);
       screen("app"); showTab("avisos");
       countPending(); countProposals();
     }).catch(function (e) {
@@ -2686,7 +2668,7 @@
   // 4. PARTITS: convocatòries (equips/{team}/convocatories/{fixture} completa + convocatories/{fixture} resum públic,
   //    docs/privacitat_dades_equip.md), «vinc / no vinc», notes privades (notes/{fixture}), propers partits
   var matches = null, convs = {}, agendaAt = "", pMode = "next", pTeam = null, cvFix = null, cvExisting = null, cvRoster = [], cvChosen = [];
-  var ntFix = null, ntExists = false, wWeekends = 1, wEdited = false;
+  var ntFix = null, ntExists = false;
   function fixKey(f) { return String(f.id); }
   function loadMatches() {
     $("p-list").innerHTML = loadingHtml();
@@ -2718,7 +2700,6 @@
         $("p-age").textContent = "Agenda actualitzada fa " + Math.floor(min / 60) + " h " + (min % 60) + " min.";
       } else $("p-age").textContent = "L'agenda no s'ha publicat encara.";
       renderMatches();
-      if (H.isJunta(S.me) && !wEdited) regenWeekly();
     }).catch(function (e) { $("p-list").innerHTML = errHtml(e); });
   }
   $("p-reload").onclick = function () { loadMatches(); };
@@ -2963,34 +2944,7 @@
       .catch(function (e) { setMsg(msg, errOf(e), "err"); }).then(function () { $("nt-save").disabled = false; });
   };
 
-  // ---- board: weekly "Propers partits" WhatsApp message (WeeklyMessage.kt)
-  // 8.6: the whole club, or one team (for that team's WhatsApp group)
-  var wTeam = null;
-  function drawWeeklyTeams() {
-    $("w-teams").innerHTML = '<button type="button" class="chip" data-wt="" aria-pressed="' + (wTeam === null) + '">🏐 Tot el club</button>' +
-      TEAM_ORDER.map(function (t) { return '<button type="button" class="chip" data-wt="' + t + '" aria-pressed="' + (wTeam === t) + '">' + esc(teamName(t)) + "</button>"; }).join("");
-    Array.prototype.forEach.call(document.querySelectorAll("[data-wt]"), function (b) {
-      b.onclick = function () { var v = b.getAttribute("data-wt"); wTeam = v === "" ? null : Number(v); drawWeeklyTeams(); regenWeekly(); };
-    });
-  }
-  drawWeeklyTeams();
-  function regenWeekly() {
-    var all = matches || [], days = H.weekendDays(todayIso(), wWeekends);
-    var text = wTeam === null ? H.weeklyMessage(all, days, $("w-links").checked, TEAM_ORDER)
-      : H.weeklyMessage(all.filter(function (f) { return f.teamId === wTeam; }), days, $("w-links").checked, [wTeam], "Propers partits · " + (H.APP_NAME[wTeam] || teamName(wTeam)) + ":");
-    $("w-text").value = text; $("w-wa").href = waHref(text); wEdited = false;
-  }
-  Array.prototype.forEach.call(document.querySelectorAll("[data-wk]"), function (b) {
-    b.onclick = function () {
-      wWeekends = +b.getAttribute("data-wk");
-      Array.prototype.forEach.call(document.querySelectorAll("[data-wk]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-      regenWeekly();
-    };
-  });
-  $("w-links").onchange = regenWeekly;
-  $("w-regen").onclick = regenWeekly;
-  $("w-text").oninput = function () { wEdited = true; $("w-wa").href = waHref($("w-text").value); };
-  $("w-copy").onclick = function () { copyText($("w-text").value, "Missatge copiat"); };
+  // (the weekly «Propers partits» message moved to the app: Club › Imatges per compartir › Propers partits)
 
   // =====================================================================
   // 5. GALERIA: àlbums (albums/{id} + fotos/{id}) i fotos proposades per les famílies
