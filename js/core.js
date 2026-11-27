@@ -15,19 +15,13 @@
   VSP.CLUB_ID = 206572812;
   VSP.SEASON = "2627";
   /** Web version = the service worker cache name: keep it in sync by hand with CACHE in sw.js. */
-  VSP.WEB_VERSION = "vsp-v32";
+  VSP.WEB_VERSION = "vsp-v33";
 
   // ---------- teams (ClubConfig.ALL_TEAMS, same order and names as the app)
-  function sq(list) { return list.map(function (x) { return { nom: x[0], rol: x[1], dorsal: "" }; }); }
   VSP.TEAMS = [
     { id: 3629, name: "Sènior Femení", sub: "4a Divisió", fed: true },
     { id: 4578, name: "Sènior Masculí", sub: "3a Divisió", fed: true },
-    { id: -3, name: "Màsters Mixt", sub: "No federat", fed: false, squad: sq([
-      ["Gregori Rodríguez", "1r Entrenador"], ["Marta Rodríguez", "2a Entrenadora"], ["Oscar Carrasco", "Jugador/a"],
-      ["Raquel Carrillo", "Jugador/a"], ["Rita Perez", "Jugador/a"], ["Vanessa Duque", "Jugador/a"], ["Daniel Pericas", "Jugador/a"],
-      ["Pere Navarro", "Jugador/a"], ["Anna Ferre", "Jugador/a"], ["Ciscu Torradeflot", "Jugador/a"], ["Laura Giraldez", "Jugador/a"],
-      ["Jordi Gil", "Jugador/a"], ["Josep Solé", "Jugador/a"], ["Genís Llobet", "Jugador/a"], ["Mireia Mesas", "Jugador/a"],
-      ["Nacho Lanaspa", "Jugador/a"], ["Imma Ficapal", "Jugador/a"]]) },
+    { id: -3, name: "Màsters Mixt", sub: "No federat", fed: false },   // its squad (public) comes from plantilles/-3, edited in the app
     { id: 3630, name: "Juvenil Femení V", sub: "4a Divisió · Equip V", fed: true },
     { id: 3631, name: "Juvenil Femení N", sub: "Preferent · Equip N", fed: true },
     { id: 3632, name: "Cadet Femení V", sub: "4a Divisió · Equip V", fed: true },

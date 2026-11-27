@@ -547,6 +547,11 @@
         <p class="msg" id="t-msg" role="status" aria-live="polite"></p>
       </section>
       <section>
+        <h2>🩺 Estat de la configuració <span class="spacer"></span><button class="btn ghost small" type="button" id="h-check">Comprova</button></h2>
+        <p class="muted small">Si les tasques automàtiques del club han funcionat darrerament, sense haver d'entrar a GitHub.</p>
+        <div id="h-list"></div>
+      </section>
+      <section>
         <h2>💥 Errors de l'app <span class="spacer"></span><button class="btn ghost small" type="button" id="e-reload">Actualitza</button></h2>
         <p class="muted small">Errors que han tancat l'app, agrupats. Només arriben dels mòbils amb les estadístiques anònimes activades.</p>
         <div id="e-list"><div class="empty">Carregant…</div></div>
@@ -1227,6 +1232,33 @@
         lives: livesOf(records).slice(0, 20) };
     }
     /** Every broadcast of the records ([day, match, most at once]; same day + match once, the highest), newest first. */
+    /** 🩺 8.6: the checks from the last runs ({status, conclusion, created(ms)} or null) and the agenda's last publication (ms). */
+    function healthChecks(push, cal, pages, agendaAt, now) {
+      function mins(t) { return Math.max(0, Math.floor((now - t) / 60000)); }
+      function job(key, r, okMin) {
+        if (!r) return { key: key, level: "unknown", mins: null };
+        var m = mins(r.created);
+        if (r.status !== "completed") return { key: key, level: m > 30 ? "warn" : "ok", mins: m };
+        if (r.conclusion !== "success") return { key: key, level: "bad", mins: m };
+        return { key: key, level: m > okMin * 3 ? "bad" : m > okMin ? "warn" : "ok", mins: m };
+      }
+      var out = [job("push", push, 60), job("calendars", cal, 180)];
+      out.push(!pages ? { key: "pages", level: "unknown", mins: null }
+        : { key: "pages", level: pages.status === "completed" && pages.conclusion !== "success" ? "bad" : "ok", mins: mins(pages.created) });
+      out.push(agendaAt == null ? { key: "agenda", level: "unknown", mins: null }
+        : { key: "agenda", level: mins(agendaAt) > 4320 ? "bad" : mins(agendaAt) > 1440 ? "warn" : "ok", mins: mins(agendaAt) });
+      return out;
+    }
+    /** The newest run in a GitHub "workflow_runs" answer (of [name] if given). */
+    function lastRun(json, name) {
+      var best = null;
+      ((json && json.workflow_runs) || []).forEach(function (r) {
+        if (name && r.name !== name) return;
+        var t = Date.parse(r.created_at); if (!isFinite(t)) return;
+        if (!best || t > best.created) best = { status: r.status, conclusion: r.conclusion || null, created: t };
+      });
+      return best;
+    }
     function livesOf(records) {
       var m = {};
       records.forEach(function (o) { (Array.isArray(o.lv) ? o.lv : []).forEach(function (x) {
@@ -1575,7 +1607,7 @@
              SQUAD: SQUAD, cleanSquad: cleanSquad, isStaff: isStaff, ORD: ORD, parseSizes: parseSizes, parsePrice: parsePrice, priceText: priceText,
              euro: euro, campaignOf: campaignOf, requestOf: requestOf, ordTotal: ordTotal, grandTotal: grandTotal, tally: tally, hasPrices: hasPrices,
              ordSummary: ordSummary, csvField: csvField, ordCsv: ordCsv, csvFileName: csvFileName, checkCampaign: checkCampaign,
-             campaignState: campaignState, lineText: lineText, androidName: androidName, usageSummary: usageSummary, STATS_SECTIONS: STATS_SECTIONS, SECTION_NAMES: SECTION_NAMES,
+             campaignState: campaignState, lineText: lineText, androidName: androidName, usageSummary: usageSummary, healthChecks: healthChecks, lastRun: lastRun, STATS_SECTIONS: STATS_SECTIONS, SECTION_NAMES: SECTION_NAMES,
              PLATFORM_NAMES: PLATFORM_NAMES, platformOf: platformOf, sectionCounts: sectionCounts, recentCalls: recentCalls, participationTeam: participationTeam,
              clubPercent: clubPercent, monthSnapshot: monthSnapshot, monthsOf: monthsOf, newPerMonth: newPerMonth, statsCsv: statsCsv, errSignature: errSignature,
              groupErrors: groupErrors, COLLECTIONS: COLLECTIONS, docSummary: docSummary, countQuery: countQuery, proposalsQuery: proposalsQuery,
@@ -3416,7 +3448,28 @@
   $("u-reload").onclick = loadUsage;
 
   // =====================================================================
-  // 8. ADMINISTRACIÓ: errors, avís de prova real, dades
+  // 8. ADMINISTRACIÓ: estat de la configuració, errors, avís de prova real, dades
+  var HEALTH = { push: ["Avisos web (cada 10 min)", "mira-ho a GitHub › Actions (secrets, permisos)"],
+    calendars: ["Calendaris dels equips (cada hora)", "mira-ho a GitHub › Actions (secrets, permisos)"],
+    pages: ["Publicació del web", "mira-ho a GitHub › Actions › pages"],
+    agenda: ["Agenda publicada pels mòbils dels editors", "cal que algun editor obri l'Agenda de l'app amb connexió"] };
+  function ago(m) { return m == null ? "mai o no s'ha pogut llegir" : m < 60 ? "fa " + m + " min" : m < 2880 ? "fa " + Math.floor(m / 60) + " h" : "fa " + Math.floor(m / 1440) + " dies"; }
+  $("h-check").onclick = function () {
+    var box = $("h-list"); box.innerHTML = loadingHtml(); $("h-check").disabled = true;
+    var gh = "https://api.github.com/repos/clubvoleisantpedor/clubvoleisantpedor.github.io/actions/";
+    function get(u) { return fetch(u, { headers: { Accept: "application/vnd.github+json" } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+    Promise.all([get(gh + "workflows/webpush.yml/runs?per_page=1"), get(gh + "workflows/calendaris.yml/runs?per_page=1"), get(gh + "runs?per_page=15"),
+      fsList("agenda").catch(function () { return []; })]).then(function (r) {
+      var at = null;
+      r[3].forEach(function (x) { var t = Date.parse(x.d.actualitzat || ""); if (isFinite(t) && (at === null || t > at)) at = t; });
+      var checks = H.healthChecks(H.lastRun(r[0]), H.lastRun(r[1]), H.lastRun(r[2], "pages build and deployment"), at, Date.now());
+      box.innerHTML = checks.map(function (c) {
+        var icon = { ok: "✅", warn: "⚠️", bad: "❌", unknown: "❔" }[c.level];
+        return '<div class="item"><h4>' + icon + " " + esc(HEALTH[c.key][0]) + '</h4><div class="meta">' + esc(ago(c.mins)) +
+          (c.level === "warn" || c.level === "bad" ? " · " + esc(HEALTH[c.key][1]) : "") + "</div></div>";
+      }).join("");
+    }).catch(function (e) { box.innerHTML = errHtml(e); }).then(function () { $("h-check").disabled = false; });
+  };
   var errGroups = [];
   function loadErrors() {
     var box = $("e-list"); box.innerHTML = loadingHtml();
