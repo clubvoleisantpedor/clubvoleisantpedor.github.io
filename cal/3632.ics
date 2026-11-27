@@ -28,7 +28,7 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:91271@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;TZID=Europe/Madrid:20260927T180000
 DTEND;TZID=Europe/Madrid:20260927T200000
 SUMMARY:🏐 Cadet Femení V: Volei Sant Fruitos Blanc – Santpedor V (3-
@@ -42,7 +42,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/91271
 END:VEVENT
 BEGIN:VEVENT
 UID:91275@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;TZID=Europe/Madrid:20261003T093000
 DTEND;TZID=Europe/Madrid:20261003T113000
 SUMMARY:🏐 Cadet Femení V: Santpedor V – AE Volei Manresa Taronja (3-
@@ -56,7 +56,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/91275
 END:VEVENT
 BEGIN:VEVENT
 UID:91279@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;TZID=Europe/Madrid:20261017T180000
 DTEND;TZID=Europe/Madrid:20261017T200000
 SUMMARY:🏐 Cadet Femení V: Igualada V.c. Cadet Femeni 2 – Santpedor V
@@ -70,7 +70,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/91279
 END:VEVENT
 BEGIN:VEVENT
 UID:91283@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;TZID=Europe/Madrid:20261024T100000
 DTEND;TZID=Europe/Madrid:20261024T120000
 SUMMARY:🏐 Cadet Femení V: Santpedor V – La Torre de Claramunt VC CFB
@@ -84,7 +84,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/91283
 END:VEVENT
 BEGIN:VEVENT
 UID:91287@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;TZID=Europe/Madrid:20261107T154500
 DTEND;TZID=Europe/Madrid:20261107T174500
 SUMMARY:🏐 Cadet Femení V: Cecell Blanc – Santpedor V (3-0)
@@ -97,7 +97,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/91287
 END:VEVENT
 BEGIN:VEVENT
 UID:91291@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;TZID=Europe/Madrid:20261114T130000
 DTEND;TZID=Europe/Madrid:20261114T150000
 SUMMARY:🏐 Cadet Femení V: Santpedor V – Saga Volei Solsona (3-0)
@@ -110,7 +110,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/91291
 END:VEVENT
 BEGIN:VEVENT
 UID:91295@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;TZID=Europe/Madrid:20261121T160000
 DTEND;TZID=Europe/Madrid:20261121T180000
 SUMMARY:🏐 Cadet Femení V: Alpicat Volei Vermell – Santpedor V (3-1)
@@ -123,7 +123,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/91295
 END:VEVENT
 BEGIN:VEVENT
 UID:91299@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;TZID=Europe/Madrid:20261128T130000
 DTEND;TZID=Europe/Madrid:20261128T150000
 SUMMARY:🏐 Cadet Femení V: Santpedor V – Volei Sant Fruitos Blanc
@@ -136,7 +136,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/91299
 END:VEVENT
 BEGIN:VEVENT
 UID:91303@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;VALUE=DATE:20261213
 DTEND;VALUE=DATE:20261214
 SUMMARY:🏐 Cadet Femení V: AE Volei Manresa Taronja – Santpedor V · 
@@ -150,7 +150,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/91303
 END:VEVENT
 BEGIN:VEVENT
 UID:91307@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;VALUE=DATE:20261220
 DTEND;VALUE=DATE:20261221
 SUMMARY:🏐 Cadet Femení V: Santpedor V – Igualada V.c. Cadet Femeni 2
@@ -164,7 +164,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/91307
 END:VEVENT
 BEGIN:VEVENT
 UID:91311@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;VALUE=DATE:20270110
 DTEND;VALUE=DATE:20270111
 SUMMARY:🏐 Cadet Femení V: La Torre de Claramunt VC CFB – Santpedor V
@@ -176,7 +176,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/91311
 END:VEVENT
 BEGIN:VEVENT
 UID:91315@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;VALUE=DATE:20270117
 DTEND;VALUE=DATE:20270118
 SUMMARY:🏐 Cadet Femení V: Santpedor V – Cecell Blanc · hora per con
@@ -190,7 +190,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/91315
 END:VEVENT
 BEGIN:VEVENT
 UID:91319@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;VALUE=DATE:20270124
 DTEND;VALUE=DATE:20270125
 SUMMARY:🏐 Cadet Femení V: Saga Volei Solsona – Santpedor V · hora p
@@ -202,7 +202,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/91319
 END:VEVENT
 BEGIN:VEVENT
 UID:91323@voleisantpedor
-DTSTAMP:20261126T211608Z
+DTSTAMP:20261127T090635Z
 DTSTART;VALUE=DATE:20270131
 DTEND;VALUE=DATE:20270201
 SUMMARY:🏐 Cadet Femení V: Santpedor V – Alpicat Volei Vermell · hor
