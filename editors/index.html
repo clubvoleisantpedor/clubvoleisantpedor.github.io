@@ -2464,7 +2464,16 @@
     if (url.indexOf(H.PHOTO_SCHEME) === 0) thumbOf(url.slice(H.PHOTO_SCHEME.length)).then(function (src) { if (src) img.src = src; });
     else if (url && !/^[a-z]+:/i.test(url)) img.src = "../club/" + url.replace(/^\/+/, "");
   }
+  // WhatsApp underlines scores like "25-12" as dates: a non-breaking hyphen (U+2011) looks the same and is not detected
+  // (same as WaText.kt in the app); links are left untouched. No lookbehind: older Safari would not even load the page.
+  function unlinkScores(text) {
+    return String(text).split(/(\s+)/).map(function (t) {
+      if (!t || /^\s+$/.test(t) || t.indexOf("://") >= 0 || t.indexOf("www.") === 0) return t;
+      return t.replace(/(^|[^0-9A-Za-zÀ-ÿ\/.#=_-])(\d{1,2})-(\d{1,2})(?![0-9-])/g, function (m, pre, a, b) { return pre + a + "\u2011" + b; });
+    }).join("");
+  }
   function copyText(text, okMsg) {
+    text = unlinkScores(text);
     function fallback() {
       var t = document.createElement("textarea"); t.value = text; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
       document.body.appendChild(t); t.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
@@ -2473,7 +2482,7 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast(okMsg || "Copiat"); }, fallback);
     else fallback();
   }
-  function waHref(text) { return "https://wa.me/?text=" + encodeURIComponent(text); }
+  function waHref(text) { return "https://wa.me/?text=" + encodeURIComponent(unlinkScores(text)); }
   function download(name, text, mime) {
     var a = document.createElement("a"), url = URL.createObjectURL(new Blob([text], { type: mime || "text/plain;charset=utf-8" }));
     a.href = url; a.download = name; document.body.appendChild(a); a.click();
@@ -2803,7 +2812,7 @@
       if (f) {
         var label = H.APP_NAME[f.teamId] || teamName(f.teamId);
         var text = H.matchMessage(f, true, "Proper partit · " + label + ":", "Resultat · " + label + ":");
-        try { if (navigator.clipboard) navigator.clipboard.writeText(text); } catch (e) {}
+        try { if (navigator.clipboard) navigator.clipboard.writeText(unlinkScores(text)); } catch (e) {}
         window.open(waHref(text), "_blank", "noopener");
       }
     }
