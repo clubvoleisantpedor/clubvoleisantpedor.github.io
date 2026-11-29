@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guia d’instal·lació</title>
+<meta name="description" content="Com instal·lar l’app del Club Vòlei Santpedor en un mòbil Android, pas a pas, i què fer si el mòbil posa pegues.">
+<link rel="icon" href="../../live/logo.jpg">
+<meta property="og:title" content="Com instal·lar l’app del Club Vòlei Santpedor">
+<meta property="og:description" content="Guia pas a pas per a Android: descàrrega, orígens desconeguts, Play Protect, permisos i problemes habituals.">
+<meta property="og:image" content="https://clubvoleisantpedor.github.io/live/logo.jpg">
+<style>
+  :root { --bg:#f6f7f8; --card:#fff; --text:#15191c; --muted:#5f6b73; --line:#e3e7ea; --accent:#b9f6c0; --brand:#0f5132; --warn:#fff4d6; --warnline:#f0d58a; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#101214; --card:#1b1f22; --text:#eef1f3; --muted:#9aa7af; --line:#2a3035; --brand:#7fd8a6; --warn:#2c2716; --warnline:#6b5a22; } }
+  :root[data-theme="dark"] { --bg:#101214; --card:#1b1f22; --text:#eef1f3; --muted:#9aa7af; --line:#2a3035; --brand:#7fd8a6; --warn:#2c2716; --warnline:#6b5a22; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.5; }
+  main { max-width:620px; margin:0 auto; padding:20px 16px 48px; }
+  header { text-align:center; }
+  img.logo { width:84px; height:84px; border-radius:50%; background:#fff; box-shadow:0 0 0 4px var(--accent); }
+  h1 { font-size:23px; margin:12px 0 4px; }
+  .muted { color:var(--muted); font-size:14px; }
+  .btn { display:inline-flex; gap:8px; align-items:center; justify-content:center; margin:14px 0 4px; padding:14px 20px; border-radius:14px;
+         background:var(--accent); color:#1a1a1a; font-weight:800; font-size:17px; text-decoration:none; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-top:16px; font-size:15px; }
+  .card h2 { font-size:17px; margin:0 0 8px; }
+  .step { display:flex; gap:12px; align-items:flex-start; }
+  .num { flex:0 0 32px; height:32px; border-radius:50%; background:var(--accent); color:#1a1a1a; font-weight:900; display:flex; align-items:center; justify-content:center; }
+  .say { display:block; margin:6px 0; padding:8px 10px; border-left:4px solid var(--warnline); background:var(--warn); border-radius:6px; font-size:14px; }
+  details { border-top:1px solid var(--line); padding:10px 0; }
+  details:first-of-type { border-top:0; }
+  summary { cursor:pointer; font-weight:700; }
+  ol, ul { margin:6px 0; padding-left:22px; } li { margin:4px 0; }
+  nav.toc a { display:inline-block; margin:4px 6px 0 0; padding:6px 10px; border:1px solid var(--line); border-radius:999px; text-decoration:none; font-size:14px; background:var(--card); }
+  a { color:var(--brand); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img class="logo" src="../../live/logo.jpg" alt="Escut del Club Vòlei Santpedor">
+    <h1>📲 Com instal·lar l’app</h1>
+    <div class="muted">Guia per a mòbils Android. L’app no és a Play Store: es descarrega del web del club, i per això el mòbil fa algunes preguntes la primera vegada. Totes tenen resposta aquí.</div>
+    <a class="btn" href="../#no">⬇️ Anar a la descàrrega</a>
+    <div class="muted">Tens iPhone? Mira <a href="#iphone">l’últim apartat</a>.</div>
+  </header>
+
+  <nav class="toc" aria-label="Apartats">
+    <a href="#passos">1. Passos</a><a href="#origens">2. Orígens desconeguts</a><a href="#protect">3. Play Protect</a>
+    <a href="#marques">4. Samsung, Xiaomi…</a><a href="#permisos">5. Permisos</a><a href="#problemes">6. Problemes</a><a href="#invitacio">7. Invitació</a>
+  </nav>
+
+  <section class="card" id="passos">
+    <h2>1. Els passos (2 minuts)</h2>
+    <div class="step"><div class="num">1</div><div>A la pàgina de descàrrega, toca <b>⬇️ Descarrega per a Android</b>.
+      <span class="say">Si Chrome avisa «<i>Aquest tipus de fitxer pot fer malbé el dispositiu</i>», toca <b>Baixa igualment</b>. Surt amb qualsevol app que no ve de Play Store.</span></div></div>
+    <div class="step"><div class="num">2</div><div>Quan acabi, toca <b>Obre</b> (a baix de tot o a les notificacions). Si ja ha marxat: app <b>Fitxers</b> › <b>Baixades</b> › <i>VoleiSantpedor.apk</i>.</div></div>
+    <div class="step"><div class="num">3</div><div>Si el mòbil diu que <b>no pot instal·lar aplicacions d’aquest origen</b>, mira <a href="#origens">l’apartat 2</a>: és un interruptor i es fa una sola vegada.</div></div>
+    <div class="step"><div class="num">4</div><div>Toca <b>Instal·la</b>. Si surt Play Protect, mira <a href="#protect">l’apartat 3</a>.</div></div>
+    <div class="step"><div class="num">5</div><div>Toca <b>Obre</b>. L’app et fa unes preguntes de benvinguda (equip, idioma, avisos) i ja està. Les versions noves les avisa i les instal·la ella mateixa.</div></div>
+  </section>
+
+  <section class="card" id="origens">
+    <h2>2. «Instal·lar aplicacions desconegudes»</h2>
+    <p>Android, per seguretat, només deixa instal·lar apps de fora de Play Store si dones permís a l’app que obre el fitxer (normalment <b>Chrome</b> o <b>Fitxers</b>).</p>
+    <ol>
+      <li>Al missatge d’avís, toca <b>Configuració</b>.</li>
+      <li>Activa <b>Permet d’aquesta font</b> (o «Permet les instal·lacions d’aquesta font»).</li>
+      <li>Torna enrere amb la fletxa: ja surt el botó <b>Instal·la</b>.</li>
+    </ol>
+    <p class="muted">Si no surt el missatge: <b>Configuració</b> › <b>Aplicacions</b> › <b>Accés especial</b> › <b>Instal·lar aplicacions desconegudes</b> › <b>Chrome</b> (o Fitxers) › <b>Permet</b>. El nom exacte varia una mica segons la marca.</p>
+    <p class="muted">La primera vegada que l’app s’actualitzi sola, et demanarà el mateix permís per a ella mateixa («Vòlei Santpedor»): activa’l igual.</p>
+  </section>
+
+  <section class="card" id="protect">
+    <h2>3. Play Protect (Google)</h2>
+    <p>Google revisa les apps que no venen de Play Store. És normal que surti algun d’aquests avisos:</p>
+    <details open><summary>«Vols enviar l’aplicació per analitzar-la?» / «Analitza l’aplicació»</summary>
+      <p>Toca <b>Analitza l’aplicació</b> (o <b>Envia</b>). Tarda uns segons i després deixa <b>Instal·lar</b>. És l’opció recomanada.</p></details>
+    <details><summary>«Aplicació bloquejada per Play Protect» / «Aplicació no segura»</summary>
+      <p>Toca <b>Més detalls</b> i després <b>Instal·la igualment</b>. Surt perquè l’app és nova i té poques instal·lacions, no perquè tingui res de dolent.</p></details>
+    <details><summary>«Aplicació no verificada» o «desenvolupador desconegut»</summary>
+      <p>Mateixa resposta: <b>Més detalls</b> › <b>Instal·la igualment</b>. L’app la fa el club i només es baixa del web oficial (<i>clubvoleisantpedor.github.io</i>).</p></details>
+    <p class="muted">Desactivar Play Protect <b>no</b> cal i no ho recomanem.</p>
+  </section>
+
+  <section class="card" id="marques">
+    <h2>4. Segons la marca del mòbil</h2>
+    <details><summary>Samsung: «Bloqueig automàtic» (Auto Blocker)</summary>
+      <p>Als Samsung recents pot estar activat i bloqueja tot el que no ve de les botigues. <b>Configuració</b> › <b>Seguretat i privadesa</b> › <b>Bloqueig automàtic</b> › desactiva’l, instal·la l’app i torna’l a activar si vols (l’app continuarà funcionant; per a cada actualització caldrà desactivar-lo un moment).</p></details>
+    <details><summary>Xiaomi, Redmi, POCO: «Escaneig de seguretat»</summary>
+      <p>Abans d’instal·lar, el mòbil escaneja l’app. Espera que acabi i toca <b>Instal·la</b> (de vegades cal marcar «Sóc conscient dels riscos» i esperar uns segons). Si demana iniciar sessió amb el compte Xiaomi, pots tancar-ho i tornar a obrir el fitxer.</p></details>
+    <details><summary>Huawei i Honor (sense serveis de Google)</summary>
+      <p>Funciona igual: obre el fitxer amb <b>Fitxers</b> i accepta «Instal·la de totes maneres». Els avisos de l’app també funcionen.</p></details>
+    <details><summary>Oppo, Realme, OnePlus, Motorola…</summary>
+      <p>Mateixos passos dels apartats 2 i 3. Si demana una contrasenya o l’empremta per instal·lar, és el bloqueig del mateix mòbil.</p></details>
+  </section>
+
+  <section class="card" id="permisos">
+    <h2>5. Permisos que demana l’app</h2>
+    <p>Només els demana quan els fa servir, i tots es poden canviar després a <b>Configuració</b> › <b>Aplicacions</b> › <b>Vòlei Santpedor</b> › <b>Permisos</b>.</p>
+    <ul>
+      <li>🔔 <b>Notificacions</b>: <b>Permet</b>. Són els avisos del club, les convocatòries i els partits en directe.</li>
+      <li>⏰ <b>Alarmes i recordatoris</b>: perquè els recordatoris dels partits arribin a l’hora.</li>
+      <li>📅 <b>Calendari</b>: només si vols afegir els partits al teu calendari.</li>
+      <li>📷 <b>Càmera</b>: només per llegir un codi QR, fer fotos o emetre un partit en vídeo.</li>
+      <li>🎙️ <b>Micròfon</b>: només per emetre un partit en vídeo amb so.</li>
+    </ul>
+    <p class="muted">No demana ni la ubicació, ni els contactes, ni les fotos del mòbil.</p>
+    <details><summary>Els avisos arriben tard o no arriben</summary>
+      <p>Alguns mòbils (sobretot Xiaomi, Huawei i Samsung) aturen les apps per estalviar bateria. <b>Configuració</b> › <b>Aplicacions</b> › <b>Vòlei Santpedor</b> › <b>Bateria</b> › <b>Sense restriccions</b> (o «No optimitzis»).</p></details>
+  </section>
+
+  <section class="card" id="problemes">
+    <h2>6. Si alguna cosa falla</h2>
+    <details><summary>«Aplicació no instal·lada» o «El paquet no és vàlid»</summary>
+      <ul>
+        <li>La descàrrega pot haver quedat a mitges: esborra el fitxer de <b>Baixades</b> i torna-la a fer, millor amb wifi.</li>
+        <li>Si ja tenies una versió antiga instal·lada des d’un altre lloc, desinstal·la-la primer.</li>
+        <li>Comprova que hi ha espai lliure (cal uns 50 MB).</li>
+      </ul></details>
+    <details><summary>«Analitzant…» i no acaba mai</summary>
+      <p>Tanca el missatge, comprova que tens internet i torna a obrir el fitxer des de <b>Fitxers</b> › <b>Baixades</b>.</p></details>
+    <details><summary>No trobo el fitxer descarregat</summary>
+      <p>App <b>Fitxers</b> (o «Els meus fitxers» als Samsung) › <b>Baixades</b>. També el pots tornar a descarregar: és sempre l’última versió.</p></details>
+    <details><summary>Mòbil antic</summary>
+      <p>L’app necessita <b>Android 8</b> o posterior. Si el mòbil és més antic, fes servir el <a href="../../">web del club</a>, que fa gairebé el mateix.</p></details>
+  </section>
+
+  <section class="card" id="invitacio">
+    <h2>7. Si t’han enviat una invitació</h2>
+    <ol>
+      <li>Instal·la l’app seguint aquesta guia i obre-la una vegada.</li>
+      <li>Torna al missatge de la invitació i toca l’<b>enllaç</b>: s’obrirà l’app i entraràs directament a l’equip.</li>
+      <li>Si l’enllaç s’obre al navegador: a l’app, <b>Club</b> › <b>El meu equip</b> › <b>Tinc un codi</b> i escriu el codi de la invitació.</li>
+    </ol>
+    <p class="muted">La invitació és personal i serveix per a uns quants mòbils de la mateixa família.</p>
+  </section>
+
+  <section class="card" id="iphone">
+    <h2>Tens iPhone?</h2>
+    <p>L’app d’Android no s’hi pot instal·lar, però el <a href="../../">web del club</a> funciona com una app: obre’l amb Safari, toca <b>Compartir</b> ⬆️ i <b>«Afegeix a la pantalla d’inici»</b>.</p>
+  </section>
+
+  <p class="muted" style="text-align:center;margin-top:20px">Encara no ho aconsegueixes? Demana-ho a l’entrenador/a o a la junta · <a href="../#no">Descàrrega</a> · <a href="../../">Web del club</a></p>
+</main>
+</body>
+</html>

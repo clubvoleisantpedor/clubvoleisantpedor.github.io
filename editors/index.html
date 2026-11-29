@@ -159,6 +159,7 @@
       <input id="l-email" type="email" autocomplete="username" required inputmode="email">
       <label class="f" for="l-pass">Contrasenya</label>
       <input id="l-pass" type="password" autocomplete="current-password" required>
+      <label class="check"><input id="l-show" type="checkbox"><span>Mostra la contrasenya</span></label>
       <label class="check"><input id="l-remember" type="checkbox">
         <span>Recorda'm en aquest ordinador<br><span class="hint">Només en un ordinador o mòbil teu. En un ordinador compartit (escola, biblioteca…) deixa-ho sense marcar: la sessió s'acabarà en tancar la pestanya.</span></span></label>
       <div class="row" style="margin-top:14px">
@@ -168,6 +169,21 @@
       <p class="msg" id="l-msg" role="status" aria-live="polite"></p>
     </form>
     <p class="muted small">Fes servir el mateix compte que a l'app. Si encara no en tens, demana l'accés des de l'app (Zona d'editors).</p>
+  </section>
+
+  <!-- first sign-in with the provisional password of the welcome e-mail (WelcomeMail in the app): choose your own -->
+  <section id="pw-sec" hidden>
+    <h2>🔑 Tria la teva contrasenya</h2>
+    <p>Has entrat amb la contrasenya provisional del correu de benvinguda. Tria'n una de teva: la provisional deixarà de funcionar.</p>
+    <form id="pw-form" novalidate>
+      <label class="f" for="pw-1">Contrasenya nova (mínim 8 caràcters)</label>
+      <input id="pw-1" type="password" autocomplete="new-password" required minlength="8">
+      <label class="f" for="pw-2">Repeteix-la</label>
+      <input id="pw-2" type="password" autocomplete="new-password" required minlength="8">
+      <label class="check"><input id="pw-show" type="checkbox"><span>Mostra la contrasenya</span></label>
+      <div class="row" style="margin-top:14px"><button class="btn primary" id="pw-go" type="submit">Desa la contrasenya</button></div>
+      <p class="msg" id="pw-msg" role="status" aria-live="polite"></p>
+    </form>
   </section>
 
   <section id="wait-sec">
@@ -1584,7 +1600,8 @@
     /** InvitationSheet.shareOne (inv_share_text) */
     function invShareText(teamName, i) {
       return "Invitació del Club Vòlei Santpedor per a " + teamName + " (" + i.players.join(", ") + "). Obre aquest enllaç al mòbil i entraràs directament a l'equip a l'app o al web:\n" +
-        invUrl(i.code) + "\nCodi: " + invFormat(i.code) + " · vàlida fins al " + invUntil(i.expira) + ". És personal: no la reenviïs.";
+        invUrl(i.code) + "\nCodi: " + invFormat(i.code) + " · vàlida fins al " + invUntil(i.expira) + ". És personal: no la reenviïs." +
+        "\nPrimera vegada que instal·les l'app? Guia pas a pas per a Android: https://clubvoleisantpedor.github.io/app/guia/";
     }
     /** the status line of a player (inv_st_*) */
     function invStateText(i, now) {
@@ -1819,6 +1836,7 @@
   function screen(which) {
     $("wait-sec").hidden = which !== "wait";
     $("login-sec").hidden = which !== "login";
+    $("pw-sec").hidden = which !== "pw";
     $("noaccess-sec").hidden = which !== "noaccess";
     $("app").hidden = which !== "app";
   }
@@ -1890,9 +1908,31 @@
     if (!email || !pass) { setMsg(msg, "Escriu el correu i la contrasenya.", "err"); return; }
     $("l-go").disabled = true; setMsg(msg, "Entrant…");
     signIn(email, pass, $("l-remember").checked).then(function () {
-      $("l-pass").value = ""; setMsg(msg, ""); return afterAuth();
+      $("l-pass").value = ""; setMsg(msg, "");
+      if (/^Vsp-[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/.test(pass.trim())) { screen("pw"); $("pw-1").focus(); return; }   // NewEditor.isProvisional
+      return afterAuth();
     }).catch(function (e) { setMsg(msg, errOf(e), "err"); })
       .then(function () { $("l-go").disabled = false; });
+  };
+  $("l-show").onchange = function () { $("l-pass").type = this.checked ? "text" : "password"; };
+  $("pw-show").onchange = function () { var t = this.checked ? "text" : "password"; $("pw-1").type = t; $("pw-2").type = t; };
+  /** the provisional password is replaced with the person's own (accounts:update gives new tokens) */
+  $("pw-form").onsubmit = function (ev) {
+    ev.preventDefault();
+    var a = $("pw-1").value, b = $("pw-2").value, msg = $("pw-msg");
+    if (a.length < 8) { setMsg(msg, "Ha de tenir com a mínim 8 caràcters.", "err"); return; }
+    if (a !== b) { setMsg(msg, "Les dues contrasenyes no són iguals.", "err"); return; }
+    if (/^Vsp-[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/.test(a.trim())) { setMsg(msg, "Tria'n una de diferent de la provisional.", "err"); return; }
+    $("pw-go").disabled = true; setMsg(msg, "Desant…");
+    token().then(function (t) {
+      return postJson("https://identitytoolkit.googleapis.com/v1/accounts:update?key=" + FIREBASE_KEY, { idToken: t, password: a, returnSecureToken: true });
+    }).then(function (r) {
+      S.idToken = r.idToken; S.refresh = r.refreshToken; S.exp = Date.now() + (Number(r.expiresIn) || 3600) * 1000; storeRefresh();
+      $("pw-1").value = ""; $("pw-2").value = ""; setMsg(msg, "");
+      toast("✅ Contrasenya desada. Ja la pots fer servir a l'app i al web.");
+      return afterAuth();
+    }).catch(function (e) { setMsg(msg, errOf(e), "err"); })
+      .then(function () { $("pw-go").disabled = false; });
   };
   $("l-reset").onclick = function () {
     var email = $("l-email").value.trim(), msg = $("l-msg");
@@ -3631,6 +3671,10 @@
   // 9. INVITACIONS de la junta (invitacions/{CODE}, members/Invitations.kt + InvitationsScreen.kt): per equip i tipus,
   //    seguiment de tots els equips, renovació de les caducades sense fer servir, targetes per imprimir i enviar-ne una.
   var invAll = [], invSquads = {}, invTeam = null, invRole = null, invBusy = false, qrLoading = null;
+  // players left out by the board («Tria a qui»): team|role|name → true. «Crea» and the cards only take the ticked ones
+  var invSkip = {};
+  function invKey(m) { return invTeam + "|" + invRole + "|" + m.nom; }
+  function invPicked(m) { return !invSkip[invKey(m)]; }
   var INV_ROLE_CHIP = { jugador: "🏐 Per a les jugadores", familia: "👨‍👩‍👧 Per a les famílies" };
   var INV_ROLE_SHORT = { jugador: "Jugadors/es", familia: "Famílies" };
   var QR_SRC = "../js/vendor/qrcode.min.js";
@@ -3678,7 +3722,7 @@
     var t = invTeam, now = Date.now(), sq = invSquads[t], kinds = H.invRolesFor(t);
     if (kinds.indexOf(invRole) < 0) invRole = kinds[0];
     var mine = invAll.filter(function (i) { return i.team === t; }), players = H.invPlayers(sq);
-    var missing = sq ? H.invMissing(sq, mine, now, invRole) : [], plan = H.invRenewalPlan(invAll, now, t);
+    var missing = sq ? H.invMissing(sq, mine, now, invRole).filter(invPicked) : [], plan = H.invRenewalPlan(invAll, now, t);
     var active = mine.filter(function (i) { return i.rol === invRole && H.invState(i, now) === "active"; });
     $("inv-team-box").hidden = false;
     $("inv-team-title").textContent = "🎟️ " + invTeamName(t);
@@ -3690,7 +3734,9 @@
       return '<button type="button" class="chip" data-invr="' + r + '" aria-pressed="' + (r === invRole) + '">' + INV_ROLE_CHIP[r] + "</button>"; }).join("");
     $("inv-gen").textContent = "Crea les que falten (" + missing.length + ")";
     $("inv-gen").disabled = invBusy || !missing.length;
-    $("inv-print-btn").disabled = invBusy || !active.length;
+    var printable = H.invCards(t, invRole, sq, invAll, now).filter(function (c) { return !players.some(function (m) { return H.invOf(m, [c.inv], invRole) && !invPicked(m); }); });
+    $("inv-print-btn").textContent = "🖨️ Targetes per imprimir (" + printable.length + ")";
+    $("inv-print-btn").disabled = invBusy || !printable.length;
     $("inv-renew-team").textContent = "♻️ Renova les caducades (" + plan.renew.length + ")";
     $("inv-renew-team").disabled = invBusy || !(plan.renew.length + plan.drop.length);
     function actions(i) {
@@ -3699,9 +3745,12 @@
     }
     var html = !sq ? '<div class="empty">Aquest equip encara no té plantilla a l\'app.</div>'
       : !players.length ? '<div class="empty">La plantilla no té jugadors/es.</div>'
-      : players.map(function (m) {
+      : '<div class="row" style="margin:4px 0 8px"><span class="muted small">Tria a qui: només les marcades entren a «Crea les que falten» i a les targetes.</span>' +
+        '<button class="btn ghost small" type="button" data-invall="1">Totes</button><button class="btn ghost small" type="button" data-invall="0">Cap</button></div>' +
+        players.map(function (m) {
         var i = H.invOf(m, mine, invRole), st = i && H.invState(i, now);
-        return '<div class="item"><h4>' + esc(m.nom) + (i && H.invSoon(i, now) ? ' <span class="tag warn">caduca aviat</span>' : "") + "</h4>" +
+        var pick = st === "used" ? "" : '<input type="checkbox" data-invpick="' + esc(m.nom) + '"' + (invPicked(m) ? " checked" : "") + ' aria-label="Tria ' + esc(m.nom) + '" style="margin-right:8px">';
+        return '<div class="item"><h4>' + pick + esc(m.nom) + (i && H.invSoon(i, now) ? ' <span class="tag warn">caduca aviat</span>' : "") + "</h4>" +
           '<div class="meta">' + esc(H.invStateText(i, now)) + (i ? " · " + esc(H.invFormat(i.code)) : "") + "</div>" + (st === "active" ? actions(i) : "") + "</div>";
       }).join("");
     // invitations of this kind for nobody in the squad any more (renamed, left the team…): they can still be cancelled
@@ -3711,6 +3760,12 @@
     }).join("");
     $("inv-list").innerHTML = html;
   }
+  $("inv-list").addEventListener("change", function (ev) {
+    var c = ev.target.closest("input[data-invpick]"); if (!c) return;
+    var k = invTeam + "|" + invRole + "|" + c.getAttribute("data-invpick");
+    if (c.checked) delete invSkip[k]; else invSkip[k] = true;
+    renderInvTeam();
+  });
   function invSetBusy(b) { invBusy = b; renderInvOverview(); if (invTeam != null) renderInvTeam(); }
   /** creates one invitation (new random code; another one if that code exists already) */
   function invCreate(team, role, players, nom, tries) {
@@ -3731,7 +3786,7 @@
   };
   $("inv-reload").onclick = function () { setMsg($("inv-msg"), ""); setMsg($("inv-glob-msg"), ""); loadInvitations(); };
   $("inv-gen").onclick = function () {
-    var t = invTeam, role = invRole, msg = $("inv-msg"), miss = H.invMissing(invSquads[t], invAll.filter(function (i) { return i.team === t; }), Date.now(), role), n = 0, fails = [];
+    var t = invTeam, role = invRole, msg = $("inv-msg"), miss = H.invMissing(invSquads[t], invAll.filter(function (i) { return i.team === t; }), Date.now(), role).filter(invPicked), n = 0, fails = [];
     if (!miss.length || invBusy) return;
     invSetBusy(true); setMsg(msg, "Creant…");
     series(miss, function (m) {
@@ -3782,6 +3837,12 @@
   $("inv-renew-all").onclick = function () { invRenew(null); };
   $("inv-renew-team").onclick = function () { invRenew(invTeam); };
   $("inv-list").onclick = function (ev) {
+    var all = ev.target.closest("button[data-invall]");
+    if (all) {
+      var on = all.getAttribute("data-invall") === "1";
+      H.invPlayers(invSquads[invTeam]).forEach(function (m) { if (on) delete invSkip[invKey(m)]; else invSkip[invKey(m)] = true; });
+      renderInvTeam(); return;
+    }
     var b = ev.target.closest("button[data-invshare],button[data-invrev]"); if (!b) return;
     var code = b.getAttribute("data-invshare") || b.getAttribute("data-invrev"), i = invAll.filter(function (x) { return x.code === code; })[0];
     if (!i) return;
@@ -3830,12 +3891,13 @@
           '<div class="pname">' + esc(c.name) + "</div><div>" + (i.rol === H.INV.PLAYER ? "Invitació per a la jugadora o el jugador" : "Invitació per a la família") + "</div>" +
           '<div class="pcode">' + esc(H.invFormat(i.code)) + "</div></div></div>" +
           '<div class="pfoot">Escaneja el QR amb la càmera del mòbil, o bé<br>a l\'app: Club › El meu equip › «Tinc un codi».<br>' +
-          "Vàlida fins al " + esc(H.invUntil(i.expira)) + " · fins a " + i.max + " dispositius.</div></div>";
+          "Vàlida fins al " + esc(H.invUntil(i.expira)) + " · fins a " + i.max + " dispositius.<br>Com instal·lar l'app: clubvoleisantpedor.github.io/app/guia</div></div>";
       }).join("") + "</div>";
     }).join("");
   }
   $("inv-print-btn").onclick = function () {
-    var t = invTeam, cards = H.invCards(t, invRole, invSquads[t], invAll, Date.now()), b = $("inv-print-btn");
+    var t = invTeam, players = H.invPlayers(invSquads[t]), b = $("inv-print-btn");
+    var cards = H.invCards(t, invRole, invSquads[t], invAll, Date.now()).filter(function (c) { return !players.some(function (m) { return H.invOf(m, [c.inv], invRole) && !invPicked(m); }); });
     if (!cards.length) return;
     b.disabled = true;
     loadQr().then(function () {
