@@ -3,7 +3,7 @@
 <head>
 <script src="../js/mudanca.js"></script>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://ntfy.sh; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://ntfy.sh; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src https://www.youtube-nocookie.com">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Vòlei Santpedor · En directe</title>
 <meta name="description" content="Marcador en directe d'un partit del Club Vòlei Santpedor">
@@ -26,6 +26,10 @@
   .btnrow { display:flex; gap:8px; margin:12px 0 4px; }
   .btn { flex:1; text-align:center; padding:11px; border-radius:12px; background:var(--mint); color:#000; font-weight:700; text-decoration:none; font-size:15px; border:0; cursor:pointer; }
   .btn.ghost { background:var(--card); color:#fff; }
+  .btn.video { background:#e53935; color:#fff; }
+  .vbox { position:relative; width:100%; aspect-ratio:16/9; margin:10px 0 4px; border-radius:14px; overflow:hidden; background:#000; }
+  .vbox iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  body.tv .vbox { display:none !important; }
   #comp { color:var(--muted); font-size:13px; text-align:center; margin:8px 0 0; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:8px 0; }
   .chip { background:#263238; border-radius:6px; padding:3px 8px; font-size:13px; font-variant-numeric:tabular-nums; }
@@ -138,6 +142,9 @@
     <button class="btn ghost" id="share" type="button">🔗 Comparteix</button>
     <button class="btn ghost" id="tv" type="button" title="Per a un televisor o un projector del pavelló">📺 Pantalla gran</button>
   </div>
+  <!-- 📺 the match video on the club's YouTube channel (videos/{topic}, written by the camera phone) -->
+  <a class="btn video" id="video" hidden target="_blank" rel="noopener" style="display:block;margin:8px 0 0">🔴 Mira'l en vídeo a YouTube</a>
+  <div class="vbox" id="vbox" hidden></div>
 
   <section id="score" hidden>
     <div id="comp"></div>
@@ -209,6 +216,29 @@
     };
     return;
   }
+  // 📺 does this match have video? (the camera phone renews videos/{topic} every minute; 15 min silent = gone)
+  function checkVideo() {
+    if (!window.VSP || !VSP.fs) return;
+    VSP.fs.get("videos/" + topic).then(function (d) {
+      var url = d && typeof d.url === "string" && /^https:\/\/www\.youtube\.com\/[^\s"'<>]+$/.test(d.url) && Date.now() - Number(d.t || 0) < 15 * 60000 ? d.url : null;
+      $("video").hidden = !url;
+      if (url) $("video").href = url;
+      // the channel id lets the player go in the page; with an @name, only the link
+      var ch = url && /\/channel\/(UC[A-Za-z0-9_-]{22})\/live/.exec(url);
+      if (ch && !$("vbox").firstChild) {
+        var f = document.createElement("iframe");
+        f.src = "https://www.youtube-nocookie.com/embed/live_stream?channel=" + ch[1] + "&autoplay=1&mute=1";
+        f.title = "Vídeo del partit"; f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true;
+        f.referrerPolicy = "strict-origin-when-cross-origin";
+        $("vbox").appendChild(f);
+      }
+      if (!ch && $("vbox").firstChild) $("vbox").innerHTML = "";
+      $("vbox").hidden = !ch;
+    }, function () {});
+  }
+  checkVideo();
+  setInterval(function () { if (!document.hidden) checkVideo(); }, 60000);
+
   // Android: open the app by its own scheme; without the app, stay on this page.
   $("open").href = "intent://live/" + topic + "#Intent;scheme=voleisantpedor;package=" + PKG +
     ";S.browser_fallback_url=" + encodeURIComponent(location.href) + ";end";

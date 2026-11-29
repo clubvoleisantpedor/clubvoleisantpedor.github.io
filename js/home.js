@@ -315,7 +315,12 @@
           if (!snap) return null;
           var s = VSP.replay(snap);
           if ((snap.end || 0) !== 0 || s.done || now - (snap.t || 0) >= STALE) return null;
-          return { a: { topic: a.topic, h: snap.h, a: snap.a, c: snap.c }, d: snap, s: s };
+          var x = { a: { topic: a.topic, h: snap.h, a: snap.a, c: snap.c }, d: snap, s: s };
+          // 📺 the match also has video on the club's YouTube channel
+          return VSP.fs.get("videos/" + a.topic).then(function (v) {
+            x.video = !!(v && typeof v.url === "string" && now - Number(v.t || 0) < 15 * 60000);
+            return x;
+          }, function () { return x; });
         }, function () { return null; });
       }));
     }).then(function (live) {
@@ -324,7 +329,7 @@
       var html = live.map(function (x) {
         var h = x.d ? x.d.h : x.a.h, aw = x.d ? x.d.a : x.a.a, c = (x.d && x.d.c) || x.a.c;
         var sc = x.s ? '<span class="lscore">' + x.s.sh + "-" + x.s.sa + '</span><span class="muted">' + esc(VSP.t("home.set_score", x.s.n, x.s.h + "-" + x.s.a)) + "</span>" : "";
-        return '<a class="live" href="live/#' + esc(x.a.topic) + '"><span><b>' + esc(h) + " – " + esc(aw) + "</b>" +
+        return '<a class="live" href="live/#' + esc(x.a.topic) + '"><span><b>' + (x.video ? '<span title="' + esc(VSP.t("home.has_video")) + '">🔴📺 </span>' : "") + esc(h) + " – " + esc(aw) + "</b>" +
           (c ? '<span class="muted">' + esc(c) + "</span>" : "") + sc + "</span><span>" + esc(VSP.t("home.follow")) + "</span></a>";
       }).join("");
       $("live").innerHTML = html;

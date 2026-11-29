@@ -62,6 +62,7 @@
     "home.img_failed": ["No s’ha pogut carregar la imatge", "No se ha podido cargar la imagen", "Couldn’t load the image"],
     "home.set_score": ["Set {0}: {1}", "Set {0}: {1}", "Set {0}: {1}"],
     "home.follow": ["Segueix ▶", "Seguir ▶", "Follow ▶"],
+    "home.has_video": ["També en vídeo a YouTube", "También en vídeo en YouTube", "Also on video on YouTube"],
     "poster.btn": ["🖼️ Pòster", "🖼️ Póster", "🖼️ Poster"],
     "poster.story": ["📱 Història", "📱 Historia", "📱 Story"],
     "poster.next": ["Proper partit", "Próximo partido", "Next match"],
