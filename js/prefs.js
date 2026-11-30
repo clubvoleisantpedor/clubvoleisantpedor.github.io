@@ -115,7 +115,10 @@
           "<li>" + esc(T("pf.disc_1", teams || T("pf.disc_none"))) + "</li><li>" + esc(T("pf.disc_2")) + "</li><li>" + esc(T("pf.disc_3")) + "</li></ul>" +
           "<p>" + esc(T("pf.disc_keep")) + "</p>" +
           '<div class="row"><button type="button" class="btn danger small" id="pf-disc-yes"' + (busy ? " disabled" : "") + ">" + esc(T("pf.disc_yes")) + '</button><button type="button" class="btn ghost small" id="pf-cancel">' + esc(T("common.cancel")) + "</button></div></div>" : "") +
-        '<div class="err" role="alert" id="pf-err">' + esc(err) + "</div></section>" +
+        '<div class="err" role="alert" id="pf-err">' + esc(err) + "</div>" +
+        // 🗑️ «Esborra les meves dades» (js/dades.js): the browser's data at the club, the account and this site's storage
+        '<a class="linkrow" href="#esborra-dades" data-href="#esborra-dades" style="margin-top:10px"><span><b>' + esc(T("dd.card_title")) + '</b><span class="meta">' +
+        esc(T("dd.card_text")) + '</span></span><span aria-hidden="true">›</span></a></section>' +
 
         "<section><h2>ℹ️ " + esc(T("pf.about")) + "</h2><p>" + esc(T("pf.version")) + " <b>" + esc(VSP.WEB_VERSION) + "</b></p>" +
         '<div class="row"><button type="button" class="btn ghost small" id="pf-update">🔄 ' + esc(T("pf.update")) + "</button></div>" +

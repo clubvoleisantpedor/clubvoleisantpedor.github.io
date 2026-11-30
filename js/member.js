@@ -276,6 +276,26 @@
       if (JSON.stringify(out) !== JSON.stringify(remote)) r.upload = out;
       return r;
     },
+    /** 01.58.04: where a linked device finds the new key after the main device renewed it (claus/{its uid}). */
+    NEW_KEYS: "claus",
+    /**
+     * 01.58.04 (ProfileLogic.rotation): the main device [mainUid] disconnects [removedUid] and renews the
+     * key. → {profile: to save under the new key, tell: the devices left except the main one (claus/{uid})}.
+     */
+    rotation: function (remote, removedUid, mainUid) {
+      var prof = P.clean(remote);
+      if (prof.fora.indexOf(removedUid) < 0) prof.fora.push(removedUid);
+      prof.fora.forEach(function (u) { delete prof.disp[u]; });
+      prof = P.clean(prof);
+      return { profile: prof, tell: Object.keys(prof.disp).filter(function (u) { return u !== mainUid; }) };
+    },
+    /** The claus/{uid} document: the new key, valid only for a device that still has [oldKey]. */
+    newKeyDoc: function (newKey, oldKey, nowIso) { return { perfil: newKey, antic: oldKey, creat: nowIso }; },
+    /** The new key in a claus/{uid} document, if it is meant for a device that has [myKey]; else null. */
+    newKeyFor: function (doc, myKey) {
+      if (!doc || doc.antic !== myKey) return null;
+      return P.validKey(doc.perfil) && doc.perfil !== myKey ? doc.perfil : null;
+    },
     /** Devices that [uid] did not know yet (known = the ones seen before; null = never looked: none is new). */
     newDevices: function (prof, uid, known) {
       if (!Array.isArray(known)) return [];
@@ -529,6 +549,7 @@
     if (!key) return Promise.resolve(false);
     var main = !M.persona(), persona, remote;
     return VSP.token().then(function () { return VSP.fs.get("perfils/" + key); }).then(function (doc) {
+      if (!doc && !main) return profileGone(key);
       persona = (doc && doc.persona) || (main ? VSP.uid() : null);
       if (!persona) return false;
       remote = P.parse(doc && doc.dades) || P.clean({});
@@ -550,6 +571,25 @@
       }).then(function (any) { if (r.favs) VSP.emit("favs", "profile"); return any; });
     });
   };
+  /**
+   * 01.58.04, linked browser: perfils/{key} is gone. Either the main device renewed the key after
+   * disconnecting another device (the new one waits in claus/{my uid}) or this browser was disconnected /
+   * the person deleted their data: then it leaves the linked teams and forgets the profile. A network
+   * error never disconnects (the promise rejects or resolves false).
+   */
+  function profileGone(key) {
+    var uid = VSP.uid();
+    return VSP.fs.get(P.NEW_KEYS + "/" + uid).then(function (c) {
+      var next = P.newKeyFor(c, key);
+      if (next) {
+        VSP.store("mem_perfil", next);
+        VSP.fs.del(P.NEW_KEYS + "/" + uid).catch(function () {});
+        M.syncSoon();   // synced again with the new key a moment later
+        return true;
+      }
+      return disconnectProfile().then(function () { return true; });
+    }, function () { return false; });
+  }
   /** 📱 Main browser: tells when a device it did not know joined the profile (someone used a link code). */
   function newDevices(prof) {
     var known = VSP.storeJson("mem_perfil_known", undefined, null);
@@ -595,16 +635,39 @@
       VSP.store("mem_persona", null);
     });
   }
-  /** Main browser: disconnects [uid] for good (it will not come back with the profile). */
+  /**
+   * Main browser: disconnects [uid] for good. 01.58.04 (SharedProfile.remove): the profile moves to a new
+   * key that only the devices left are told (claus/{uid}); the old profile is deleted, so the disconnected
+   * device can neither read it nor join teams with it, and its memberships that came with the profile go.
+   * If the new profile cannot be written, the old one is only marked ("fora") as before.
+   */
   M.removeFromProfile = function (uid) {
-    var key = M.profileKey();
-    if (!key) return Promise.resolve();
-    return VSP.token().then(function () { return VSP.fs.get("perfils/" + key); }).then(function (doc) {
+    var oldKey = M.profileKey();
+    if (!oldKey) return Promise.resolve();
+    return VSP.token().then(function () { return VSP.fs.get("perfils/" + oldKey); }).then(function (doc) {
       if (!doc) return;
-      var prof = P.parse(doc.dades) || P.clean({});
-      if (prof.fora.indexOf(uid) < 0) prof.fora.push(uid);
-      delete prof.disp[uid];
-      return profileUpload(key, doc.persona || VSP.uid(), P.clean(prof));
+      var me = VSP.uid(), remote = P.parse(doc.dades) || P.clean({}), person = doc.persona || me;
+      var rot = P.rotation(remote, uid, me);
+      var b = new Uint8Array(16); window.crypto.getRandomValues(b);
+      var newKey = P.newKey(b), nowIso = new Date().toISOString();
+      return profileUpload(newKey, person, rot.profile).then(function () {
+        return rot.tell.reduce(function (p, d) {
+          return p.then(function () { return VSP.fs.set(P.NEW_KEYS + "/" + d, P.newKeyDoc(newKey, oldKey, nowIso)).catch(function () {}); });
+        }, Promise.resolve()).then(function () { return true; });
+      }, function () { return false; }).then(function (rotated) {
+        if (!rotated) {
+          // could not renew it (connection): at least mark it as before; the old key stays
+          var prof = P.clean(remote);
+          if (prof.fora.indexOf(uid) < 0) prof.fora.push(uid);
+          delete prof.disp[uid];
+          return profileUpload(oldKey, person, P.clean(prof));
+        }
+        VSP.store("mem_perfil", newKey);
+        // its memberships that came with the profile ("enllac" = this person): the rules let the main device delete them
+        return remote.equips.reduce(function (p, e) {
+          return p.then(function () { return VSP.fs.del(path(e.t, uid)).catch(function () {}); });
+        }, Promise.resolve()).then(function () { return VSP.fs.del("perfils/" + oldKey).catch(function () {}); });
+      });
     });
   };
   /** Main browser: the other devices of the profile [{uid, d, vist}] (this one left out). */
