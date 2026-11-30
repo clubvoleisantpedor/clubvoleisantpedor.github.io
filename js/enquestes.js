@@ -27,8 +27,22 @@
       });
       return { counts: counts, names: names, voters: voters };
     },
-    /** The vote document ({o, nom?, creat}) or an error key. */
-    vote: function (poll, chosen, nom, nowIso) {
+    /** 01.58.05: who may vote ("public": tots / families / jugadors; missing = everybody). */
+    audience: function (poll) { var a = poll && poll["public"]; return a === "families" || a === "jugadors" ? a : "tots"; },
+    roleOk: function (aud, rol) { return aud === "tots" || (aud === "families" && rol === "familia") || (aud === "jugadors" && rol === "jugador"); },
+    /** Teams a club vote carries: approved ones whose role may vote (at most 4; the rules check each one). */
+    voteTeams: function (poll, approved, roles) {
+      var aud = P.audience(poll);
+      return approved.slice().sort(function (a, b) { return a - b; })
+        .filter(function (t, i, a) { return a.indexOf(t) === i && roles[t] && P.roleOk(aud, roles[t]); }).slice(0, 4);
+    },
+    /** May this browser vote (team 0 = club)? Same as the rules. */
+    mayVote: function (poll, team, approved, roles) {
+      if (!team) return P.audience(poll) === "tots" || P.voteTeams(poll, approved, roles).length > 0;
+      return approved.indexOf(team) >= 0 && P.roleOk(P.audience(poll), roles[team] || null);
+    },
+    /** The vote document ({o, nom?, creat, equips?}) or an error key. [teams]: club polls only. */
+    vote: function (poll, chosen, nom, nowIso, teams) {
       var n = (poll.opcions || []).length;
       var o = chosen.map(Number).filter(function (x, k, a) { return Number.isInteger(x) && x >= 0 && x < n && a.indexOf(x) === k; }).sort(function (a, b) { return a - b; });
       if (!o.length) return { err: "poll.err_choose" };
@@ -37,6 +51,7 @@
       nom = String(nom || "").trim();
       if (nom.length > P.MAX_NAME) return { err: "poll.err_name" };
       if (nom) d.nom = nom;
+      if (Array.isArray(teams)) d.equips = teams.slice(0, 4);
       return { data: d };
     },
     /** Open polls first (the one closing soonest first), then closed ones (newest first). */
@@ -51,6 +66,15 @@
   };
 
   var items = [], uid = null, busy = {};
+
+  /** This browser's approved teams and role per team (js/member.js: mem_approved, mem_roles; before 01.43 one mem_role). */
+  function myTeams() { return teamsToTry(); }
+  function myRoles() {
+    var r = VSP.storeJson("mem_roles", undefined, null), old = VSP.store("mem_role"), out = {};
+    if (r && typeof r === "object") Object.keys(r).forEach(function (k) { out[Number(k)] = r[k]; });
+    else if (old) myTeams().forEach(function (t) { out[t] = old; });
+    return out;
+  }
 
   function teamsToTry() {
     function ints(k) { return (VSP.storeJson(k, undefined, []) || []).map(Number).filter(function (t) { return VSP.team(t); }); }
@@ -94,13 +118,16 @@
     var myO = mine && Array.isArray(mine.o) ? mine.o.map(Number) : [];
     var t = P.tally(p, x.votes), max = Math.max.apply(null, t.counts.concat([1]));
     var who = x.team ? "🔒 " + VSP.teamName(x.team) : VSP.t("poll.club");
+    var aud = P.audience(p), may = P.mayVote(p, x.team, myTeams(), myRoles());
     var h = '<section class="poll" data-i="' + idx + '"><div class="tags">' +
       '<span class="tag ' + (x.team ? "priv" : "poll-club") + '">' + esc(who) + "</span>" +
+      (aud !== "tots" ? '<span class="tag">' + esc(VSP.t(aud === "families" ? "poll.aud_families" : "poll.aud_players")) + "</span>" : "") +
       (open ? "" : '<span class="tag urgent">' + esc(VSP.t("poll.closed")) + "</span>") + "</div>" +
       "<h2>🗳️ " + esc(p.titol || "") + "</h2>" +
       '<div class="meta">' + esc(open ? VSP.t("poll.closes", fmtWhen(p.tanca)) : VSP.t("poll.closed_on", fmtWhen(p.tanca))) +
       (p.autorNom ? " · " + esc(p.autorNom) : "") + "</div>";
-    if (open) {
+    if (open && !may) h += '<p class="muted">' + esc(VSP.t(aud === "families" ? "poll.only_families" : aud === "jugadors" ? "poll.only_players" : "poll.err_403")) + "</p>";
+    if (open && may) {
       h += '<form class="form poll-form" novalidate data-i="' + idx + '"><fieldset><legend>' + esc(VSP.t(p.multi ? "poll.choose_many" : "poll.choose_one")) + "</legend>" +
         p.opcions.map(function (o, i) {
           return '<label class="check"><input type="' + (p.multi ? "checkbox" : "radio") + '" name="o' + idx + '" value="' + i + '"' + (myO.indexOf(i) >= 0 ? " checked" : "") + "> <span>" + esc(o) + "</span></label>";
@@ -142,7 +169,8 @@
     var chosen = [];
     VSP.each("input[name=o" + i + "]", function (c) { if (c.checked) chosen.push(Number(c.value)); }, form);
     var nomEl = VSP.$("pn" + i);
-    var r = P.vote(x.poll, chosen, x.poll.noms && nomEl ? nomEl.value : "", new Date().toISOString());
+    var r = P.vote(x.poll, chosen, x.poll.noms && nomEl ? nomEl.value : "", new Date().toISOString(),
+      x.team ? null : P.voteTeams(x.poll, myTeams(), myRoles()));
     if (r.err) { err.textContent = VSP.t(r.err); return; }
     err.textContent = ""; busy[i] = true;
     var btn = form.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = VSP.t("try.sending");
