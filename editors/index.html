@@ -480,7 +480,34 @@
       <section>
         <h2>👥 Editors</h2>
         <div id="a-ed"><div class="empty">Carregant…</div></div>
-        <p class="muted small">Per afegir algú: crea-li el compte a la consola de Firebase (Authentication &gt; Afegeix usuari) i digues-li que entri a la Zona d'editors de l'app i en sol·liciti l'accés.</p>
+        <div class="row" style="margin-top:10px"><button class="btn primary small" type="button" id="ae-open">＋ Afegeix un editor</button></div>
+        <form id="ae-form" class="box" novalidate hidden>
+          <p class="muted small">Es crearà el compte amb una contrasenya provisional. Després podràs enviar-li el correu de benvinguda des del correu del club (amb l'app i la contrasenya) i, quan entri, haurà de triar la seva.</p>
+          <label class="f" for="ae-name">Nom i cognom</label>
+          <input id="ae-name" type="text" maxlength="60" autocomplete="off">
+          <label class="f" for="ae-email">Correu electrònic</label>
+          <input id="ae-email" type="email" maxlength="120" autocomplete="off" spellcheck="false">
+          <div id="ae-role"></div>
+          <div class="row" style="margin-top:14px">
+            <button class="btn primary small" type="submit" id="ae-go">Crea el compte</button>
+            <button class="btn ghost small" type="button" id="ae-cancel">Cancel·la</button>
+          </div>
+          <p class="msg" id="ae-msg" role="status" aria-live="polite"></p>
+        </form>
+        <div id="ae-welcome" class="box" hidden>
+          <h3 id="ae-w-title"></h3>
+          <p class="small"><b>✉️ Envia-ho des del correu del club</b> (<span id="ae-w-club"></span>): obre el correu i tria aquesta adreça com a remitent (al Gmail, toca «De»). Porta la contrasenya provisional: no es tornarà a mostrar.</p>
+          <div class="f">Contrasenya provisional</div>
+          <div class="row"><code class="pre" id="ae-w-pass" style="margin-top:0;font-family:ui-monospace,Menlo,Consolas,monospace"></code>
+            <button class="btn ghost small" type="button" id="ae-w-copypass">📋 Copia la contrasenya</button></div>
+          <div class="pre" id="ae-w-text"></div>
+          <div class="row" style="margin-top:10px">
+            <a class="btn primary small" id="ae-w-mail" href="#">✉️ Obre el correu</a>
+            <button class="btn ghost small" type="button" id="ae-w-copy">📋 Copia el text</button>
+            <button class="btn ghost small" type="button" id="ae-w-done">Fet</button>
+          </div>
+        </div>
+        <p class="muted small">«Afegeix un editor» crea el compte amb una contrasenya provisional; la persona en tria una de seva en entrar per primer cop. També pot crear-se el compte i demanar l'accés des de l'app (Zona d'editors): apareixerà a Sol·licituds d'accés.</p>
       </section>
       <section id="inv-sec">
         <h2>🎟️ Invitacions <span class="spacer"></span><button class="btn ghost small" type="button" id="inv-reload">Actualitza</button></h2>
@@ -700,6 +727,50 @@
       return teams.every(function (t) { return mine.indexOf(t) >= 0; });
     }
     function roleOptions(me) { return isAdmin(me) ? ["entrenador", "junta", "admin"] : ["entrenador", "junta"]; }
+    // ---- a new editor added from here (EditorRepository.addEditor, NewEditor, WelcomeMail in the app)
+    var NEW_ED = { PROV: "abcdefghijkmnpqrstuvwxyz23456789", PROVISIONAL_DAYS: 3, MIN_PASSWORD: 8, CLUB_MAIL: "voleisantpedor@gmail.com",
+      APP_URL: "https://clubvoleisantpedor.github.io/app/", GUIDE_URL: "https://clubvoleisantpedor.github.io/app/guia/",
+      WEB_EDITORS: "https://clubvoleisantpedor.github.io/editors/" };
+    function validEditorEmail(e) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e || "").trim()); }
+    function validEditorName(n) { n = String(n || "").trim(); return n.length >= 2 && n.length <= 60; }
+    /** "Vsp-" + 3 groups of 4 from [bytes] (12 random bytes; 256 % 32 == 0: no bias) */
+    function provisionalPassword(bytes) {
+      var out = "Vsp-";
+      for (var i = 0; i < 12; i++) { if (i && i % 4 === 0) out += "-"; out += NEW_ED.PROV.charAt(bytes[i] % NEW_ED.PROV.length); }
+      return out;
+    }
+    function isProvisional(p) { return /^Vsp-[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/.test(String(p || "").trim()); }
+    /** whole days since [since] (ISO instant); null when unknown (NewEditor.daysSince) */
+    function daysSince(since, nowMs) {
+      var t = Date.parse(since || ""); if (!since || isNaN(t)) return null;
+      return Math.floor((nowMs - t) / 86400000);
+    }
+    /** the profile written to editors/{uid} (EditorProfile.toJson: nom, email, role, teams, provisional) */
+    function newEditorDoc(name, email, role, teams, provisionalIso) {
+      return { nom: String(name || "").trim(), email: String(email || "").trim().toLowerCase(), role: role,
+               teams: role === "entrenador" ? (teams || []).map(Number) : [], provisional: provisionalIso };
+    }
+    function welcomeSubject() { return "Benvingut/da a l'app del Club Vòlei Santpedor"; }
+    function welcomeBody(name, email, password, role) {
+      var n = String(name || "").trim(), first = n.split(" ")[0] || n;
+      var what = role === "entrenador" ? "com a entrenador/a" : role === "junta" ? "com a membre de la junta" : "com a administrador/a";
+      return "Hola " + first + ",\n\n" +
+        "T'hem donat d'alta " + what + " a l'app del Club Vòlei Santpedor.\n\n" +
+        "1. Abans de res, tria la teva contrasenya: entra a " + NEW_ED.WEB_EDITORS + " amb\n" +
+        "   Correu: " + String(email || "").trim().toLowerCase() + "\n" +
+        "   Contrasenya provisional: " + password + "\n" +
+        "   Et demanarà que en triïs una de teva (mínim " + NEW_ED.MIN_PASSWORD + " caràcters). La provisional deixarà de funcionar.\n" +
+        "2. Instal·la l'app (Android): " + NEW_ED.APP_URL + "\n" +
+        "   Si és la primera vegada que instal·les una app fora de Play Store, segueix la guia pas a pas: " + NEW_ED.GUIDE_URL + "\n" +
+        "3. Obre l'app › pestanya Club › «✏️ Ets entrenador/a o de la junta? Entra aquí», i entra amb el teu correu i la contrasenya que has triat.\n\n" +
+        "Si tens cap dubte, respon aquest correu.\n\n" +
+        "Club Vòlei Santpedor\n";
+    }
+    /** mailto: with subject and body, encoded like Java's URLEncoder (+ → %20) */
+    function welcomeMailto(to, subject, body) {
+      function enc(t) { return encodeURIComponent(t).replace(/[!'()~]/g, function (c) { return "%" + c.charCodeAt(0).toString(16).toUpperCase(); }); }
+      return "mailto:" + String(to || "").trim() + "?subject=" + enc(subject) + "&body=" + enc(body);
+    }
     // ---- notice form → document (same fields and checks as the app's EditorForms)
     function buildNotice(v, me) {
       var titol = String(v.titol || "").trim(), text = String(v.text || "").trim();
@@ -1629,6 +1700,9 @@
 
     return { esc: esc, isoDay: isoDay, validDay: validDay, enc: enc, encFields: encFields, dec: dec, decFields: decFields, doc: doc,
              isJunta: isJunta, isAdmin: isAdmin, allowedTeams: allowedTeams, teamsOk: teamsOk, roleOptions: roleOptions,
+             NEW_ED: NEW_ED, validEditorEmail: validEditorEmail, validEditorName: validEditorName, provisionalPassword: provisionalPassword,
+             isProvisional: isProvisional, daysSince: daysSince, newEditorDoc: newEditorDoc, welcomeSubject: welcomeSubject,
+             welcomeBody: welcomeBody, welcomeMailto: welcomeMailto,
              buildNotice: buildNotice, stamp: stamp, editorName: editorName, titleOf: titleOf, registreEntry: registreEntry,
              normName: normName, duplicates: duplicates, sortMembers: sortMembers, groupMembers: groupMembers, errText: errText,
              cap: cap, lowerCap: lowerCap, uniqInts: uniqInts, addDays: addDays, localDay: localDay, normTime: normTime, sizeText: sizeText,
@@ -1881,6 +1955,7 @@
       ls("vsp_editor_hint", JSON.stringify({ role: me.role, teams: (me.teams || []).map(Number) }));
       $("n-form-sec").hidden = true; $("pend-total").innerHTML = ""; $("prop-total").innerHTML = "";
       resetExtras();
+      $("ae-form").hidden = true; $("ae-welcome").hidden = true; $("ae-open").hidden = false; $("ae-w-pass").textContent = ""; $("ae-w-text").textContent = "";
       $("u-name").textContent = H.editorName(me) || "Editor/a";
       $("u-role").textContent = (ROLES[me.role] || me.role) + (me.role === "entrenador" ? " · " + H.allowedTeams(me, TEAM_ORDER).map(teamName).join(", ") : "");
       $("tab-admin").hidden = !H.isAdmin(me);
@@ -1930,10 +2005,19 @@
       S.idToken = r.idToken; S.refresh = r.refreshToken; S.exp = Date.now() + (Number(r.expiresIn) || 3600) * 1000; storeRefresh();
       $("pw-1").value = ""; $("pw-2").value = ""; setMsg(msg, "");
       toast("✅ Contrasenya desada. Ja la pots fer servir a l'app i al web.");
-      return afterAuth();
+      return clearProvisional().then(afterAuth);
     }).catch(function (e) { setMsg(msg, errOf(e), "err"); })
       .then(function () { $("pw-go").disabled = false; });
   };
+  /** 01.59: with their own password chosen, the mark «still on the provisional password» goes from editors/{uid}
+   *  (rules: only that field, only if it is there; old profiles have none → nothing to do). Errors are ignored. */
+  function clearProvisional() {
+    var uid = S.uid;
+    return fsGet("editors/" + uid).then(function (p) {
+      if (!p || !("provisional" in p.raw)) return;
+      return api("PATCH", "editors/" + uid, { fields: {} }, "updateMask.fieldPaths=provisional");
+    }).catch(function () {});
+  }
   $("l-reset").onclick = function () {
     var email = $("l-email").value.trim(), msg = $("l-msg");
     if (!email) { setMsg(msg, "Escriu primer el teu correu a dalt.", "err"); $("l-email").focus(); return; }
@@ -2327,11 +2411,19 @@
     $("a-ed").innerHTML = editorsList.length ? editorsList.map(function (e) {
       var key = "e:" + e.id, self = e.id === S.uid, locked = self || (e.d.role === "admin" && !H.isAdmin(S.me));
       return '<div class="item"><h4>' + esc(e.d.nom || "(sense nom)") + (self ? ' <span class="tag">Tu</span>' : "") + '</h4><div class="meta">' + esc(e.d.email || "") + "</div>" +
-        roleTeamsEditor(key, locked) +
+        provisionalLine(e.d.provisional) + roleTeamsEditor(key, locked) +
         (self ? '<p class="muted small">No pots canviar el teu propi accés.</p>' : locked ? '<p class="muted small">Només un administrador pot canviar un altre administrador.</p>' :
           '<div class="row" style="margin-top:10px"><button class="btn primary small" type="button" data-esave="' + esc(e.id) + '">Desa</button>' +
           '<button class="btn danger small" type="button" data-edel="' + esc(e.id) + '">Treu l\'accés</button></div>') + "</div>";
     }).join("") : '<div class="empty">Cap editor.</div>';
+  }
+  /** «🔑 Encara amb la contrasenya provisional · fa N dies» (red from NewEditor.PROVISIONAL_DAYS on) */
+  function provisionalLine(since) {
+    if (typeof since !== "string" || !since) return "";
+    var n = H.daysSince(since, Date.now());
+    var when = n == null ? "" : " · " + (n <= 0 ? "des d'avui" : n === 1 ? "fa 1 dia" : "fa " + n + " dies");
+    var late = n != null && n >= H.NEW_ED.PROVISIONAL_DAYS;
+    return '<p class="small' + (late ? " msg err" : " muted") + '" data-prov="' + (late ? "late" : "ok") + '" style="margin:4px 0 0">🔑 Encara amb la contrasenya provisional' + esc(when) + "</p>";
   }
   function peopleClick(ev) {
     var b = ev.target.closest("button"); if (!b) return;
@@ -2364,7 +2456,7 @@
         id = b.getAttribute("data-esave"); if (id === S.uid) return;
         var e = editorsList.filter(function (x) { return x.id === id; })[0]; if (!e || (e.d.role === "admin" && !H.isAdmin(S.me))) return;
         profile = profileFor("e:" + id, e.d.nom, e.d.email); if (!profile) return;
-        p = fsReplace(e.path, profile, null, true).then(function () { toast("Canvis desats"); });
+        p = fsReplace(e.path, profile, e.raw.provisional ? { provisional: e.raw.provisional } : null, true).then(function () { toast("Canvis desats"); });
       } else if (b.hasAttribute("data-edel")) {
         id = b.getAttribute("data-edel"); if (id === S.uid) return;
         var x = editorsList.filter(function (y) { return y.id === id; })[0];
@@ -2382,6 +2474,98 @@
   }
   $("a-req").onclick = $("a-ed").onclick = peopleClick;
   $("a-req").onchange = $("a-ed").onchange = peopleChange;
+
+  // ---- ＋ Afegeix un editor (board): Firebase account with a provisional password + editors/{uid}, then the welcome e-mail
+  // from the club's mailbox (EditorRepository.addEditor + WelcomeMail). The account is created with a separate call:
+  // the board member's own session is not touched.
+  var addEd = { role: "entrenador", teams: [] }, welcome = null;
+  function drawAddRole() {
+    var opts = H.roleOptions(S.me);
+    if (opts.indexOf(addEd.role) < 0) addEd.role = "entrenador";
+    var html = '<label class="f" for="ae-role-s">Rol</label><select id="ae-role-s">' +
+      opts.map(function (r) { return '<option value="' + esc(r) + '"' + (r === addEd.role ? " selected" : "") + ">" + esc(ROLES[r] || r) + "</option>"; }).join("") + "</select>";
+    if (addEd.role === "entrenador") {
+      html += '<div class="f">Equips que entrena</div><div class="chips">' + TEAM_ORDER.map(function (t) {
+        return '<button type="button" class="chip" data-aet="' + t + '" aria-pressed="' + (addEd.teams.indexOf(t) >= 0) + '">' + esc(teamName(t)) + "</button>";
+      }).join("") + "</div>";
+    } else html += '<p class="muted small">La junta i els administradors poden publicar per a tots els equips.</p>';
+    $("ae-role").innerHTML = html;
+  }
+  $("ae-open").onclick = function () {
+    addEd = { role: "entrenador", teams: [] };
+    $("ae-name").value = ""; $("ae-email").value = ""; setMsg($("ae-msg"), "");
+    drawAddRole(); $("ae-welcome").hidden = true; $("ae-form").hidden = false; $("ae-open").hidden = true; $("ae-name").focus();
+  };
+  $("ae-cancel").onclick = function () { $("ae-form").hidden = true; $("ae-open").hidden = false; };
+  $("ae-role").onchange = function (ev) { if (ev.target.id === "ae-role-s") { addEd.role = ev.target.value; drawAddRole(); $("ae-role-s").focus(); } };
+  $("ae-role").onclick = function (ev) {
+    var b = ev.target.closest("button[data-aet]"); if (!b) return;
+    var t = +b.getAttribute("data-aet"), i = addEd.teams.indexOf(t);
+    if (i >= 0) addEd.teams.splice(i, 1); else addEd.teams.push(t);
+    b.setAttribute("aria-pressed", String(i < 0));
+  };
+  function randomBytes(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
+  $("ae-form").onsubmit = function (ev) {
+    ev.preventDefault();
+    var msg = $("ae-msg"), name = $("ae-name").value.trim(), email = $("ae-email").value.trim().toLowerCase();
+    if (!H.isJunta(S.me) || H.roleOptions(S.me).indexOf(addEd.role) < 0) { setMsg(msg, "No tens permís per fer això", "err"); return; }
+    if (!H.validEditorName(name)) { setMsg(msg, "Escriu el nom i cognom (de 2 a 60 caràcters).", "err"); $("ae-name").focus(); return; }
+    if (!H.validEditorEmail(email)) { setMsg(msg, "Aquest correu no és vàlid.", "err"); $("ae-email").focus(); return; }
+    var teams = TEAM_ORDER.filter(function (t) { return addEd.teams.indexOf(t) >= 0; });
+    if (addEd.role === "entrenador" && !teams.length) { setMsg(msg, "Tria almenys un equip per a l'entrenador/a.", "err"); return; }
+    if (editorsList.some(function (x) { return String(x.d.email || "").toLowerCase() === email; })) { setMsg(msg, email + " ja és editor/a.", "err"); return; }
+    var pass = H.provisionalPassword(randomBytes(12)), role = addEd.role, created = false;
+    $("ae-go").disabled = true; setMsg(msg, "Creant el compte…");
+    // a separate call (postJson): the new account's tokens are not kept, the board member stays signed in
+    postJson("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + FIREBASE_KEY, { email: email, password: pass, returnSecureToken: true })
+      .then(function (r) {
+        if (!r || !r.localId) throw failure("NO_UID");
+        created = true;
+        return fsReplace("editors/" + r.localId, H.newEditorDoc(name, email, role, teams, nowIso()), null, false);
+      })
+      .then(function () {
+        $("ae-form").hidden = true; $("ae-open").hidden = false; setMsg(msg, "");
+        toast("✅ " + name + " ja és editor/a. Envia-li el correu de benvinguda a " + email + ".");
+        showWelcome(name, email, pass, role);
+        loadPeople();
+      }, function (e) {
+        var code = String((e && (e.code || e.message)) || "");
+        if (/EMAIL_EXISTS/.test(code)) {
+          postJson("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=" + FIREBASE_KEY, { requestType: "PASSWORD_RESET", email: email }).catch(function () {});
+          setMsg(msg, email + " ja té un compte. Li hem enviat un correu per posar contrasenya: que entri a la Zona d'editors i en demani l'accés, i l'aprovaràs a Sol·licituds d'accés.", "err");
+        } else if (/INVALID_EMAIL/.test(code)) setMsg(msg, "Aquest correu no és vàlid.", "err");
+        else if (/OPERATION_NOT_ALLOWED|ADMIN_ONLY_OPERATION/.test(code)) setMsg(msg, "La creació de comptes està desactivada a Firebase (Authentication › Configuració › Accions dels usuaris).", "err");
+        else if (created) setMsg(msg, "S'ha creat el compte però no s'ha pogut desar l'accés d'editor (" + errOf(e) + "). Que entri a la Zona d'editors amb la contrasenya provisional " + pass + " i en demani l'accés.", "err");
+        else setMsg(msg, errOf(e), "err");
+      })
+      .then(function () { $("ae-go").disabled = false; });
+  };
+  function showWelcome(name, email, pass, role) {
+    var subject = H.welcomeSubject(), body = H.welcomeBody(name, email, pass, role);
+    welcome = { pass: pass, text: subject + "\n\n" + body };
+    $("ae-w-title").textContent = "Correu de benvinguda per a " + name;
+    $("ae-w-club").textContent = H.NEW_ED.CLUB_MAIL;
+    $("ae-w-pass").textContent = pass;
+    $("ae-w-text").textContent = body;
+    $("ae-w-mail").setAttribute("href", H.welcomeMailto(email, subject, body));
+    $("ae-welcome").hidden = false;
+    $("ae-welcome").scrollIntoView({ block: "nearest" });
+  }
+  function copyPlain(text, okMsg) {
+    function fallback() {
+      var t = document.createElement("textarea"); t.value = text; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(t); toast(ok ? okMsg : "No s'ha pogut copiar: selecciona el text i copia'l a mà.", !ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast(okMsg); }, fallback);
+    else fallback();
+  }
+  $("ae-w-copypass").onclick = function () { if (welcome) copyPlain(welcome.pass, "Contrasenya copiada"); };
+  $("ae-w-copy").onclick = function () { if (welcome) copyPlain(welcome.text, "Text copiat"); };
+  $("ae-w-done").onclick = function () {
+    if (!confirm("Ja li has enviat el correu? La contrasenya provisional no es tornarà a mostrar.")) return;
+    welcome = null; $("ae-welcome").hidden = true; $("ae-w-pass").textContent = ""; $("ae-w-text").textContent = ""; $("ae-w-mail").setAttribute("href", "#");
+  };
 
   // ---- remote switches config/app
   $("c-feats").innerHTML = FEATURES.map(function (f) {

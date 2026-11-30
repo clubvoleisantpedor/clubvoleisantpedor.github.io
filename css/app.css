@@ -357,3 +357,13 @@ details.fold .step { font-weight:700; margin:12px 14px 4px; }
 .whos.two .who { min-width:0; padding:10px; gap:8px; }
 .whos.two .who .wi { font-size:calc(22px * var(--fs)); }
 @media (max-width:359px) { .whos.two { grid-template-columns:1fr; } }
+/* 🗳️ Enquestes · 📂 Documents (01.59) */
+.tag.poll-club { background:var(--chip); color:var(--text); }
+.poll h2 { margin-top:4px; }
+.poll-opt { padding:6px 0; }
+.poll-opt .row.between { border-top:0; padding:0; }
+.poll-bar { height:8px; background:var(--chip); border-radius:4px; overflow:hidden; margin-top:4px; }
+.poll-bar span { display:block; height:100%; width:0; background:var(--brand); }
+.poll-opt.mine .poll-bar span { background:var(--ok); }
+.doc-desc { margin:4px 0; white-space:pre-line; overflow-wrap:anywhere; font-size:calc(14px * var(--fs)); }
+.doc-item .row { margin-top:6px; }

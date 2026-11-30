@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<script src="../js/mudanca.js"></script>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title data-i18n="docs.page_title">Documents del club · Club Vòlei Santpedor</title>
+<meta name="description" content="Documents del Club Vòlei Santpedor: inscripció, normativa, salut, equipació, calendari…">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f6f7f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101214" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="📂 Documents del club · Club Vòlei Santpedor">
+<meta property="og:description" content="Fulls d’inscripció, normativa, salut, equipació i calendari del club.">
+<meta property="og:image" content="https://clubvoleisantpedor.github.io/live/logo.jpg">
+<link rel="stylesheet" href="../css/app.css">
+<script src="../js/i18n.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/documents.js"></script>
+</head>
+<body>
+<main class="provar">
+  <header class="hero">
+    <a href="../"><img src="../live/logo.jpg" alt="Escut del Club Vòlei Santpedor" data-i18n-attr="alt:idx.logo_alt"></a>
+    <div>
+      <h1 data-i18n="docs.h1">📂 Documents del club</h1>
+      <p><a href="../">← Club Vòlei Santpedor</a></p>
+    </div>
+  </header>
+
+  <section>
+    <p data-i18n="docs.intro">Fulls d’inscripció, normativa, salut, equipació, calendari… Toca un document per obrir-lo o baixar-lo.</p>
+    <div class="row"><button class="btn ghost small" type="button" id="docs-reload" data-i18n="common.update">↻ Actualitza</button></div>
+  </section>
+  <div id="docs"><div class="empty" data-i18n="common.loading">Carregant…</div></div>
+
+  <footer>Club Vòlei Santpedor · <a href="../" data-i18n="tab.inici">Inici</a> · <a href="../privacitat/" data-i18n="idx.f_privacy">Privacitat</a></footer>
+</main>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
