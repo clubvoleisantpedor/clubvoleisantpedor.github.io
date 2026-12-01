@@ -509,6 +509,11 @@
         </div>
         <p class="muted small">«Afegeix un editor» crea el compte amb una contrasenya provisional; la persona en tria una de seva en entrar per primer cop. També pot crear-se el compte i demanar l'accés des de l'app (Zona d'editors): apareixerà a Sol·licituds d'accés.</p>
       </section>
+      <section id="fb-sec">
+        <h2>💬 Comentaris de la prova <span class="spacer"></span><button class="btn ghost small" type="button" id="fb-reload">Actualitza</button></h2>
+        <p class="muted small">El que envien les famílies des de l'app (Club › Explica'ns què en penses) i des del web. La vostra resposta la veurà qui ho ha enviat, a l'app o al web, amb el vostre nom. Es poden respondre (o canviar la resposta) aquí o a l'app.</p>
+        <div id="fb-list"><div class="empty">Carregant…</div></div>
+      </section>
       <section id="inv-sec">
         <h2>🎟️ Invitacions <span class="spacer"></span><button class="btn ghost small" type="button" id="inv-reload">Actualitza</button></h2>
         <p class="muted small">Una invitació per jugador/a de la plantilla. Qui l'obre entra a l'equip ja aprovat, a fins a 3 dispositius, durant 30 dies. Les targetes porten el nom: doneu-les en mà o envieu-les només a la família. És el mateix que a l'app (Zona d'editors › Invitacions): podeu fer servir l'una o l'altra.</p>
@@ -2376,7 +2381,7 @@
   // 4. ADMINISTRACIÓ (admin only)
   var requests = [], editorsList = [], edState = {};
   function loadAdmin() { loadConfig(); loadLog(); loadErrors(); loadGhStatus(); }
-  function loadJunta() { loadPeople(); loadOrders(); loadUsage(); loadInvitations(); }
+  function loadJunta() { loadPeople(); loadOrders(); loadUsage(); loadInvitations(); loadFeedback(); }
   function loadPeople() {
     $("a-req").innerHTML = $("a-ed").innerHTML = '<div class="empty">Carregant…</div>';
     Promise.all([fsList("requests"), fsList("editors")]).then(function (r) {
@@ -3865,6 +3870,76 @@
   var QR_SRI = "sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==";
   function invTeamName(t) { return H.APP_NAME[t] || teamName(t); }
   function invRandom() { var b = new Uint8Array(H.INV.CODE_LEN); crypto.getRandomValues(b); return b; }
+  // ---------- 💬 Comentaris de la prova (comentaris/<uid>_n; app: community/Feedback.kt FeedbackAdminScreen)
+  var FB_FIELDS = ["text", "nom", "foto", "v", "sdk", "model", "pl", "creat", "resposta", "respostaNom", "respostaQuan"];
+  var fbItems = [], fbOpen = null;
+  function fbMeta(c) {
+    var pl = String(c.pl || "android");
+    var where = pl === "android" ? "App " + (c.v || "?") + " · Android SDK " + (Number(c.sdk) || 0) : (pl === "iphone" ? "Web (iPhone) " : "Web ") + (c.v || "");
+    return where + (c.model ? " · " + c.model : "");
+  }
+  function fbRender() {
+    var box = $("fb-list");
+    if (!fbItems.length) { box.innerHTML = '<div class="empty">Encara no hi ha comentaris.</div>'; return; }
+    box.innerHTML = fbItems.map(function (c, i) {
+      var rep = String(c.resposta || "").trim();
+      return '<div class="item"><h4>' + esc((String(c.nom || "").trim() || "Sense nom") + " · " + fmtStamp(c.creat)) + "</h4>" +
+        '<div class="meta">' + esc(fbMeta(c)) + "</div>" +
+        '<p style="white-space:pre-wrap">' + esc(c.text || "") + "</p>" +
+        (c.foto ? '<div id="fb-img-' + i + '"><button class="btn ghost small" type="button" data-fbimg="' + i + '">📷 Mostra la captura</button></div>' : "") +
+        (rep ? '<div class="box"><b>💬 Resposta de ' + esc(c.respostaNom || "la junta") + "</b> <span class=\"meta\">" + esc(fmtStamp(c.respostaQuan)) + "</span>" +
+          '<p style="white-space:pre-wrap">' + esc(rep) + "</p></div>" : "") +
+        (fbOpen === i ? '<div class="box"><label class="f" for="fb-rtext">Resposta</label><textarea id="fb-rtext" rows="4" maxlength="1000">' + esc(rep) + "</textarea>" +
+          '<p class="muted small">La veurà qui ho ha enviat, a l’app o al web, amb el teu nom.</p>' +
+          '<div class="row"><button class="btn primary small" type="button" data-fbsend="' + i + '">Envia</button><button class="btn ghost small" type="button" data-fbcancel="1">Cancel·la</button></div>' +
+          '<p class="msg" id="fb-rmsg" role="status" aria-live="polite"></p></div>' : "") +
+        '<div class="row" style="margin-top:6px">' + (fbOpen === i ? "" : '<button class="btn ghost small" type="button" data-fbrep="' + i + '">' + (rep ? "✏️ Canvia la resposta" : "💬 Respon") + "</button>") +
+        '<button class="btn danger small" type="button" data-fbdel="' + i + '">Esborra</button></div></div>';
+    }).join("");
+    if (fbOpen !== null && $("fb-rtext")) $("fb-rtext").focus();
+  }
+  function loadFeedback() {
+    var box = $("fb-list"); box.innerHTML = loadingHtml(); fbOpen = null;
+    fsList("comentaris", FB_FIELDS.map(function (f) { return "mask.fieldPaths=" + f; }).join("&")).then(function (l) {
+      fbItems = l.map(function (x) { var o = {}; Object.keys(x.d).forEach(function (k) { o[k] = x.d[k]; }); o.id = x.id; o.path = x.path; return o; })
+        .sort(function (a, b) { return String(b.creat || "").localeCompare(String(a.creat || "")); });
+      fbRender();
+    }).catch(function (e) { box.innerHTML = errHtml(e); });
+  }
+  $("fb-reload").onclick = loadFeedback;
+  $("fb-list").onclick = function (ev) {
+    var b = ev.target.closest("button"); if (!b) return;
+    var c;
+    if (b.hasAttribute("data-fbrep")) { fbOpen = +b.getAttribute("data-fbrep"); fbRender(); return; }
+    if (b.hasAttribute("data-fbcancel")) { fbOpen = null; fbRender(); return; }
+    if (b.hasAttribute("data-fbimg")) {
+      var i = +b.getAttribute("data-fbimg"); c = fbItems[i]; if (!c) return;
+      b.disabled = true;
+      api("GET", c.path, null, "mask.fieldPaths=img").then(function (r) {
+        var img = H.doc(r).d.img, holder = $("fb-img-" + i); if (!holder) return;
+        holder.innerHTML = /^[A-Za-z0-9+/=]+$/.test(String(img || "")) ? '<img alt="Captura" style="max-width:100%;max-height:70vh;border-radius:8px" src="data:image/jpeg;base64,' + img + '">' : '<div class="meta">Sense captura.</div>';
+      }, function (e) { b.disabled = false; toast(errOf(e), true); });
+      return;
+    }
+    if (b.hasAttribute("data-fbsend")) {
+      c = fbItems[+b.getAttribute("data-fbsend")]; if (!c) return;
+      var text = $("fb-rtext").value.trim(), msg = $("fb-rmsg");
+      if (!text) { setMsg(msg, "Escriu la resposta.", "err"); return; }
+      if (text.length > 1000) { setMsg(msg, "El text és massa llarg.", "err"); return; }
+      b.disabled = true; setMsg(msg, "Enviant…");
+      var data = { resposta: text, respostaNom: H.editorName(S.me) || "la junta", respostaQuan: nowIso() };
+      fsMasked(c.path, data, "Resposta a un comentari").then(function () {
+        c.resposta = data.resposta; c.respostaNom = data.respostaNom; c.respostaQuan = data.respostaQuan; fbOpen = null; fbRender(); toast("Resposta enviada.");
+      }, function (e) { b.disabled = false; setMsg(msg, errOf(e), "err"); });
+      return;
+    }
+    if (b.hasAttribute("data-fbdel")) {
+      c = fbItems[+b.getAttribute("data-fbdel")]; if (!c || !confirm("Esborrar aquest comentari?")) return;
+      b.disabled = true;
+      fsDelete(c.path, "Comentari").then(function () { toast("Esborrat."); loadFeedback(); }, function (e) { b.disabled = false; toast(errOf(e), true); });
+    }
+  };
+
   function loadInvitations() {
     $("inv-overview").innerHTML = loadingHtml();
     return Promise.all([fsList(H.INV.COLLECTION), Promise.all(TEAM_ORDER.map(function (t) {
