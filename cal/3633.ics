@@ -28,7 +28,7 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:93580@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;TZID=Europe/Madrid:20260926T114500
 DTEND;TZID=Europe/Madrid:20260926T134500
 SUMMARY:🏐 Cadet Femení N: Santpedor N – Club Volei Monjos Rosa (3-2)
@@ -41,7 +41,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/93580
 END:VEVENT
 BEGIN:VEVENT
 UID:93582@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;TZID=Europe/Madrid:20261003T123000
 DTEND;TZID=Europe/Madrid:20261003T143000
 SUMMARY:🏐 Cadet Femení N: AE Volei Manresa Negre – Santpedor N (3-0)
@@ -54,7 +54,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/93582
 END:VEVENT
 BEGIN:VEVENT
 UID:93587@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;TZID=Europe/Madrid:20261017T111500
 DTEND;TZID=Europe/Madrid:20261017T131500
 SUMMARY:🏐 Cadet Femení N: Santpedor N – CV Cubelles Blau (3-0)
@@ -67,7 +67,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/93587
 END:VEVENT
 BEGIN:VEVENT
 UID:93591@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;TZID=Europe/Madrid:20261024T124500
 DTEND;TZID=Europe/Madrid:20261024T144500
 SUMMARY:🏐 Cadet Femení N: Club Vòlei Sant Martí Cadet Preferent – 
@@ -81,7 +81,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/93591
 END:VEVENT
 BEGIN:VEVENT
 UID:93594@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;TZID=Europe/Madrid:20261107T093000
 DTEND;TZID=Europe/Madrid:20261107T113000
 SUMMARY:🏐 Cadet Femení N: Santpedor N – Igualada V.c. Cadet Femeni 3
@@ -95,7 +95,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/93594
 END:VEVENT
 BEGIN:VEVENT
 UID:93600@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;TZID=Europe/Madrid:20261115T090000
 DTEND;TZID=Europe/Madrid:20261115T110000
 SUMMARY:🏐 Cadet Femení N: CV Martorell Vermell – Santpedor N (3-0)
@@ -108,7 +108,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/93600
 END:VEVENT
 BEGIN:VEVENT
 UID:93601@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;TZID=Europe/Madrid:20261121T111500
 DTEND;TZID=Europe/Madrid:20261121T131500
 SUMMARY:🏐 Cadet Femení N: Santpedor N – Club Voleibol Cunit (3-0)
@@ -121,7 +121,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/93601
 END:VEVENT
 BEGIN:VEVENT
 UID:93608@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;TZID=Europe/Madrid:20261128T104500
 DTEND;TZID=Europe/Madrid:20261128T124500
 SUMMARY:🏐 Cadet Femení N: Club Volei Monjos Rosa – Santpedor N (3-1)
@@ -134,7 +134,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/93608
 END:VEVENT
 BEGIN:VEVENT
 UID:93610@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;VALUE=DATE:20261213
 DTEND;VALUE=DATE:20261214
 SUMMARY:🏐 Cadet Femení N: Santpedor N – AE Volei Manresa Negre · ho
@@ -148,7 +148,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/93610
 END:VEVENT
 BEGIN:VEVENT
 UID:93615@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;VALUE=DATE:20261220
 DTEND;VALUE=DATE:20261221
 SUMMARY:🏐 Cadet Femení N: CV Cubelles Blau – Santpedor N · hora per
@@ -161,7 +161,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/93615
 END:VEVENT
 BEGIN:VEVENT
 UID:93619@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;VALUE=DATE:20270110
 DTEND;VALUE=DATE:20270111
 SUMMARY:🏐 Cadet Femení N: Santpedor N – Club Vòlei Sant Martí Cade
@@ -175,7 +175,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/93619
 END:VEVENT
 BEGIN:VEVENT
 UID:93622@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;VALUE=DATE:20270117
 DTEND;VALUE=DATE:20270118
 SUMMARY:🏐 Cadet Femení N: Igualada V.c. Cadet Femeni 3 – Santpedor N
@@ -189,7 +189,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/93622
 END:VEVENT
 BEGIN:VEVENT
 UID:93628@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;VALUE=DATE:20270124
 DTEND;VALUE=DATE:20270125
 SUMMARY:🏐 Cadet Femení N: Santpedor N – CV Martorell Vermell · hora
@@ -203,7 +203,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/93628
 END:VEVENT
 BEGIN:VEVENT
 UID:93629@voleisantpedor
-DTSTAMP:20261201T151837Z
+DTSTAMP:20261202T161250Z
 DTSTART;VALUE=DATE:20270131
 DTEND;VALUE=DATE:20270201
 SUMMARY:🏐 Cadet Femení N: Club Voleibol Cunit – Santpedor N · hora 
