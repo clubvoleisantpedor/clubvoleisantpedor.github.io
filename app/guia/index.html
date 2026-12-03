@@ -126,6 +126,14 @@
       <p>App <b>Fitxers</b> (o «Els meus fitxers» als Samsung) › <b>Baixades</b>. També el pots tornar a descarregar: és sempre l’última versió.</p></details>
     <details><summary>Mòbil antic</summary>
       <p>L’app necessita <b>Android 8</b> o posterior. Si el mòbil és més antic, fes servir el <a href="../../">web del club</a>, que fa gairebé el mateix.</p></details>
+    <details id="actualitzar"><summary>L’actualització des de l’app no funciona</summary>
+      <ol>
+        <li><b>Es queda a «Descarregant»</b> o diu que no s’ha pogut descarregar: comprova internet (millor wifi) i toca <b>Tornar-ho a provar</b>.</li>
+        <li><b>Demana «Permís per instal·lar»</b>: toca <b>Obrir configuració</b>, activa <b>«Permet d’aquesta font»</b> per a Vòlei Santpedor i torna enrere amb la fletxa (mira <a href="#origens">l’apartat 2</a>).</li>
+        <li><b>Android diu «Aplicació no instal·lada»</b> o Play Protect l’atura: mira <a href="#protect">l’apartat 3</a> i torna a tocar <b>Tornar a obrir</b>.</li>
+        <li><b>Diu que està signada amb una altra clau</b>: desinstal·la l’app i instal·la-la de nou des de la <a href="../#no">pàgina de descàrrega</a> (només aquesta vegada; els equips es tornen a triar).</li>
+        <li>Si res d’això funciona, descarrega l’última versió des de la <a href="../#no">pàgina de descàrrega</a> i instal·la-la per sobre: no es perd res.</li>
+      </ol></details>
   </section>
 
   <section class="card" id="invitacio">
@@ -152,5 +160,12 @@
 
   <p class="muted" style="text-align:center;margin-top:20px">Encara no ho aconsegueixes? Demana-ho a l’entrenador/a o a la junta · <a href="../#no">Descàrrega</a> · <a href="../../">Web del club</a></p>
 </main>
+<script>
+  // a link to #id of a closed <details> (e.g. #actualitzar from the app) opens it
+  (function () {
+    function open() { var d = location.hash && document.getElementById(location.hash.slice(1)); if (d && d.tagName === "DETAILS") { d.open = true; d.scrollIntoView(); } }
+    window.addEventListener("hashchange", open); open();
+  })();
+</script>
 </body>
 </html>
