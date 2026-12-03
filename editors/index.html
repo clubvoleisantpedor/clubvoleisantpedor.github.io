@@ -512,6 +512,7 @@
       <section id="fb-sec">
         <h2>💬 Comentaris de la prova <span class="spacer"></span><button class="btn ghost small" type="button" id="fb-reload">Actualitza</button></h2>
         <p class="muted small">El que envien les famílies des de l'app (Club › Explica'ns què en penses) i des del web. La vostra resposta la veurà qui ho ha enviat, a l'app o al web, amb el vostre nom. Es poden respondre (o canviar la resposta) aquí o a l'app.</p>
+        <div id="fb-sum"></div>
         <div id="fb-list"><div class="empty">Carregant…</div></div>
       </section>
       <section id="inv-sec">
@@ -3872,7 +3873,37 @@
   function invRandom() { var b = new Uint8Array(H.INV.CODE_LEN); crypto.getRandomValues(b); return b; }
   // ---------- 💬 Comentaris de la prova (comentaris/<uid>_n; app: community/Feedback.kt FeedbackAdminScreen)
   var FB_FIELDS = ["text", "nom", "foto", "v", "sdk", "model", "pl", "creat", "resposta", "respostaNom", "respostaQuan"];
-  var fbItems = [], fbOpen = null;
+  var fbItems = [], fbOpen = null, fbOnlyOpen = false;
+  /** 📊 01.60.02: the trial at a glance (same counts as the app's FeedbackLogic.summary). */
+  function fbStars(t) { var m = /^⭐ ([1-5])\/5(?: · |$)/.exec(String(t || "").trim()); return m ? +m[1] : null; }
+  function fbSummary(list, nowMs) {
+    var week = new Date(nowMs - 7 * 86400000).toISOString(), stars = [], by = {}, ver = {};
+    var s = { total: list.length, open: 0, week: 0 };
+    list.forEach(function (c) {
+      if (!String(c.resposta || "").trim()) s.open++;
+      if (String(c.creat || "") > week) s.week++;
+      var n = fbStars(c.text); if (n) stars.push(n);
+      var pl = String(c.pl || "android"), k = pl === "android" ? "📱 App Android" : pl === "iphone" ? "🍎 Web iPhone" : "🌐 Web";
+      by[k] = (by[k] || 0) + 1;
+      var v = String(c.v || "?"); ver[v] = (ver[v] || 0) + 1;
+    });
+    s.ratings = stars.length; s.avg = stars.length ? stars.reduce(function (a, b) { return a + b; }, 0) / stars.length : null;
+    s.dist = [1, 2, 3, 4, 5].map(function (n) { return stars.filter(function (x) { return x === n; }).length; });
+    s.by = by; s.ver = Object.keys(ver).sort(function (a, b) { return ver[b] - ver[a]; }).slice(0, 5).map(function (k) { return [k, ver[k]]; });
+    return s;
+  }
+  function fbSumRender() {
+    var box = $("fb-sum"); if (!box) return;
+    if (!fbItems.length) { box.innerHTML = ""; return; }
+    var s = fbSummary(fbItems, Date.now()), faces = ["😣", "🙁", "😐", "🙂", "😍"];
+    box.innerHTML = '<div class="box"><b>📊 ' + s.total + " comentaris · " + s.open + " sense resposta · " + s.week + " aquesta setmana</b>" +
+      '<div class="meta">' + esc(Object.keys(s.by).map(function (k) { return k + ": " + s.by[k]; }).join(" · ")) + "</div>" +
+      '<div class="meta">Versions: ' + esc(s.ver.map(function (x) { return x[0] + " (" + x[1] + ")"; }).join(" · ")) + "</div>" +
+      (s.avg !== null ? '<div>⭐ «Com va l’app?»: <b>' + s.avg.toFixed(1) + " de 5</b> (" + s.ratings + " respostes) · " +
+        esc(faces.map(function (f, i) { return f + " " + s.dist[i]; }).join("  ")) + "</div>" : "") +
+      '<label class="row" style="margin-top:6px"><input type="checkbox" id="fb-only"' + (fbOnlyOpen ? " checked" : "") + "> Només els que no tenen resposta</label></div>";
+    $("fb-only").onchange = function () { fbOnlyOpen = this.checked; fbOpen = null; fbRender(); };
+  }
   function fbMeta(c) {
     var pl = String(c.pl || "android");
     var where = pl === "android" ? "App " + (c.v || "?") + " · Android SDK " + (Number(c.sdk) || 0) : (pl === "iphone" ? "Web (iPhone) " : "Web ") + (c.v || "");
@@ -3880,9 +3911,11 @@
   }
   function fbRender() {
     var box = $("fb-list");
+    fbSumRender();
     if (!fbItems.length) { box.innerHTML = '<div class="empty">Encara no hi ha comentaris.</div>'; return; }
     box.innerHTML = fbItems.map(function (c, i) {
       var rep = String(c.resposta || "").trim();
+      if (fbOnlyOpen && rep && fbOpen !== i) return "";
       return '<div class="item"><h4>' + esc((String(c.nom || "").trim() || "Sense nom") + " · " + fmtStamp(c.creat)) + "</h4>" +
         '<div class="meta">' + esc(fbMeta(c)) + "</div>" +
         '<p style="white-space:pre-wrap">' + esc(c.text || "") + "</p>" +
@@ -3929,6 +3962,7 @@
       b.disabled = true; setMsg(msg, "Enviant…");
       var data = { resposta: text, respostaNom: H.editorName(S.me) || "la junta", respostaQuan: nowIso() };
       fsMasked(c.path, data, "Resposta a un comentari").then(function () {
+        triggerWebPush();   // 🔔 01.60.02: a web sender (iPhone) gets the reply at once
         c.resposta = data.resposta; c.respostaNom = data.respostaNom; c.respostaQuan = data.respostaQuan; fbOpen = null; fbRender(); toast("Resposta enviada.");
       }, function (e) { b.disabled = false; setMsg(msg, errOf(e), "err"); });
       return;

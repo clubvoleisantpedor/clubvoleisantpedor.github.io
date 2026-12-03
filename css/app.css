@@ -239,6 +239,16 @@ input.grow { display:inline-block; width:auto; margin-top:0; }
 #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(76px + env(safe-area-inset-bottom)); background:var(--toast); color:var(--on-toast);
          padding:10px 16px; border-radius:12px; font-size:calc(14px * var(--fs)); z-index:40; max-width:calc(100% - 32px); }
 #print { display:none; }
+/* 😀 01.60.02 «Com va l'app?» (js/comentaris.js) */
+.rate-panel { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(76px + env(safe-area-inset-bottom)); z-index:39;
+              width:min(440px, calc(100% - 32px)); background:var(--card); color:var(--text); border:1px solid var(--line);
+              border-radius:16px; padding:14px 16px; box-shadow:0 8px 28px var(--shade); }
+.rate-panel p { margin:6px 0; }
+.rate-panel .faces { display:flex; justify-content:space-between; gap:6px; margin:8px 0; }
+.rate-panel .faces .btn { flex:1; font-size:24px; padding:6px 0; min-width:0; }
+.rate-panel .faces .btn.on { background:var(--accent); color:var(--accent-ink); border-color:var(--brand); }
+.rate-panel textarea { width:100%; }
+@media print { .rate-panel { display:none !important; } }
 [hidden] { display:none !important; }
 @media print {
   @page { size:A4 portrait; margin:14mm; }

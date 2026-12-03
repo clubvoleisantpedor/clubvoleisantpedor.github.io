@@ -60,6 +60,21 @@
     },
     sorted: function (list) { return list.slice().sort(function (a, b) { return String(b.creat || "").localeCompare(String(a.creat || "")); }); },
     replyKey: function (c) { return c.id + "@" + (c.respostaQuan || ""); },
+    // 😀 01.60.02 «Com va l'app?» (same as the app's AppRatingLogic): two weeks after the first visit, once;
+    // «Ara no» asks again two weeks later, only once more. state: 0 never asked, 1 «Ara no» once, 2 done
+    RATE_AFTER_MS: 14 * 24 * 3600 * 1000,
+    FACES: ["😣", "🙁", "😐", "🙂", "😍"],
+    rateDue: function (firstMs, nowMs, state, laterMs) {
+      if (!firstMs) return false;
+      if (state === 0) return nowMs - firstMs >= L.RATE_AFTER_MS;
+      if (state === 1) return nowMs - laterMs >= L.RATE_AFTER_MS;
+      return false;
+    },
+    rateText: function (stars, comment) {
+      var c = String(comment || "").trim().slice(0, L.MAX_TEXT - 12), n = Math.min(5, Math.max(1, stars | 0));
+      return "⭐ " + n + "/5" + (c ? " · " + c : "");
+    },
+    stars: function (text) { var m = /^⭐ ([1-5])\/5(?: · |$)/.exec(String(text || "").trim()); return m ? +m[1] : null; },
     /** Comments with an answer not seen yet ([told] = list of replyKey). */
     newReplies: function (mine, told) {
       return mine.filter(function (c) { return String(c.resposta || "").trim() && (told || []).indexOf(L.replyKey(c)) < 0; });
@@ -188,6 +203,44 @@
       if (fresh.length && location.hash !== "#comentaris") VSP.toast(VSP.t("fb.reply_toast"), 6000);
     }, function () {});
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(check, 3000); });
-  else setTimeout(check, 3000);
+  /** 😀 «Com va l'app?»: a small panel at the bottom, once (L.rateDue). */
+  function rate() {
+    var now = Date.now(), first = Number(VSP.store("fb_first")) || 0;
+    if (!first) { VSP.store("fb_first", String(now)); return; }
+    var state = Number(VSP.store("fb_rate")) || 0;
+    if (!L.rateDue(first, now, state, Number(VSP.store("fb_rate_at")) || 0)) return;
+    if (/^#(benvinguda|comentaris)/.test(location.hash) || $("fb-rate")) return;
+    var stars = 0, box = document.createElement("div");
+    box.id = "fb-rate"; box.className = "rate-panel"; box.setAttribute("role", "dialog"); box.setAttribute("aria-labelledby", "fb-rate-t");
+    box.innerHTML = '<b id="fb-rate-t">' + esc(VSP.t("fb.rate_title")) + "</b><p>" + esc(VSP.t("fb.rate_text")) + "</p>" +
+      '<div class="faces">' + L.FACES.map(function (f, i) { return '<button type="button" class="btn ghost" data-star="' + (i + 1) + '" aria-pressed="false">' + f + "</button>"; }).join("") + "</div>" +
+      '<label>' + esc(VSP.t("fb.rate_comment")) + '<textarea id="fb-rate-c" rows="2" maxlength="500"></textarea></label>' +
+      '<p class="meta">' + esc(VSP.t("fb.rate_note")) + '</p><div class="err" id="fb-rate-err" role="alert"></div>' +
+      '<div class="row"><button type="button" class="btn primary small" id="fb-rate-send" disabled>' + esc(VSP.t("common.send")) + '</button>' +
+      '<button type="button" class="btn ghost small" id="fb-rate-later">' + esc(VSP.t("fb.rate_later")) + "</button></div>";
+    document.body.appendChild(box);
+    box.querySelectorAll("[data-star]").forEach(function (b) {
+      b.onclick = function () {
+        stars = +b.getAttribute("data-star");
+        box.querySelectorAll("[data-star]").forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); o.classList.toggle("on", o === b); });
+        $("fb-rate-send").disabled = false;
+      };
+    });
+    $("fb-rate-later").onclick = function () {
+      VSP.store("fb_rate", String(state === 0 ? 1 : 2)); VSP.store("fb_rate_at", String(Date.now())); box.remove();
+    };
+    $("fb-rate-send").onclick = function () {
+      var btn = this; btn.disabled = true;
+      var data = L.doc(L.rateText(stars, $("fb-rate-c").value), "", null, VSP.WEB_VERSION, navigator.userAgent, Date.now());
+      VSP.token().then(function () { return L.send(VSP.fs.set, VSP.uid(), data); }).then(function () { return true; }, function (e) {
+        if (e && e.full) return true;   // the 5 comments of this browser are used: nothing more to ask
+        throw e;
+      }).then(function () {
+        VSP.store("fb_rate", "2"); VSP.store("fb_sent", "1"); box.remove(); VSP.toast(VSP.t("fb.rate_thanks"), 4000);
+      }, function () { btn.disabled = false; $("fb-rate-err").textContent = VSP.t("fb.rate_error"); });
+    };
+  }
+  function start() { check(); setTimeout(rate, 2000); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(start, 3000); });
+  else setTimeout(start, 3000);
 })();

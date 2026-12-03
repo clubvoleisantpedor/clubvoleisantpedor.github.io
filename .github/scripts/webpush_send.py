@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Sends the club's new notices and call-ups as web push notifications (iPhone / browsers).
+01.60.02: also new polls (club and ★ teams), new documents and the board's reply to a comment sent
+from this browser (comentaris/{uid}_n → webpush/{uid}; only the reply fields are read).
 
 Run by .github/workflows/webpush.yml every few minutes. It signs in to Firebase with the club's
 sending-service account (listed in Firestore serveis/{uid}), reads the new public notices
@@ -215,6 +217,66 @@ def plan(state, avisos, convs, subs, today, matches=None):
     return out, new_state
 
 
+def short(t, n=180):
+    t = (t or "").strip().replace("\n", " ")
+    return t if len(t) <= n else t[:n - 1] + "…"
+
+
+def poll_payload(p):
+    team = TEAMS.get(p.get("equip") or 0)
+    return {"title": "🗳️ Enquesta nova" + (" · " + team if team else ""), "body": short(p.get("titol") or ""),
+            "url": "/enquestes/", "tag": "enq-" + p["id"]}
+
+
+def document_payload(d):
+    return {"title": "📄 Document nou del club", "body": short(d.get("titol") or ""), "url": "/documents/", "tag": "doc-" + d["id"]}
+
+
+def reply_payload(c):
+    who = (c.get("respostaNom") or "").strip()
+    return {"title": "💬 La junta t'ha respost" + (" (" + who + ")" if who else ""), "body": short(c.get("resposta") or ""),
+            "url": "/#comentaris", "tag": "resp-" + c["id"]}
+
+
+def reply_key(c):
+    return c["id"] + "@" + (c.get("respostaQuan") or "")
+
+
+def plan_extra(state, polls, docs, comments, subs, now_iso):
+    """(messages, state keys) for the 01.60.02 kinds. A kind seen for the first time only records what exists.
+    [polls]: club (equip 0) and team polls; still open only. [comments]: id, resposta, respostaNom, respostaQuan."""
+    out = []
+    seen_p, seen_d, seen_r = (set(state.get(k) or []) for k in ("enquestes", "documents", "respostes"))
+    if "enquestes" in state:
+        for p in polls:
+            if p["id"] in seen_p or str(p.get("tanca") or "9") < now_iso:
+                continue
+            pl = poll_payload(p)
+            team = p.get("equip") or 0
+            for s in subs:
+                if s.get("avisos", True) and (team == 0 or team in (s.get("equips") or [])):
+                    out.append((s, pl))
+    if "documents" in state:
+        for d in docs:
+            if d["id"] in seen_d:
+                continue
+            pl = document_payload(d)
+            for s in subs:
+                if s.get("avisos", True):
+                    out.append((s, pl))
+    answered = [c for c in comments if (c.get("resposta") or "").strip()]
+    if "respostes" in state:
+        by_uid = {s["id"]: s for s in subs}
+        for c in answered:
+            if reply_key(c) in seen_r:
+                continue
+            s = by_uid.get(c["id"].rsplit("_", 1)[0])
+            if s is not None:   # personal: sent even with the club notices off
+                out.append((s, reply_payload(c)))
+    return out, {"enquestes": [p["id"] for p in polls][-KEEP:], "documents": [d["id"] for d in docs][-KEEP:],
+                 "respostes": [reply_key(c) for c in answered][-KEEP:]}
+
+
 # ---------------------------------------------------------------- Firestore REST
 
 def http(method, url, body=None, token=None, form=False):
@@ -240,6 +302,8 @@ def value(v):
         return v["doubleValue"]
     if "booleanValue" in v:
         return v["booleanValue"]
+    if "timestampValue" in v:
+        return v["timestampValue"]
     if "arrayValue" in v:
         return [value(x) for x in v["arrayValue"].get("values", [])]
     if "mapValue" in v:
@@ -272,6 +336,37 @@ def list_all(coll, token):
         page = r.get("nextPageToken")
         if not page:
             return out
+
+
+def list_masked(coll, fields, token):
+    """Like list_all, only [fields] (comentaris: never the text or the screenshot)."""
+    out, page = [], None
+    mask = "".join("&mask.fieldPaths=" + f for f in fields)
+    while True:
+        url = BASE + "/" + coll + "?pageSize=300" + mask + ("&pageToken=" + urllib.parse.quote(page) if page else "")
+        r = http("GET", url, token=token)
+        out += [doc(d) for d in r.get("documents", [])]
+        page = r.get("nextPageToken")
+        if not page:
+            return out
+
+
+def read_extra(token):
+    """(polls, docs, comments); a kind that can't be read (rules not published yet) is None."""
+    def safe(f):
+        try:
+            return f()
+        except Exception as e:
+            print("not read (%s)" % type(e).__name__)
+            return None
+    polls = safe(lambda: [dict(p, equip=0) for p in list_all("enquestes", token)])
+    if polls is not None:
+        for t in TEAMS:
+            tp = safe(lambda: [dict(p, id="%d-%s" % (t, p["id"]), equip=t) for p in list_all("equips/%d/enquestes" % t, token)])
+            polls += tp or []
+    docs = safe(lambda: list_all("documents", token))
+    comments = safe(lambda: list_masked("comentaris", ["resposta", "respostaNom", "respostaQuan"], token))
+    return polls, docs, comments
 
 
 def sign_in(email, password):
@@ -328,6 +423,18 @@ def main():
         prev_tbc = state.get("sense_hora")
         prev_hours = state.get("horaris")
     messages, new_state = plan(state, avisos, convs, subs, today, matches or [])
+    polls, docs, comments = read_extra(token)
+    extra, extra_state = plan_extra(state, polls or [], docs or [], comments or [], subs,
+                                    datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S"))
+    for k, got in (("enquestes", polls), ("documents", docs), ("respostes", comments)):
+        if got is None:   # not readable now: keep what was remembered, send nothing of that kind
+            extra = [m for m in extra if not m[1]["tag"].startswith({"enquestes": "enq-", "documents": "doc-", "respostes": "resp-"}[k])]
+            if k in state:
+                extra_state[k] = state[k]
+            else:
+                extra_state.pop(k, None)
+    messages += extra
+    new_state.update(extra_state)
     if matches is None:   # keep what was remembered about the matches for the next run
         if prev_tbc is not None:
             new_state["sense_hora"] = prev_tbc
@@ -417,6 +524,24 @@ def selftest():
     msgs, st6 = plan(st5, [], [], subs, "2026-11-24", agenda_matches(ag, "2026-11-24"))
     assert len(msgs) == 1 and "(abans: diumenge 29/11 · 10:00)" in msgs[0][1]["body"], msgs
     assert plan(st6, [], [], subs, "2026-11-24", agenda_matches(ag, "2026-11-24"))[0] == [], "never twice"
+    # 01.60.02: polls, documents, replies — first look only records; then once each, to the right browsers
+    subs2 = [{"id": "u1", "equips": [3633], "avisos": True}, {"id": "u2", "equips": [3629], "avisos": False}]
+    polls = [{"id": "p1", "equip": 0, "titol": "Sopar", "tanca": "2026-12-20T00:00:00Z"},
+             {"id": "3633-p2", "equip": 3633, "titol": "Horari", "tanca": "2026-12-20T00:00:00Z"},
+             {"id": "3629-p3", "equip": 3629, "titol": "Vell", "tanca": "2026-12-01T00:00:00Z"}]
+    docs = [{"id": "d1", "titol": "Normativa"}]
+    coms = [{"id": "u2_0", "resposta": "Ho mirem", "respostaNom": "Anna", "respostaQuan": "t1"}, {"id": "u1_1", "resposta": ""}]
+    now = "2026-12-10T10:00:00"
+    m, sx = plan_extra({}, polls, docs, coms, subs2, now)
+    assert m == [] and sx["respostes"] == ["u2_0@t1"], "first look only records"
+    m, _ = plan_extra({"enquestes": [], "documents": [], "respostes": []}, polls, docs, coms, subs2, now)
+    got = sorted((s["id"], p["tag"]) for s, p in m)
+    assert got == [("u1", "doc-d1"), ("u1", "enq-3633-p2"), ("u1", "enq-p1"), ("u2", "resp-u2_0")], got
+    assert plan_extra(sx, polls, docs, coms, subs2, now)[0] == [], "never twice"
+    coms[0]["respostaQuan"] = "t2"
+    m, _ = plan_extra(sx, polls, docs, coms, subs2, now)
+    assert [(s["id"], p["tag"]) for s, p in m] == [("u2", "resp-u2_0")], "a changed reply is told again"
+    assert reply_payload(coms[0])["title"] == "💬 La junta t'ha respost (Anna)" and poll_payload(polls[1])["title"] == "🗳️ Enquesta nova · Cadet Femení N"
     print("selftest OK")
     return 0
 
