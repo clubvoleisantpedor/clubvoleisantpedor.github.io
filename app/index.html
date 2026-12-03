@@ -34,6 +34,10 @@
   #qr img, #qr canvas { background:#fff; padding:10px; border-radius:12px; }
   @media (min-width: 700px) { #qr { display:block; } }
   a { color:var(--brand); }
+  /* Android and iPhone buttons side by side (one under the other on a narrow phone) */
+  .btns { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:20px 0 8px; }
+  .btns .btn { margin:0; flex:1 1 200px; max-width:260px; }
+  .btn.alt { background:var(--card); color:var(--text); border:2px solid var(--line); }
 </style>
 </head>
 <body>
@@ -43,9 +47,19 @@
   <h1>App del Club Vòlei Santpedor</h1>
   <div class="muted">Calendari i resultats de tots els equips, partits en directe, avisos, horaris i cotxes compartits.</div>
 
-  <a class="btn" id="dl" href="https://github.com/clubvoleisantpedor/voleimanagerV/raw/main/VoleiSantpedor.apk">⬇️ Descarrega per a Android</a>
+  <div class="btns">
+    <a class="btn" id="dl" href="https://github.com/clubvoleisantpedor/voleimanagerV/raw/main/VoleiSantpedor.apk">⬇️ Descarrega per a Android</a>
+    <a class="btn alt" id="ios-btn" href="guia/#iphone">🍎 Per a iPhone</a>
+  </div>
   <div class="muted" id="ver">Sempre l’última versió</div>
   <div class="muted" id="auto" hidden>La descàrrega comença sola…</div>
+
+  <div class="card" id="ios">
+    <h2>🍎 Tens iPhone?</h2>
+    L’app d’Android no s’hi pot instal·lar, però el <a href="../">web del club</a> funciona com una app: agenda, resultats, avisos,
+    horaris i directes. Obre’l amb <b>Safari</b>, toca <b>Compartir</b> ⬆️ i <b>«Afegeix a la pantalla d’inici»</b>.
+    <p style="margin:10px 0 0"><a href="guia/#iphone"><b>📘 Guia per a iPhone</b></a>: els passos amb detall.</p>
+  </div>
 
   <div class="card video" id="video">
     <h2>🎬 Coneix l’app</h2>
@@ -65,11 +79,6 @@
     })();
   </script>
 
-  <div class="card" id="ios" hidden>
-    <h2>Tens iPhone?</h2>
-    L’app d’Android no s’hi pot instal·lar, però el web del club funciona com una app: agenda, resultats, avisos,
-    horaris i directes. <a href="../">Obre’l</a>, toca <b>Compartir</b> ⬆️ i <b>«Afegeix a la pantalla d’inici»</b>.
-  </div>
 
   <div id="qr"><div class="muted">Des de l’ordinador? Escaneja-ho amb el mòbil:</div><div id="qrbox"></div></div>
 
@@ -83,7 +92,7 @@
     </ol>
     <p style="margin:10px 0 0"><a href="guia/"><b>📘 Guia pas a pas</b></a>: què fer si el mòbil diu «origen desconegut», Play Protect, Samsung o Xiaomi, permisos i problemes habituals.</p>
   </div>
-  <p class="muted">De moment només per a Android. <a href="../">Web del club</a></p>
+  <p class="muted">App per a Android · a l’iPhone, el <a href="../">web del club</a></p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
@@ -99,7 +108,10 @@
   try { new QRCode(document.getElementById("qrbox"), { text: "https://clubvoleisantpedor.github.io/app/", width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
   // iPhone: the APK is useless; offer the web version instead
   var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (ios) { document.getElementById("ios").hidden = false; document.getElementById("dl").href = "../"; document.getElementById("dl").textContent = "📱 Obre la versió per a iPhone"; }
+  if (ios) {
+    document.getElementById("dl").href = "../"; document.getElementById("dl").textContent = "📱 Obre la versió per a iPhone";
+    document.getElementById("ios-btn").textContent = "📘 Com afegir-la a l’iPhone";
+  }
   // Android phone (e.g. arrived from the poster QR): start the download directly
   if (/Android/i.test(navigator.userAgent) && location.hash !== "#no" && location.hash !== "#video") {   // #video: came to watch the film
     document.getElementById("auto").hidden = false;
