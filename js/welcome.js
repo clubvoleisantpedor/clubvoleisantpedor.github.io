@@ -61,9 +61,16 @@
         }, function (e) { imp.busy = false; imp.error = (e && e.msg) || VSP.errText(e); draw(); });
       };
     }
+    // 📲 iPhone in Safari: the setup lives in Safari's storage, which Safari wipes after 7 days without opening the web,
+    // and the home-screen icon has storage of its own: say it before the setup (vsp-v56)
+    var iosSafari = (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) &&
+      !((window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true);
+    function iosHtml() {
+      return iosSafari ? '<section role="note" style="border-color:var(--brand);background:var(--soft)"><b>' + esc(T("wel.ios_keep_t")) + "</b><p class=\"muted\" style=\"margin:6px 0 0\">" + esc(T("wel.ios_keep")) + "</p></section>" : "";
+    }
     function draw() {
       if (done) return drawNext();
-      el.innerHTML = '<section><p style="margin-top:0">' + esc(T("wel.intro")) + "</p>" + importHtml() + "</section><section>" +
+      el.innerHTML = iosHtml() + '<section><p style="margin-top:0">' + esc(T("wel.intro")) + "</p>" + importHtml() + "</section><section>" +
         "<h2>" + esc(T("wel.who")) + "</h2>" +
         '<p class="muted">' + esc(T("wel.several")) + "</p>" +
         '<div class="whos" role="group" aria-label="' + esc(T("wel.who")) + '">' + VSP.WHO.map(function (w) {
@@ -98,6 +105,8 @@
     }
     function finish() {
       VSP.store("welcomed", "1");
+      // ask the browser not to clear this site's data on its own (where it is supported)
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}
       if (VSP.statsAnswer && (statsOn || VSP.store("stats") !== "0")) VSP.statsAnswer(statsOn);   // 📊 js/stats.js (seen here: not asked again on Inici)
       var before = VSP.savedWho() || [];
       VSP.storeJson("who", sel);
