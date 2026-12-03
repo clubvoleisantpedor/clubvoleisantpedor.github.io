@@ -15,7 +15,7 @@
   VSP.CLUB_ID = 206572812;
   VSP.SEASON = "2627";
   /** Web version = the service worker cache name: keep it in sync by hand with CACHE in sw.js. */
-  VSP.WEB_VERSION = "vsp-v56";
+  VSP.WEB_VERSION = "vsp-v57";
 
   // ---------- teams (ClubConfig.ALL_TEAMS, same order and names as the app)
   VSP.TEAMS = [
@@ -413,6 +413,11 @@
   };
   var inAppNav = 0;
   VSP.go = function (hash) { inAppNav++; location.hash = hash; };
+  /** Goes to [hash] in place of the current page: «←» will not come back to it (the welcome, once done). */
+  VSP.replace = function (hash) {
+    try { history.replaceState(null, "", location.pathname + location.search + hash); VSP.route(); }
+    catch (e) { location.replace(hash); }
+  };
   VSP.back = function () {
     if (inAppNav > 0) { inAppNav--; history.back(); }
     else { var p = (location.hash || "").replace(/^#/, "").split("/")[0]; location.hash = (VSP.pages[p] && VSP.pages[p].tab) || VSP.currentTab || "inici"; }

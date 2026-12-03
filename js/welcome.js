@@ -57,7 +57,7 @@
         VSP.member.joinLink(imp.code).then(function () {
           VSP.store("welcomed", "1");
           VSP.toast && VSP.toast(T("wel.import_done"));
-          VSP.go(VSP.member.requested().length ? "#meu-equip" : "#inici");
+          VSP.replace(VSP.member.requested().length ? "#meu-equip" : "#inici");
         }, function (e) { imp.busy = false; imp.error = (e && e.msg) || VSP.errText(e); draw(); });
       };
     }
@@ -97,7 +97,7 @@
       VSP.each("[data-fav]", function (b) {
         b.onclick = function () { var id = Number(b.getAttribute("data-fav")), i = favs.indexOf(id); if (i >= 0) favs.splice(i, 1); else favs.push(id); draw(); };
       }, el);
-      $("wel-skip").onclick = function () { VSP.store("welcomed", "1"); location.hash = "inici"; };
+      $("wel-skip").onclick = function () { VSP.store("welcomed", "1"); VSP.replace("#inici"); };
       $("wel-go").onclick = finish;
       $("wel-stats").onchange = function () { statsOn = this.checked; };
       if ($("wel-push")) $("wel-push").onchange = function () { pushOn = this.checked; };
@@ -115,16 +115,19 @@
       // 🔔 the notices of the ★ teams just chosen (the permission prompt comes from this tap)
       if (pushOn && favs.length && VSP.pushEnable) VSP.pushEnable().then(function () { VSP.toast && VSP.toast(T("wel.push_done")); }, function () {});
       var next = VSP.whoNext(sel);
-      if (next === "member") VSP.go("#meu-equip");
-      else if (next === "editor") location.href = "editors/";
-      else if (next === "home") location.hash = "inici";
+      // the welcome is replaced, not left behind: «←» on «El meu equip» must not open it again (vsp-v57)
+      if (next === "member") VSP.replace("#meu-equip");
+      else if (next === "editor") location.replace("editors/");
+      else if (next === "home") VSP.replace("#inici");
       else { done = true; draw(); }
     }
     // a player or family AND a coach or board member: both doors
     function drawNext() {
       el.innerHTML = "<section><h2>" + esc(T("wel.both_h")) + '</h2><p class="muted">' + esc(T("wel.both_text")) + "</p>" +
-        '<a class="linkrow" href="#meu-equip" data-href="#meu-equip"><span><b>' + esc(T("idx.c_team")) + '</b><span class="meta">' + esc(T("idx.c_team_sub")) + '</span></span><span aria-hidden="true">›</span></a>' +
-        '<a class="linkrow" href="editors/"><span><b>' + esc(T("wel.editors")) + '</b><span class="meta">' + esc(T("wel.editors_sub")) + '</span></span><span aria-hidden="true">›</span></a></section>';
+        '<a class="linkrow" href="#meu-equip" id="wel-n-team"><span><b>' + esc(T("idx.c_team")) + '</b><span class="meta">' + esc(T("idx.c_team_sub")) + '</span></span><span aria-hidden="true">›</span></a>' +
+        '<a class="linkrow" href="editors/" id="wel-n-ed"><span><b>' + esc(T("wel.editors")) + '</b><span class="meta">' + esc(T("wel.editors_sub")) + '</span></span><span aria-hidden="true">›</span></a></section>';
+      $("wel-n-team").onclick = function (ev) { ev.preventDefault(); VSP.replace("#meu-equip"); };
+      $("wel-n-ed").onclick = function (ev) { ev.preventDefault(); location.replace("editors/"); };
     }
     draw();
   } };
