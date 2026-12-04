@@ -52,9 +52,11 @@
   var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
   VSP.isIOS = ios;
+  // 📲 vsp-v62: iPhone in a Safari tab (also an icon added with «Obre com a app web» off): its data is not the web app's
+  VSP.iosSafari = ios && !standalone;
   if (ios) $("android-app").hidden = true;
-  if (ios && !standalone && VSP.store("ios-install-closed") !== "1") $("ios-install").hidden = false;
-  $("ios-close").onclick = function () { $("ios-install").hidden = true; VSP.store("ios-install-closed", "1"); };
+  if (ios && !standalone && VSP.store("ios-install-closed2") !== "1") $("ios-install").hidden = false;
+  $("ios-close").onclick = function () { $("ios-install").hidden = true; VSP.store("ios-install-closed2", "1"); };
   if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {} }
 
   // ---------- wide screens: Inici and Club in two columns of about the same height (6.19). Each card

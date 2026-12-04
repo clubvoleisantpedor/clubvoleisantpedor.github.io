@@ -1024,6 +1024,7 @@
       var persona = M.persona();
       if (made && Date.now() > made.until) made = null;
       var h = "<section><p style=\"margin-top:0\">" + esc(VSP.t("dev.intro")) + "</p>" +
+        (VSP.iosSafari ? '<p class="meta" role="note" style="border-left:3px solid var(--brand);padding-left:8px">' + esc(VSP.t("dev.ios_same")) + "</p>" : "") +   // vsp-v62
         (info ? '<p class="ok" role="status"><b>' + esc(info) + "</b></p>" : "") + (error ? '<p class="err" role="alert">' + esc(error) + "</p>" : "") +
         (persona ? '<p class="meta"><b>' + esc(VSP.t("mem.linked_here")) + "</b></p>" : "") + "</section>";
       h += "<section><h2>📲 " + esc(VSP.t("dev.add_title")) + "</h2>";
