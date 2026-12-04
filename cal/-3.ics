@@ -37,15 +37,4 @@ DESCRIPTION:Amistós · A fora\nConvocatòria\, com arribar-hi i cotxes: h
 LOCATION:Pavelló Municipal d'Avinyó\, indústria 9
 URL:https://clubvoleisantpedor.github.io/#partit/-1486131191
 END:VEVENT
-BEGIN:VEVENT
-UID:-992881007@voleisantpedor
-DTSTAMP:20261119T104903Z
-DTSTART;TZID=Europe/Madrid:20261208T090000
-DTEND;TZID=Europe/Madrid:20261208T110000
-SUMMARY:🏐 Màsters Mixt: Sant Fruitós – Santpedor Màsters Mixt
-DESCRIPTION:Torneig Santes Fruites · A fora\nConvocatòria\, com arribar-
- hi i cotxes: https://clubvoleisantpedor.github.io/#partit/-992881007
-LOCATION:Pavelló Municipal Sant Fruitós de Bages
-URL:https://clubvoleisantpedor.github.io/#partit/-992881007
-END:VEVENT
 END:VCALENDAR

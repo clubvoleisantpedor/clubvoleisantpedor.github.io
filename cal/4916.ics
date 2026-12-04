@@ -28,7 +28,7 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:85712@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;TZID=Europe/Madrid:20260926T100000
 DTEND;TZID=Europe/Madrid:20260926T120000
 SUMMARY:🏐 Infantil Femení N: Santpedor N – Volei Molins Negre (3-2)
@@ -36,25 +36,25 @@ DESCRIPTION:Jornada 1 · CAMPIONAT DE CATALUNYA PREFERENT INF FEM · A cas
  a\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gi
  thub.io/#partit/85712
 LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
- SANTPEDOR\, BARCELONA\, ESPAñA
+ SANTPEDOR\, BARCELONA\, ESPAÑA
 URL:https://clubvoleisantpedor.github.io/#partit/85712
 END:VEVENT
 BEGIN:VEVENT
 UID:85714@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;TZID=Europe/Madrid:20261003T090000
 DTEND;TZID=Europe/Madrid:20261003T110000
 SUMMARY:🏐 Infantil Femení N: Infantil Blau VSF – Santpedor N (0-3)
 DESCRIPTION:Jornada 2 · CAMPIONAT DE CATALUNYA PREFERENT INF FEM · A for
  a\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gi
  thub.io/#partit/85714
-LOCATION:Escola Pau Vila - Pista 1\, CARRER MAS LLUí\, 11\, 08980 SANT FE
+LOCATION:Escola Pau Vila - Pista 1\, CARRER MAS LLUÍ\, 11\, 08980 SANT FE
  LIU DE LLOBREGAT\, BARCELONA\, ESPANYA
 URL:https://clubvoleisantpedor.github.io/#partit/85714
 END:VEVENT
 BEGIN:VEVENT
 UID:85719@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;TZID=Europe/Madrid:20261017T130000
 DTEND;TZID=Europe/Madrid:20261017T150000
 SUMMARY:🏐 Infantil Femení N: Santpedor N – Volei Rubi Vermell Prefer
@@ -63,12 +63,12 @@ DESCRIPTION:Jornada 3 · CAMPIONAT DE CATALUNYA PREFERENT INF FEM · A cas
  a\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gi
  thub.io/#partit/85719
 LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
- SANTPEDOR\, BARCELONA\, ESPAñA
+ SANTPEDOR\, BARCELONA\, ESPAÑA
 URL:https://clubvoleisantpedor.github.io/#partit/85719
 END:VEVENT
 BEGIN:VEVENT
 UID:85723@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;TZID=Europe/Madrid:20261025T090000
 DTEND;TZID=Europe/Madrid:20261025T110000
 SUMMARY:🏐 Infantil Femení N: CV Sant Quirze Blanc Infantil – Santped
@@ -82,7 +82,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85723
 END:VEVENT
 BEGIN:VEVENT
 UID:85726@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;TZID=Europe/Madrid:20261107T130000
 DTEND;TZID=Europe/Madrid:20261107T150000
 SUMMARY:🏐 Infantil Femení N: Santpedor N – CN Terrassa B (0-3)
@@ -90,12 +90,12 @@ DESCRIPTION:Jornada 5 · CAMPIONAT DE CATALUNYA PREFERENT INF FEM · A cas
  a\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gi
  thub.io/#partit/85726
 LOCATION:Pavelló Rafa Martínez - Pista 2\, CTRA. NAVARCLES\, 60\, 08251 
- SANTPEDOR\, BARCELONA\, ESPAñA
+ SANTPEDOR\, BARCELONA\, ESPAÑA
 URL:https://clubvoleisantpedor.github.io/#partit/85726
 END:VEVENT
 BEGIN:VEVENT
 UID:85732@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;TZID=Europe/Madrid:20261115T160000
 DTEND;TZID=Europe/Madrid:20261115T180000
 SUMMARY:🏐 Infantil Femení N: Club Esportiu Sant Cugat Titans Vermell 
@@ -104,12 +104,12 @@ DESCRIPTION:Jornada 6 · CAMPIONAT DE CATALUNYA PREFERENT INF FEM · A for
  a\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gi
  thub.io/#partit/85732
 LOCATION:La Guinardera - Pista 3\, AV. DE LA GUINARDERA\, 13\, 08174 BARCE
- LONA\, ESPAñA
+ LONA\, ESPAÑA
 URL:https://clubvoleisantpedor.github.io/#partit/85732
 END:VEVENT
 BEGIN:VEVENT
 UID:85733@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;TZID=Europe/Madrid:20261121T130000
 DTEND;TZID=Europe/Madrid:20261121T150000
 SUMMARY:🏐 Infantil Femení N: Santpedor N – Dental Company Volei Cast
@@ -118,12 +118,12 @@ DESCRIPTION:Jornada 7 · CAMPIONAT DE CATALUNYA PREFERENT INF FEM · A cas
  a\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gi
  thub.io/#partit/85733
 LOCATION:Pavelló Rafa Martínez - Pista 2\, CTRA. NAVARCLES\, 60\, 08251 
- SANTPEDOR\, BARCELONA\, ESPAñA
+ SANTPEDOR\, BARCELONA\, ESPAÑA
 URL:https://clubvoleisantpedor.github.io/#partit/85733
 END:VEVENT
 BEGIN:VEVENT
 UID:85740@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;TZID=Europe/Madrid:20261129T104500
 DTEND;TZID=Europe/Madrid:20261129T124500
 SUMMARY:🏐 Infantil Femení N: Volei Molins Negre – Santpedor N (1-3)
@@ -131,12 +131,12 @@ DESCRIPTION:Jornada 8 · CAMPIONAT DE CATALUNYA PREFERENT INF FEM · A for
  a\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gi
  thub.io/#partit/85740
 LOCATION:Poliesportiu Municipal de Molins de Rei - Pista 1\, CARRER DE SAN
- T ANTONI MARIA CLARET\, 1 BIS\, 08750 MOLINS DE REI\, BARCELONA\, ESPAñA
+ T ANTONI MARIA CLARET\, 1 BIS\, 08750 MOLINS DE REI\, BARCELONA\, ESPAÑA
 URL:https://clubvoleisantpedor.github.io/#partit/85740
 END:VEVENT
 BEGIN:VEVENT
 UID:85742@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;TZID=Europe/Madrid:20261212T100000
 DTEND;TZID=Europe/Madrid:20261212T120000
 SUMMARY:🏐 Infantil Femení N: Santpedor N – Infantil Blau VSF
@@ -144,12 +144,12 @@ DESCRIPTION:Jornada 9 · CAMPIONAT DE CATALUNYA PREFERENT INF FEM · A cas
  a\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.gi
  thub.io/#partit/85742
 LOCATION:Pavelló Rafa Martínez - Pista 2\, CTRA. NAVARCLES\, 60\, 08251 
- SANTPEDOR\, BARCELONA\, ESPAñA
+ SANTPEDOR\, BARCELONA\, ESPAÑA
 URL:https://clubvoleisantpedor.github.io/#partit/85742
 END:VEVENT
 BEGIN:VEVENT
 UID:85747@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;VALUE=DATE:20261220
 DTEND;VALUE=DATE:20261221
 SUMMARY:🏐 Infantil Femení N: Volei Rubi Vermell Preferente – Santped
@@ -157,13 +157,13 @@ SUMMARY:🏐 Infantil Femení N: Volei Rubi Vermell Preferente – Santped
 DESCRIPTION:Jornada 10 · CAMPIONAT DE CATALUNYA PREFERENT INF FEM · A fo
  ra\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.g
  ithub.io/#partit/85747
-LOCATION:Zona Deportiva Can Rosés - Pista 1\, AVINGUDA DE LES OLIMPíADES
- \, S/N\, 08191 RUBí\, BARCELONA\, ESPAñA
+LOCATION:Zona Deportiva Can Rosés - Pista 1\, AVINGUDA DE LES OLIMPÍADES
+ \, S/N\, 08191 RUBÍ\, BARCELONA\, ESPAÑA
 URL:https://clubvoleisantpedor.github.io/#partit/85747
 END:VEVENT
 BEGIN:VEVENT
 UID:85751@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;VALUE=DATE:20270110
 DTEND;VALUE=DATE:20270111
 SUMMARY:🏐 Infantil Femení N: Santpedor N – CV Sant Quirze Blanc Infa
@@ -172,12 +172,12 @@ DESCRIPTION:Jornada 11 · CAMPIONAT DE CATALUNYA PREFERENT INF FEM · A ca
  sa\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.g
  ithub.io/#partit/85751
 LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
- SANTPEDOR\, BARCELONA\, ESPAñA
+ SANTPEDOR\, BARCELONA\, ESPAÑA
 URL:https://clubvoleisantpedor.github.io/#partit/85751
 END:VEVENT
 BEGIN:VEVENT
 UID:85754@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;VALUE=DATE:20270117
 DTEND;VALUE=DATE:20270118
 SUMMARY:🏐 Infantil Femení N: CN Terrassa B – Santpedor N · hora per
@@ -185,13 +185,13 @@ SUMMARY:🏐 Infantil Femení N: CN Terrassa B – Santpedor N · hora per
 DESCRIPTION:Jornada 12 · CAMPIONAT DE CATALUNYA PREFERENT INF FEM · A fo
  ra\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.g
  ithub.io/#partit/85754
-LOCATION:Pavelló Voleibol CN Terrassa - Pista 1\, CARRER DELS JOCS OLíMP
- ICS\, 5\, 08225 TERRASSA\, BARCELONA\, ESPAñA
+LOCATION:Pavelló Voleibol CN Terrassa - Pista 1\, CARRER DELS JOCS OLÍMP
+ ICS\, 5\, 08225 TERRASSA\, BARCELONA\, ESPAÑA
 URL:https://clubvoleisantpedor.github.io/#partit/85754
 END:VEVENT
 BEGIN:VEVENT
 UID:85760@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;VALUE=DATE:20270124
 DTEND;VALUE=DATE:20270125
 SUMMARY:🏐 Infantil Femení N: Santpedor N – Club Esportiu Sant Cugat 
@@ -200,12 +200,12 @@ DESCRIPTION:Jornada 13 · CAMPIONAT DE CATALUNYA PREFERENT INF FEM · A ca
  sa\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.g
  ithub.io/#partit/85760
 LOCATION:Pavelló Rafa Martínez - Pista 1\, CTRA. NAVARCLES\, 60\, 08251 
- SANTPEDOR\, BARCELONA\, ESPAñA
+ SANTPEDOR\, BARCELONA\, ESPAÑA
 URL:https://clubvoleisantpedor.github.io/#partit/85760
 END:VEVENT
 BEGIN:VEVENT
 UID:85761@voleisantpedor
-DTSTAMP:20261204T064212Z
+DTSTAMP:20261204T162203Z
 DTSTART;VALUE=DATE:20270131
 DTEND;VALUE=DATE:20270201
 SUMMARY:🏐 Infantil Femení N: Dental Company Volei Castellar Blanc – 
@@ -214,7 +214,7 @@ DESCRIPTION:Jornada 14 · CAMPIONAT DE CATALUNYA PREFERENT INF FEM · A fo
  ra\nConvocatòria\, com arribar-hi i cotxes: https://clubvoleisantpedor.g
  ithub.io/#partit/85761
 LOCATION:Espai Tolrà - Pista Interior\, CARRER DE PORTUGAL\, 2\, 08211 CA
- STELLAR DEL VALLèS\, BARCELONA\, ESPAñA
+ STELLAR DEL VALLÈS\, BARCELONA\, ESPAÑA
 URL:https://clubvoleisantpedor.github.io/#partit/85761
 END:VEVENT
 END:VCALENDAR
