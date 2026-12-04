@@ -3001,10 +3001,46 @@
         '<a class="btn ghost small" href="../#torneig/' + esc(t.id) + '" target="_blank" rel="noopener">Obre al web</a></div></div>';
     }).join("");
   }
+  // ✋ sign-ups of the tournament being edited: accepted ones join their team (a proposed team is created) and
+  // are removed when the tournament is saved; ✕ removes one at once (rules: whoever edits the tournament)
+  function torKey(s) { return String(s || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " "); }
+  function torGroupFor(d, s) {
+    return d.grups.filter(function (g) { return g.id === s.d.grup; })[0] ||
+      (s.d.nouGrup ? d.grups.filter(function (g) { return torKey(g.nom) === torKey(s.d.nouGrup); })[0] : null) || null;
+  }
+  function torAccept(s) {
+    var d = te.d, g = torGroupFor(d, s), name = String(s.d.jugador || "").trim();
+    if (!g) {
+      if (d.grups.length >= 12) return;
+      var used = d.grups.map(function (x) { return x.color; });
+      g = { id: torId("g"), nom: String(s.d.nouGrup).trim().slice(0, 40), equip: Number(s.d.equip) || d.equips[0], color: Object.keys(TOR_COLORS).filter(function (c) { return used.indexOf(c) < 0; })[0] || "verd", jugadors: [] };
+      d.grups.push(g);
+      if (g.equip && d.equips.indexOf(g.equip) < 0) d.equips.push(g.equip);
+    }
+    g.jugadors = g.jugadors || [];
+    if (name && g.jugadors.indexOf(name) < 0 && g.jugadors.length < 20) g.jugadors.push(name);
+    te.accepted.push(s.path);
+    te.signups = te.signups.filter(function (x) { return x.path !== s.path; });
+  }
+  function torSignupsHtml() {
+    if (!te.signups || !te.signups.length) return "";
+    return '<div class="box" style="margin-top:8px"><b>✋ Inscripcions per confirmar (' + te.signups.length + ")</b>" +
+      '<p class="hint">«✓» posa el jugador/a al seu equip (o crea l\'equip nou proposat); es desa en «Desa el torneig».</p>' +
+      te.signups.map(function (s, i) {
+        var g = torGroupFor(te.d, s);
+        return '<div class="row" style="gap:6px;margin-top:4px"><span style="flex:1">' + esc(s.d.jugador) + " · " + esc(teamName(Number(s.d.equip))) + " → " +
+          (g ? esc(g.nom) : "🆕 " + esc(s.d.nouGrup || "")) + '</span><button class="btn ghost small" type="button" data-sok="' + i + '">✓</button>' +
+          '<button class="btn danger small" type="button" data-sno="' + i + '">✕</button></div>';
+      }).join("") + '<button class="btn ghost small" type="button" id="te-sall" style="margin-top:6px">✓ Accepta-les totes</button></div>';
+  }
   function torOpen(t) {
     var d = t ? JSON.parse(JSON.stringify(t.d)) : { nom: "", data: H.isoDay(new Date(Date.now() + 86400000)), equips: [], grups: [], partits: [] };
     d.equips = (d.equips || []).map(Number); d.grups = d.grups || []; d.partits = d.partits || [];
-    te = { path: t ? t.path : null, id: t ? t.id : null, d: d, rosters: {}, photo: null, oldPhoto: d.foto || "" };
+    te = { path: t ? t.path : null, id: t ? t.id : null, d: d, rosters: {}, photo: null, oldPhoto: d.foto || "", signups: [], accepted: [] };
+    if (t) fsList("tornejos/" + t.id + "/inscripcions").then(function (l) {
+      if (!te || te.id !== t.id) return;
+      te.signups = l.sort(function (a, b) { return String(a.d.creat).localeCompare(String(b.d.creat)); }); torRender();
+    }, function () {});
     $("tor-edit").hidden = false; torRender();
     $("tor-edit").scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -3031,6 +3067,9 @@
       '<div class="f">📷 Foto o cartell del torneig <span class="hint">(opcional)</span></div><div id="te-photo"></div>' +
       '<div class="row"><label class="btn ghost small filebtn">' + (te.photo || d.foto ? "📷 Canvia la foto" : "📷 Afegeix una foto") + '<input type="file" id="te-file" accept="image/*" hidden></label>' +
       (te.photo || d.foto ? '<button class="btn ghost small" type="button" id="te-nophoto">Treu la foto</button>' : "") + "</div>" +
+      '<label class="row" style="margin-top:10px"><input type="checkbox" id="te-insc"' + (d.inscripcio ? " checked" : "") + '> <b>✋ Inscripció oberta</b> <span class="hint">(els membres dels equips hi apunten jugadors/es i poden proposar equips nous)</span></label>' +
+      (d.inscripcio ? '<label class="f" for="te-inscfins">Inscripció fins <span class="hint">(opcional)</span></label><input id="te-inscfins" data-k="inscripcioFins" type="date" value="' + esc(d.inscripcioFins || "") + '">' : "") +
+      torSignupsHtml() +
       '<div class="f">Equips del club que hi van</div><div class="chips">' + teams.map(function (t) {
         var on = d.equips.indexOf(t) >= 0; return '<button type="button" class="chip" data-teq="' + t + '" aria-pressed="' + on + '">' + esc(teamName(t)) + "</button>";
       }).join("") + "</div>";
@@ -3073,6 +3112,7 @@
       '<button class="btn ghost" type="button" id="te-cancel">Tanca</button>' + (te.path ? '<button class="btn danger" type="button" id="te-del">Esborra el torneig</button>' : "") + "</div>" +
       '<p class="msg" id="te-msg" role="status" aria-live="polite"></p></div>';
     var box = $("tor-edit"); box.innerHTML = html;
+    $("te-insc").onchange = function () { d.inscripcio = this.checked; if (!this.checked) delete d.inscripcioFins; torRender(); };
     // 📷 preview: the new photo (not uploaded yet) or the saved one's thumbnail
     var pv = $("te-photo");
     if (te.photo) pv.innerHTML = '<img alt="Foto del torneig" style="max-width:100%;max-height:220px;border-radius:10px" src="data:image/jpeg;base64,' + te.photo.thumb + '">';
@@ -3125,6 +3165,14 @@
     box.onclick = function (ev) {
       var b = ev.target.closest("button"); if (!b) return;
       var a;
+      if ((a = b.getAttribute("data-sok")) !== null) { torAccept(te.signups[+a]); torRender(); return; }
+      if (b.id === "te-sall") { te.signups.slice().forEach(torAccept); torRender(); return; }
+      if ((a = b.getAttribute("data-sno")) !== null) {
+        var sx = te.signups[+a]; if (!confirm("Treure la inscripció de " + sx.d.jugador + "?")) return;
+        fsDelete(sx.path, sx.d.jugador).then(function () { te.signups = te.signups.filter(function (x) { return x.path !== sx.path; }); torRender(); },
+          function (e) { setMsg($("te-msg"), errOf(e), "err"); });
+        return;
+      }
       if ((a = b.getAttribute("data-teq")) !== null) { var t = Number(a), i = d.equips.indexOf(t); if (i >= 0) d.equips.splice(i, 1); else d.equips.push(t); torRender(); return; }
       if (b.id === "te-addg") {
         var used = d.grups.map(function (g) { return g.color; }), free = Object.keys(TOR_COLORS).filter(function (c) { return used.indexOf(c) < 0; })[0] || "verd";
@@ -3190,6 +3238,7 @@
     var now = nowIso(), out = { nom: nom.slice(0, 80), data: d.data, equips: d.equips.slice(0, 12), grups: grups, partits: partits,
       autor: S.uid, autorNom: H.editorName(S.me), creat: String(d.creat || now), editat: now };
     if (d.foto) out.foto = String(d.foto);
+    if (d.inscripcio) { out.inscripcio = true; if (/^\d{4}-\d{2}-\d{2}$/.test(d.inscripcioFins || "")) out.inscripcioFins = d.inscripcioFins; }
     if (d.fins && d.fins > d.data) out.fins = d.fins;
     if (d.hora) out.hora = String(d.hora).slice(0, 5);
     if (d.horaFi) out.horaFi = String(d.horaFi).slice(0, 5);
@@ -3214,6 +3263,7 @@
       return te.path ? fsReplace(te.path, doc, null, true) : fsCreate("tornejos", doc);
     }).then(function () {
       if (old && old !== doc.foto) fsDelete("fotos/" + old).catch(function () {});
+      (te.accepted || []).forEach(function (p) { fsDelete(p).catch(function () {}); });   // accepted sign-ups: now in their team
       torBump(); toast("Torneig desat"); te = null; torRender(); loadTournaments();
     }).catch(function (e) { setMsg(msg, errOf(e), "err"); }).then(function () { btn.disabled = false; });
   }

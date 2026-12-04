@@ -7,7 +7,7 @@
  */
 (function () {
   "use strict";
-  var VSP = window.VSP, esc = VSP.esc;
+  var VSP = window.VSP, esc = VSP.esc, $ = function (id) { return document.getElementById(id); };
   var COLORS = { verd: "#1e8c34", blau: "#1565c0", vermell: "#c62828", groc: "#f9a825", lila: "#6a1b9a", taronja: "#ef6c00", negre: "#212121", blanc: "#bdbdbd" };
   var EMOJI = { verd: "🟢", blau: "🔵", vermell: "🔴", groc: "🟡", lila: "🟣", taronja: "🟠", negre: "⚫", blanc: "⚪" };
 
@@ -62,6 +62,20 @@
         '<span class="meta">' + (t.grups || []).slice(0, 8).map(function (g) { return T.dot(g.color); }).join("") + " " +
         esc(VSP.t("tor.counts", (t.grups || []).length, (t.partits || []).length)) + "</span></a>";
     },
+    // ✋ sign-ups (tornejos/{id}/inscripcions/{uid}_{n}; app: TournamentLogic, 01.60.10)
+    key: function (s) { return String(s || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " "); },
+    signupOpen: function (t, today) { return !!t.inscripcio && (!t.inscripcioFins || today <= t.inscripcioFins) && today <= T.lastDay(t); },
+    groupFor: function (t, s) {
+      return T.group(t, s.grup) || (s.nouGrup ? (t.grups || []).filter(function (g) { return T.key(g.nom) === T.key(s.nouGrup); })[0] || null : null);
+    },
+    /** New teams proposed by the sign-ups: [[name, [signups]]]. Pure. */
+    proposed: function (t, list) {
+      var by = {}, order = [];
+      list.filter(function (s) { return !T.groupFor(t, s) && s.nouGrup; }).sort(function (a, b) { return String(a.creat).localeCompare(String(b.creat)); })
+        .forEach(function (s) { var k = T.key(s.nouGrup); if (!by[k]) { by[k] = [s.nouGrup, []]; order.push(k); } by[k][1].push(s); });
+      return order.map(function (k) { return by[k]; });
+    },
+    freeSlot: function (uid, ids) { for (var n = 0; n < 6; n++) { if (ids.indexOf(uid + "_" + n) < 0) return uid + "_" + n; } return null; },
     /** The schedule as a WhatsApp message (same as the app's TournamentText.share). Pure. */
     shareText: function (t) {
       var s = "🏆 " + t.nom + "\n" + T.whenWhere(t) + "\n" + (t.adreca ? "📍 " + t.adreca + "\n" : "");
@@ -93,7 +107,59 @@
     var t = T.byId(id);
     if (!t) { title(VSP.t("tor.title")); el.innerHTML = '<div class="empty">' + esc(VSP.t("tor.missing")) + "</div>"; return; }
     title("🏆 " + t.nom);
-    var only = null, photo = null;
+    var only = null, photo = null, signups = [], signing = false, err = "";
+    var path = "tornejos/" + t.id + "/inscripcions";
+    function loadSignups() {
+      return VSP.token().then(function () { return VSP.fs.list(path); }).then(function (l) { signups = l || []; draw(); }, function () {});
+    }
+    function chips(list) {
+      var me = VSP.uid ? VSP.uid() : "";
+      return list.length ? '<span class="meta tplayers">' + list.map(function (s) {
+        return "⏳ " + esc(s.jugador) + (s.autor === me ? ' <button type="button" class="linkbtn" data-sdel="' + esc(s.id) + '" aria-label="' + esc(VSP.t("tor.sign_del")) + '">✕</button>' : "");
+      }).join(" · ") + "</span>" : "";
+    }
+    function signupHtml() {
+      var open = T.signupOpen(t, VSP.today());
+      if (!open && !signups.length) return "";
+      var h = "<section><h2>✋ " + esc(VSP.t(open ? "tor.sign_open" : "tor.sign_closed")) + (open && t.inscripcioFins ? ' <span class="meta">' + esc(VSP.t("tor.sign_until", VSP.fmtDate(t.inscripcioFins))) + "</span>" : "") + "</h2>" +
+        (open ? '<p class="meta">' + esc(VSP.t("tor.sign_text")) + "</p>" : "") +
+        (signups.length ? '<p class="meta">' + esc(VSP.t("tor.sign_count", signups.length)) + "</p>" : "");
+      if (open && !signing) h += '<button class="btn primary small" type="button" id="tor-sign">' + esc(VSP.t("tor.sign_btn")) + "</button>";
+      if (open && signing) {
+        var teams = VSP.member ? VSP.member.approved() : [];
+        if (!teams.length) h += '<p>' + esc(VSP.t("tor.sign_need_team")) + ' <a href="#meu-equip" data-href="#meu-equip">' + esc(VSP.t("idx.c_team")) + "</a></p>";
+        else {
+          var names = []; var pl = VSP.member.players(); Object.keys(pl).forEach(function (k) { (pl[k] || []).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); }); });
+          var prop = T.proposed(t, signups).map(function (p) { return p[0]; });
+          h += '<div class="form"><label>' + esc(VSP.t("tor.sign_player")) + '<input id="ts-player" maxlength="40" list="ts-names" value="' + esc(names[0] || "") + '"></label>' +
+            '<datalist id="ts-names">' + names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + "</datalist>" +
+            "<label>" + esc(VSP.t("tor.sign_team")) + '<select id="ts-team">' + teams.map(function (x) { return '<option value="' + x + '">' + esc(VSP.teamName(x)) + "</option>"; }).join("") + "</select></label>" +
+            "<label>" + esc(VSP.t("tor.sign_which")) + '<select id="ts-group">' +
+            (t.grups || []).map(function (g) { return '<option value="g:' + esc(g.id) + '">' + esc((EMOJI[g.color] || "") + " " + g.nom) + "</option>"; }).join("") +
+            prop.map(function (n) { return '<option value="n:' + esc(n) + '">🆕 ' + esc(n) + "</option>"; }).join("") +
+            '<option value="new">' + esc(VSP.t("tor.sign_new")) + "</option></select></label>" +
+            '<label id="ts-newl" hidden>' + esc(VSP.t("tor.sign_new_name")) + '<input id="ts-new" maxlength="40"></label>' +
+            '<div class="err" role="alert">' + esc(err) + "</div>" +
+            '<div class="row"><button class="btn primary small" type="button" id="ts-send">' + esc(VSP.t("tor.sign_send")) + "</button>" +
+            '<button class="btn ghost small" type="button" id="ts-cancel">' + esc(VSP.t("common.cancel")) + "</button></div></div>";
+        }
+      }
+      return h + "</section>";
+    }
+    function send() {
+      var player = $("ts-player").value.trim(), team = Number($("ts-team").value), g = $("ts-group").value;
+      var doc = { jugador: player.slice(0, 40), equip: team, autor: VSP.uid(), creat: new Date().toISOString() };
+      if (g === "new") doc.nouGrup = $("ts-new").value.trim().slice(0, 40); else if (g.indexOf("n:") === 0) doc.nouGrup = g.slice(2); else doc.grup = g.slice(2);
+      if (player.length < 2) { err = VSP.t("tor.sign_err_player"); draw(); return; }
+      if (doc.nouGrup !== undefined && doc.nouGrup.length < 2) { err = VSP.t("tor.sign_err_team"); draw(); return; }
+      VSP.token().then(function () {
+        var me = VSP.uid(), slot = T.freeSlot(me, signups.map(function (s) { return s.id; }).filter(function (i) { return i.indexOf(me + "_") === 0; }));
+        if (!slot) throw { full: true };
+        doc.autor = me;
+        return VSP.fs.set(path + "/" + slot, doc);
+      }).then(function () { signing = false; err = ""; VSP.toast(VSP.t("tor.sign_done")); loadSignups(); },
+        function (e) { err = e && e.full ? VSP.t("tor.sign_full") : VSP.errText(e); draw(); });
+    }
     var q = [t.lloc, t.adreca].filter(function (x) { return x; }).join(", "), maps = q ? VSP.directionsUrl(q) : null;
     function draw() {
       var ms = T.sorted(t).filter(function (m) { return !only || m.grup === only; });
@@ -105,10 +171,15 @@
         '<div class="row">' + (maps ? '<a class="btn ghost small" href="' + esc(maps) + '" target="_blank" rel="noopener">' + esc(VSP.t("common.directions")) + "</a>" : "") +
         (/^https:\/\//.test(t.enllac || "") ? '<a class="btn ghost small" href="' + esc(t.enllac) + '" target="_blank" rel="noopener">' + esc(VSP.t("tor.link")) + "</a>" : "") +
         '<button class="btn ghost small" type="button" id="tor-share">' + esc(VSP.t("tor.share")) + "</button></div></section>" +
+        signupHtml() +
         ((t.grups || []).length ? "<section><h2>" + esc(VSP.t("tor.groups")) + "</h2>" + t.grups.map(function (g) {
           return '<button type="button" class="tgroup' + (only === g.id ? " on" : "") + '" data-g="' + esc(g.id) + '" aria-pressed="' + (only === g.id) + '">' +
             T.dot(g.color) + "<b>" + esc(g.nom) + '</b> <span class="meta">' + esc(VSP.teamName(Number(g.equip))) + "</span>" +
-            ((g.jugadors || []).length ? '<span class="meta tplayers">' + esc(g.jugadors.join(", ")) + "</span>" : "") + "</button>";
+            ((g.jugadors || []).length ? '<span class="meta tplayers">' + esc(g.jugadors.join(", ")) + "</span>" : "") + "</button>" +
+            chips(signups.filter(function (s) { var x = T.groupFor(t, s); return x && x.id === g.id; }));
+        }).join("") + "</section>" : "") +
+        (T.proposed(t, signups).length ? "<section><h2>" + esc(VSP.t("tor.proposed")) + "</h2>" + T.proposed(t, signups).map(function (p) {
+          return '<div class="tgroup"><b>🆕 ' + esc(p[0]) + "</b>" + chips(p[1]) + "</div>";
         }).join("") + "</section>" : "") +
         "<section><h2>" + esc(VSP.t("tor.matches")) + (only ? ' <button class="linkbtn" type="button" id="tor-all">' + esc(VSP.t("tor.all")) + "</button>" : "") + "</h2>" +
         (ms.length ? ms.map(function (m) { return matchRow(t, m); }).join("") : '<div class="empty">' + esc(VSP.t("tor.no_matches")) + "</div>") + "</section>";
@@ -123,6 +194,13 @@
           var p2 = el.querySelector("#tor-photo"); if (p2) p2.innerHTML = photo;
         }, function () {});
       }
+      if (el.querySelector("#tor-sign")) el.querySelector("#tor-sign").onclick = function () { signing = true; err = ""; draw(); };
+      if (el.querySelector("#ts-cancel")) el.querySelector("#ts-cancel").onclick = function () { signing = false; draw(); };
+      if (el.querySelector("#ts-send")) el.querySelector("#ts-send").onclick = send;
+      if (el.querySelector("#ts-group")) el.querySelector("#ts-group").onchange = function () { el.querySelector("#ts-newl").hidden = this.value !== "new"; };
+      VSP.each("[data-sdel]", function (b) {
+        b.onclick = function (ev) { ev.stopPropagation(); VSP.token().then(function () { return VSP.fs.del(path + "/" + b.getAttribute("data-sdel")); }).then(loadSignups, function (e) { VSP.toast(VSP.errText(e)); }); };
+      }, el);
       el.querySelector("#tor-share").onclick = function () {
         var text = T.shareText(t);
         if (navigator.share) navigator.share({ text: text }).catch(function () {});
@@ -130,5 +208,6 @@
       };
     }
     draw();
+    loadSignups();
   } };
 })();
