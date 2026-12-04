@@ -138,6 +138,7 @@ button.chip.on { background:var(--chip-on); color:var(--chip-on-ink); font-weigh
 .tgroup.on { border-color:var(--brand); box-shadow:0 0 0 2px var(--brand) inset; }
 .tgroup .tplayers { display:block; margin-top:4px; }
 .tmatch .info { grid-column:2 / -1; }
+.tphoto img { display:block; width:100%; max-height:70vh; object-fit:contain; border-radius:14px; background:var(--card); }
 .team { margin-top:10px; }
 .team summary { cursor:pointer; font-weight:700; font-size:calc(15px * var(--fs)); padding:6px 0; }
 table { width:100%; border-collapse:collapse; font-size:calc(14px * var(--fs)); }

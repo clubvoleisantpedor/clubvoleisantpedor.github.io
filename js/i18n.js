@@ -121,6 +121,7 @@
     "home.next_pick": ["Marca els teus equips amb ☆ i aquí veuràs el seu proper partit.", "Marca tus equipos con ☆ y aquí verás su próximo partido.", "Mark your teams with ☆ and you’ll see their next match here."],
     "home.next_pick_btn": ["👥 Tria els teus equips", "👥 Elige tus equipos", "👥 Choose your teams"],
     // ---- agenda.js (Agenda, match page, call-ups, shared cars)
+    "tor.photo": ["Foto del torneig", "Foto del torneo", "Tournament photo"],
     "tor.title": ["Torneig", "Torneo", "Tournament"],
     "tor.open": ["Torneig", "Torneo", "Tournament"],
     "tor.days": ["del {0} al {1}", "del {0} al {1}", "from {0} to {1}"],

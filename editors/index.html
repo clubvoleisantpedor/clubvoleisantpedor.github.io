@@ -3004,7 +3004,7 @@
   function torOpen(t) {
     var d = t ? JSON.parse(JSON.stringify(t.d)) : { nom: "", data: H.isoDay(new Date(Date.now() + 86400000)), equips: [], grups: [], partits: [] };
     d.equips = (d.equips || []).map(Number); d.grups = d.grups || []; d.partits = d.partits || [];
-    te = { path: t ? t.path : null, id: t ? t.id : null, d: d, rosters: {} };
+    te = { path: t ? t.path : null, id: t ? t.id : null, d: d, rosters: {}, photo: null, oldPhoto: d.foto || "" };
     $("tor-edit").hidden = false; torRender();
     $("tor-edit").scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -3028,6 +3028,9 @@
       '<label class="f" for="te-adr">Adreça</label><input id="te-adr" data-k="adreca" maxlength="200" value="' + esc(d.adreca || "") + '">' +
       '<label class="f" for="te-link">Web del torneig <span class="hint">(https://…)</span></label><input id="te-link" data-k="enllac" maxlength="300" value="' + esc(d.enllac || "") + '">' +
       '<label class="f" for="te-notes">Notes per a les famílies</label><textarea id="te-notes" data-k="notes" maxlength="500" style="min-height:60px">' + esc(d.notes || "") + "</textarea>" +
+      '<div class="f">📷 Foto o cartell del torneig <span class="hint">(opcional)</span></div><div id="te-photo"></div>' +
+      '<div class="row"><label class="btn ghost small filebtn">' + (te.photo || d.foto ? "📷 Canvia la foto" : "📷 Afegeix una foto") + '<input type="file" id="te-file" accept="image/*" hidden></label>' +
+      (te.photo || d.foto ? '<button class="btn ghost small" type="button" id="te-nophoto">Treu la foto</button>' : "") + "</div>" +
       '<div class="f">Equips del club que hi van</div><div class="chips">' + teams.map(function (t) {
         var on = d.equips.indexOf(t) >= 0; return '<button type="button" class="chip" data-teq="' + t + '" aria-pressed="' + on + '">' + esc(teamName(t)) + "</button>";
       }).join("") + "</div>";
@@ -3070,6 +3073,21 @@
       '<button class="btn ghost" type="button" id="te-cancel">Tanca</button>' + (te.path ? '<button class="btn danger" type="button" id="te-del">Esborra el torneig</button>' : "") + "</div>" +
       '<p class="msg" id="te-msg" role="status" aria-live="polite"></p></div>';
     var box = $("tor-edit"); box.innerHTML = html;
+    // 📷 preview: the new photo (not uploaded yet) or the saved one's thumbnail
+    var pv = $("te-photo");
+    if (te.photo) pv.innerHTML = '<img alt="Foto del torneig" style="max-width:100%;max-height:220px;border-radius:10px" src="data:image/jpeg;base64,' + te.photo.thumb + '">';
+    else if (d.foto) api("GET", "fotos/" + d.foto, null, "mask.fieldPaths=thumb").then(function (r) {
+      var th = H.doc(r).d.thumb; if (th && $("te-photo")) $("te-photo").innerHTML = '<img alt="Foto del torneig" style="max-width:100%;max-height:220px;border-radius:10px" src="data:image/jpeg;base64,' + th + '">';
+    }, function () {});
+    $("te-file").onchange = function () {
+      var f = this.files && this.files[0]; this.value = ""; if (!f) return;
+      setMsg($("te-msg"), "Preparant la foto…");
+      photoFrom(f).then(function (ph) {
+        if (!ph) { setMsg($("te-msg"), "No s'ha pogut llegir aquesta imatge.", "err"); return; }
+        te.photo = ph; torRender();
+      });
+    };
+    if ($("te-nophoto")) $("te-nophoto").onclick = function () { te.photo = null; delete d.foto; torRender(); };
     // plain fields: kept as they are typed (no redraw)
     Array.prototype.forEach.call(box.querySelectorAll("[data-k]"), function (el) {
       el.oninput = function () { d[el.getAttribute("data-k")] = el.value; };
@@ -3132,7 +3150,9 @@
       if (b.id === "te-del") {
         if (!confirm("S'esborrarà el torneig «" + d.nom + "» amb els seus equips i partits, per a tothom. Segur?")) return;
         b.disabled = true;
-        fsDelete(te.path, d.nom).then(function () { torBump(); te = null; torRender(); toast("Torneig esborrat"); loadTournaments(); },
+        fsDelete(te.path, d.nom).then(function () {
+          if (te && te.oldPhoto) fsDelete("fotos/" + te.oldPhoto).catch(function () {});
+          torBump(); te = null; torRender(); toast("Torneig esborrat"); loadTournaments(); },
           function (e) { b.disabled = false; setMsg($("te-msg"), errOf(e), "err"); });
         return;
       }
@@ -3169,6 +3189,7 @@
     if (badPts) return "Els punts del partit contra «" + badPts + "» no s'entenen: escriu-los com 25-20, 18-25.";
     var now = nowIso(), out = { nom: nom.slice(0, 80), data: d.data, equips: d.equips.slice(0, 12), grups: grups, partits: partits,
       autor: S.uid, autorNom: H.editorName(S.me), creat: String(d.creat || now), editat: now };
+    if (d.foto) out.foto = String(d.foto);
     if (d.fins && d.fins > d.data) out.fins = d.fins;
     if (d.hora) out.hora = String(d.hora).slice(0, 5);
     if (d.horaFi) out.horaFi = String(d.horaFi).slice(0, 5);
@@ -3185,7 +3206,14 @@
     var doc = torDoc(te.d), msg = $("te-msg");
     if (typeof doc === "string") { setMsg(msg, doc, "err"); return; }
     btn.disabled = true; setMsg(msg, "Desant…");
-    (te.path ? fsReplace(te.path, doc, null, true) : fsCreate("tornejos", doc)).then(function () {
+    // 📷 a new photo goes first (its id in the tournament); the old one is removed after saving
+    var old = te.oldPhoto || "";
+    var up = te.photo ? uploadPhoto("torneig", te.photo, doc.equips) : Promise.resolve(doc.foto || "");
+    up.then(function (pid) {
+      if (pid) doc.foto = pid; else delete doc.foto;
+      return te.path ? fsReplace(te.path, doc, null, true) : fsCreate("tornejos", doc);
+    }).then(function () {
+      if (old && old !== doc.foto) fsDelete("fotos/" + old).catch(function () {});
       torBump(); toast("Torneig desat"); te = null; torRender(); loadTournaments();
     }).catch(function (e) { setMsg(msg, errOf(e), "err"); }).then(function () { btn.disabled = false; });
   }

@@ -93,11 +93,11 @@
     var t = T.byId(id);
     if (!t) { title(VSP.t("tor.title")); el.innerHTML = '<div class="empty">' + esc(VSP.t("tor.missing")) + "</div>"; return; }
     title("🏆 " + t.nom);
-    var only = null;
+    var only = null, photo = null;
     var q = [t.lloc, t.adreca].filter(function (x) { return x; }).join(", "), maps = q ? VSP.directionsUrl(q) : null;
     function draw() {
       var ms = T.sorted(t).filter(function (m) { return !only || m.grup === only; });
-      el.innerHTML = '<section><div class="meta">' + esc(T.whenWhere(t)) + "</div>" +
+      el.innerHTML = (t.foto ? '<div class="tphoto" id="tor-photo"></div>' : "") + '<section><div class="meta">' + esc(T.whenWhere(t)) + "</div>" +
         (t.adreca ? "<p>📍 " + esc(t.adreca) + "</p>" : "") +
         (t.organitzador ? '<p class="meta">' + esc(VSP.t("tor.organiser", t.organitzador)) + "</p>" : "") +
         ((t.equips || []).length ? '<p class="meta">🏐 ' + esc(t.equips.map(function (x) { return VSP.teamName(Number(x)); }).join(", ")) + "</p>" : "") +
@@ -114,6 +114,15 @@
         (ms.length ? ms.map(function (m) { return matchRow(t, m); }).join("") : '<div class="empty">' + esc(VSP.t("tor.no_matches")) + "</div>") + "</section>";
       VSP.each("[data-g]", function (b) { b.onclick = function () { var g = b.getAttribute("data-g"); only = only === g ? null : g; draw(); }; }, el);
       if (el.querySelector("#tor-all")) el.querySelector("#tor-all").onclick = function () { only = null; draw(); };
+      // 📷 its photo or poster (fotos/{id}, as the gallery), loaded once
+      var ph = el.querySelector("#tor-photo");
+      if (ph && t.foto) {
+        if (photo) ph.innerHTML = photo;
+        else if (VSP.blob) VSP.blob("fotos/" + t.foto, "jpeg").then(function (j) {
+          if (!j) return; photo = '<img alt="' + esc(VSP.t("tor.photo")) + '" src="data:image/jpeg;base64,' + j + '">';
+          var p2 = el.querySelector("#tor-photo"); if (p2) p2.innerHTML = photo;
+        }, function () {});
+      }
       el.querySelector("#tor-share").onclick = function () {
         var text = T.shareText(t);
         if (navigator.share) navigator.share({ text: text }).catch(function () {});
