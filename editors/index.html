@@ -398,6 +398,13 @@
         </div>
         <p class="msg" id="nt-msg" role="status" aria-live="polite"></p>
       </section>
+      <section id="tor-sec">
+        <h2>🏆 Tornejos <span class="spacer"></span><button class="btn ghost small" type="button" id="tor-reload">Actualitza</button>
+          <button class="btn primary small" type="button" id="tor-new">＋ Nou torneig</button></h2>
+        <p class="muted small">Un torneig surt a l'agenda de l'app i del web el seu dia, amb els equips del club que hi van (mini-equips amb els jugadors) i els partits, que podeu afegir quan l'organització enviï els horaris. Els entrenadors editen els tornejos dels seus equips; la junta, tots.</p>
+        <div id="tor-edit" hidden></div>
+        <div id="tor-list"><div class="empty">Carregant…</div></div>
+      </section>
       <section>
         <h2>🏐 Partits dels teus equips <span class="spacer"></span><button class="btn ghost small" type="button" id="p-reload">Actualitza</button></h2>
         <p class="muted small">Els partits oficials els publica l'app d'un entrenador o de la junta en actualitzar l'Agenda; els amistosos, des de «Activitats i horaris». <span id="p-age"></span></p>
@@ -1942,7 +1949,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"), function (b) {
       b.setAttribute("aria-selected", b.getAttribute("data-go") === tab ? "true" : "false"); });
     if (!loaded[tab]) { loaded[tab] = true; ({ avisos: loadNotices, membres: function () { loadMembers(); loadSquad(); }, admin: loadAdmin, contingut: loadContent,
-      partits: loadMatches, galeria: loadGallery, junta: loadJunta, entrenador: loadSquad })[tab](); }
+      partits: function () { loadMatches(); loadTournaments(); }, galeria: loadGallery, junta: loadJunta, entrenador: loadSquad })[tab](); }
   }
   Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"), function (b) {
     b.onclick = function () { showTab(b.getAttribute("data-go")); };
@@ -2946,6 +2953,247 @@
   var matches = null, convs = {}, agendaAt = "", pMode = "next", pTeam = null, cvFix = null, cvExisting = null, cvRoster = [], cvChosen = [];
   var ntFix = null, ntExists = false;
   function fixKey(f) { return String(f.id); }
+
+  // =====================================================================
+  // 🏆 TORNEJOS (tornejos/{id}; app: agenda/Tournaments.kt, web: js/tornejos.js). One document: info, equips,
+  // grups (mini teams: id, nom, equip, color, jugadors) and partits (id, grup, rival, data, hora, pista, fase, sets, punts).
+  var TOR_COLORS = { verd: "🟢", blau: "🔵", vermell: "🔴", groc: "🟡", lila: "🟣", taronja: "🟠", negre: "⚫", blanc: "⚪" };
+  var torList = [], te = null;
+  function torCanEdit(teams) { return H.isJunta(S.me) || (teams.length > 0 && teams.every(function (t) { return H.allowedTeams(S.me, TEAM_ORDER).indexOf(Number(t)) >= 0; })); }
+  function torId(p) { return p + Date.now().toString(36).slice(-6) + Math.floor(Math.random() * 36).toString(36); }
+  /** "25-20;18 - 25" → "25-20, 18-25"; "" when not pairs of numbers (same as TournamentLogic.cleanPoints). */
+  function torPoints(s) {
+    var sets = String(s || "").split(/[,;\/]/).map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+    if (!sets.length) return "";
+    var out = [];
+    for (var i = 0; i < sets.length; i++) { var m = /^(\d{1,2})\s*[-–:]\s*(\d{1,2})$/.exec(sets[i]); if (!m) return ""; out.push(Number(m[1]) + "-" + Number(m[2])); }
+    return out.join(", ");
+  }
+  function torSetsFromPoints(p) {
+    p = torPoints(p); if (!p) return null;
+    var c = 0, r = 0; p.split(", ").forEach(function (x) { var a = x.split("-").map(Number); if (a[0] > a[1]) c++; else if (a[1] > a[0]) r++; });
+    return [c, r];
+  }
+  function torDays(d) {
+    var out = [], a = new Date(d.data + "T12:00:00"), b = new Date((d.fins && d.fins > d.data ? d.fins : d.data) + "T12:00:00");
+    for (var x = a; x <= b && out.length < 7; x = new Date(x.getTime() + 86400000)) out.push(H.isoDay(x));
+    return out;
+  }
+  function loadTournaments() {
+    $("tor-list").innerHTML = loadingHtml();
+    return fsList("tornejos").then(function (l) {
+      var today = H.isoDay(new Date());
+      torList = l.sort(function (a, b) {
+        var pa = (a.d.fins || a.d.data) < today, pb = (b.d.fins || b.d.data) < today;
+        return pa !== pb ? (pa ? 1 : -1) : (pa ? String(b.d.data).localeCompare(a.d.data) : String(a.d.data).localeCompare(b.d.data));
+      });
+      torRenderList();
+    }).catch(function (e) { $("tor-list").innerHTML = errHtml(e); });
+  }
+  function torRenderList() {
+    if (!torList.length) { $("tor-list").innerHTML = '<div class="empty">Encara no hi ha cap torneig.</div>'; return; }
+    $("tor-list").innerHTML = torList.map(function (t, i) {
+      var d = t.d, can = torCanEdit((d.equips || []).map(Number));
+      return '<div class="item"><h4>🏆 ' + esc(d.nom || "") + "</h4>" +
+        '<div class="meta">' + esc(d.data + (d.fins && d.fins > d.data ? " → " + d.fins : "") + (d.hora ? " · " + d.hora : "") + (d.lloc ? " · " + d.lloc : "")) + "</div>" +
+        '<div class="meta">' + esc((d.equips || []).map(function (x) { return teamName(Number(x)); }).join(", ")) + " · " + (d.grups || []).length + " equips · " + (d.partits || []).length + " partits</div>" +
+        '<div class="row" style="margin-top:6px">' + (can ? '<button class="btn ghost small" type="button" data-tored="' + i + '">✏️ Edita</button>' : "") +
+        '<a class="btn ghost small" href="../#torneig/' + esc(t.id) + '" target="_blank" rel="noopener">Obre al web</a></div></div>';
+    }).join("");
+  }
+  function torOpen(t) {
+    var d = t ? JSON.parse(JSON.stringify(t.d)) : { nom: "", data: H.isoDay(new Date(Date.now() + 86400000)), equips: [], grups: [], partits: [] };
+    d.equips = (d.equips || []).map(Number); d.grups = d.grups || []; d.partits = d.partits || [];
+    te = { path: t ? t.path : null, id: t ? t.id : null, d: d, rosters: {} };
+    $("tor-edit").hidden = false; torRender();
+    $("tor-edit").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function torRoster(team) {
+    if (te.rosters[team]) return;
+    te.rosters[team] = [];
+    rosterFor(team, []).then(function (l) { if (te) { te.rosters[team] = l; torRender(); } });
+  }
+  function opt(v, label, sel) { return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + ">" + esc(label) + "</option>"; }
+  function torRender() {
+    if (!te) { $("tor-edit").hidden = true; $("tor-edit").innerHTML = ""; return; }
+    var d = te.d, teams = H.isJunta(S.me) ? TEAM_ORDER : H.allowedTeams(S.me, TEAM_ORDER), days = torDays(d);
+    var html = '<div class="box"><h3>' + (te.path ? "✏️ " + esc(d.nom) : "＋ Nou torneig") + "</h3>" +
+      '<label class="f" for="te-nom">Nom del torneig</label><input id="te-nom" data-k="nom" maxlength="80" value="' + esc(d.nom || "") + '">' +
+      '<div class="two"><div><label class="f" for="te-data">Dia</label><input id="te-data" data-k="data" type="date" value="' + esc(d.data || "") + '"></div>' +
+      '<div><label class="f" for="te-fins">Fins <span class="hint">(si dura més d\'un dia)</span></label><input id="te-fins" data-k="fins" type="date" value="' + esc(d.fins || "") + '"></div></div>' +
+      '<div class="two"><div><label class="f" for="te-hora">Hora</label><input id="te-hora" data-k="hora" type="time" value="' + esc(d.hora || "") + '"></div>' +
+      '<div><label class="f" for="te-org">Organitza</label><input id="te-org" data-k="organitzador" maxlength="80" value="' + esc(d.organitzador || "") + '"></div></div>' +
+      '<label class="f" for="te-lloc">Pavelló o lloc</label><input id="te-lloc" data-k="lloc" maxlength="120" value="' + esc(d.lloc || "") + '">' +
+      '<label class="f" for="te-adr">Adreça</label><input id="te-adr" data-k="adreca" maxlength="200" value="' + esc(d.adreca || "") + '">' +
+      '<label class="f" for="te-link">Web del torneig <span class="hint">(https://…)</span></label><input id="te-link" data-k="enllac" maxlength="300" value="' + esc(d.enllac || "") + '">' +
+      '<label class="f" for="te-notes">Notes per a les famílies</label><textarea id="te-notes" data-k="notes" maxlength="500" style="min-height:60px">' + esc(d.notes || "") + "</textarea>" +
+      '<div class="f">Equips del club que hi van</div><div class="chips">' + teams.map(function (t) {
+        var on = d.equips.indexOf(t) >= 0; return '<button type="button" class="chip" data-teq="' + t + '" aria-pressed="' + on + '">' + esc(teamName(t)) + "</button>";
+      }).join("") + "</div>";
+    // mini teams
+    html += '<h3 style="margin-top:14px">Equips del torneig <button class="btn ghost small" type="button" id="te-addg"' + (d.equips.length ? "" : " disabled") + ">＋ Equip</button></h3>" +
+      (d.equips.length ? "" : '<p class="hint">Primer tria els equips del club que hi van.</p>');
+    d.grups.forEach(function (g, gi) {
+      var team = Number(g.equip); torRoster(team);
+      var roster = (te.rosters[team] || []).filter(function (p) { return (g.jugadors || []).indexOf(p) < 0; });
+      html += '<div class="item"><div class="two"><div><label class="f">Nom</label><input data-gk="nom" data-gi="' + gi + '" maxlength="40" value="' + esc(g.nom || "") + '"></div>' +
+        '<div><label class="f">Equip del club · color</label><div class="row"><select data-gk="equip" data-gi="' + gi + '">' + d.equips.map(function (t) { return opt(t, teamName(t), t === team); }).join("") + "</select>" +
+        '<select data-gk="color" data-gi="' + gi + '">' + Object.keys(TOR_COLORS).map(function (c) { return opt(c, TOR_COLORS[c] + " " + c, c === g.color); }).join("") + "</select></div></div></div>" +
+        '<div class="f">Jugadors/es (' + (g.jugadors || []).length + ")</div><div class=\"chips\">" + (g.jugadors || []).map(function (p, pi) {
+          return '<button type="button" class="chip" aria-pressed="true" data-gdel="' + gi + ":" + pi + '" title="Treu">' + esc(p) + " ✕</button>";
+        }).join("") + "</div>" +
+        '<div class="row" style="margin-top:6px"><select data-gpick="' + gi + '"><option value="">＋ De la plantilla de ' + esc(teamName(team)) + "…</option>" + roster.map(function (p) { return opt(p, p, false); }).join("") + "</select>" +
+        '<select data-gteam="' + gi + '"><option value="">Plantilla d\'un altre equip…</option>' + TEAM_ORDER.filter(function (t) { return t !== team; }).map(function (t) { return opt(t, teamName(t), false); }).join("") + "</select></div>" +
+        '<div class="row" style="margin-top:6px"><input data-gfree="' + gi + '" maxlength="40" placeholder="Un altre nom (p. ex. Arya G.)" style="flex:1;min-width:160px"><button class="btn ghost small" type="button" data-gadd="' + gi + '">＋ Afegeix</button>' +
+        '<button class="btn danger small" type="button" data-grm="' + gi + '">Treu l\'equip</button></div></div>';
+    });
+    // matches
+    html += '<h3 style="margin-top:14px">Partits <button class="btn ghost small" type="button" id="te-addm"' + (d.grups.length ? "" : " disabled") + ">＋ Partit</button></h3>" +
+      (d.grups.length ? "" : '<p class="hint">Primer afegeix els equips que juguen el torneig.</p>') +
+      (d.partits.length ? '<p class="hint">Resultat: sets nostres i del rival; els punts de cada set, opcionals, primer els nostres (25-20, 18-25, 15-12). Si només poses els punts, es calculen els sets.</p>' : "");
+    d.partits.forEach(function (m, mi) {
+      html += '<div class="item"><div class="row" style="flex-wrap:wrap;gap:6px">' +
+        '<select data-mk="grup" data-mi="' + mi + '" aria-label="Equip">' + d.grups.map(function (g) { return opt(g.id, (TOR_COLORS[g.color] || "") + " " + g.nom, g.id === m.grup); }).join("") + "</select>" +
+        '<input data-mk="rival" data-mi="' + mi + '" maxlength="60" placeholder="Rival" value="' + esc(m.rival || "") + '" style="flex:1;min-width:140px">' +
+        (days.length > 1 ? '<select data-mk="data" data-mi="' + mi + '" aria-label="Dia">' + days.map(function (x) { return opt(x, x, (m.data || d.data) === x); }).join("") + "</select>" : "") +
+        '<input data-mk="hora" data-mi="' + mi + '" type="time" value="' + esc(m.hora || "") + '" aria-label="Hora">' +
+        '<input data-mk="pista" data-mi="' + mi + '" maxlength="30" placeholder="Pista" value="' + esc(m.pista || "") + '" style="width:7em">' +
+        '<input data-mk="fase" data-mi="' + mi + '" maxlength="40" placeholder="Fase (Grup A…)" value="' + esc(m.fase || "") + '" style="width:9em">' +
+        "</div><div class=\"row\" style=\"flex-wrap:wrap;gap:6px;margin-top:6px\">" +
+        '<input data-mk="sets_club" data-mi="' + mi + '" inputmode="numeric" maxlength="1" placeholder="Sets nostres" value="' + esc(typeof m.sets_club === "number" ? m.sets_club : "") + '" style="width:7em">' +
+        '<input data-mk="sets_rival" data-mi="' + mi + '" inputmode="numeric" maxlength="1" placeholder="Sets rival" value="' + esc(typeof m.sets_rival === "number" ? m.sets_rival : "") + '" style="width:7em">' +
+        '<input data-mk="punts" data-mi="' + mi + '" maxlength="60" placeholder="Punts: 25-20, 18-25" value="' + esc(m.punts || "") + '" style="flex:1;min-width:140px">' +
+        '<button class="btn danger small" type="button" data-mrm="' + mi + '">Esborra</button></div></div>';
+    });
+    html += '<div class="row" style="margin-top:14px"><button class="btn primary" type="button" id="te-save">Desa el torneig</button>' +
+      '<button class="btn ghost" type="button" id="te-cancel">Tanca</button>' + (te.path ? '<button class="btn danger" type="button" id="te-del">Esborra el torneig</button>' : "") + "</div>" +
+      '<p class="msg" id="te-msg" role="status" aria-live="polite"></p></div>';
+    var box = $("tor-edit"); box.innerHTML = html;
+    // plain fields: kept as they are typed (no redraw)
+    Array.prototype.forEach.call(box.querySelectorAll("[data-k]"), function (el) {
+      el.oninput = function () { d[el.getAttribute("data-k")] = el.value; };
+      if (el.type === "date") el.onchange = function () { d[el.getAttribute("data-k")] = el.value; torRender(); };
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-gk]"), function (el) {
+      var g = d.grups[+el.getAttribute("data-gi")], k = el.getAttribute("data-gk");
+      el.oninput = function () { g[k] = k === "equip" ? Number(el.value) : el.value; };
+      if (el.tagName === "SELECT") el.onchange = function () { g[k] = k === "equip" ? Number(el.value) : el.value; torRender(); };
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-mk]"), function (el) {
+      var m = d.partits[+el.getAttribute("data-mi")], k = el.getAttribute("data-mk");
+      el.oninput = function () {
+        var v = el.value;
+        if (k === "sets_club" || k === "sets_rival") { v = v.replace(/\D/g, "").slice(0, 1); if (v === "") delete m[k]; else m[k] = Number(v); }
+        else if (k === "data") { if (v === d.data) delete m.data; else m.data = v; }
+        else m[k] = v;
+      };
+      el.onchange = el.oninput;
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-gpick]"), function (el) {
+      el.onchange = function () { var g = d.grups[+el.getAttribute("data-gpick")]; if (el.value && (g.jugadors || []).length < 20) { g.jugadors = (g.jugadors || []).concat([el.value]); torRender(); } };
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-gteam]"), function (el) {
+      el.onchange = function () {
+        var gi = +el.getAttribute("data-gteam"), t = Number(el.value); if (!el.value) return;
+        rosterFor(t, []).then(function (l) {
+          var g = d.grups[gi]; if (!g) return;
+          var pick = window.prompt("Jugadors de " + teamName(t) + " (separats per comes):\n" + l.join(", "), "");
+          if (pick) { g.jugadors = (g.jugadors || []).concat(pick.split(",").map(function (x) { return x.trim(); }).filter(function (x) { return x; })).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 20); }
+          torRender();
+        });
+      };
+    });
+    box.onclick = function (ev) {
+      var b = ev.target.closest("button"); if (!b) return;
+      var a;
+      if ((a = b.getAttribute("data-teq")) !== null) { var t = Number(a), i = d.equips.indexOf(t); if (i >= 0) d.equips.splice(i, 1); else d.equips.push(t); torRender(); return; }
+      if (b.id === "te-addg") {
+        var used = d.grups.map(function (g) { return g.color; }), free = Object.keys(TOR_COLORS).filter(function (c) { return used.indexOf(c) < 0; })[0] || "verd";
+        d.grups.push({ id: torId("g"), nom: "", equip: d.equips[0], color: free, jugadors: [] }); torRender(); return;
+      }
+      if ((a = b.getAttribute("data-gdel")) !== null) { var p = a.split(":"); d.grups[+p[0]].jugadors.splice(+p[1], 1); torRender(); return; }
+      if ((a = b.getAttribute("data-gadd")) !== null) {
+        var inp = box.querySelector('[data-gfree="' + a + '"]'), g = d.grups[+a], v = inp.value.trim();
+        if (v && (g.jugadors || []).indexOf(v) < 0 && (g.jugadors || []).length < 20) { g.jugadors = (g.jugadors || []).concat([v]); torRender(); }
+        return;
+      }
+      if ((a = b.getAttribute("data-grm")) !== null) {
+        var gid = d.grups[+a].id;
+        if (d.partits.some(function (m) { return m.grup === gid; }) && !confirm("També s'esborraran els partits d'aquest equip. Segur?")) return;
+        d.grups.splice(+a, 1); d.partits = d.partits.filter(function (m) { return m.grup !== gid; }); torRender(); return;
+      }
+      if (b.id === "te-addm") {
+        var last = d.partits[d.partits.length - 1];
+        d.partits.push({ id: torId("m"), grup: d.grups[0].id, rival: "", hora: last ? last.hora : "", fase: last ? last.fase : "" }); torRender(); return;
+      }
+      if ((a = b.getAttribute("data-mrm")) !== null) { d.partits.splice(+a, 1); torRender(); return; }
+      if (b.id === "te-cancel") { te = null; torRender(); return; }
+      if (b.id === "te-del") {
+        if (!confirm("S'esborrarà el torneig «" + d.nom + "» amb els seus equips i partits, per a tothom. Segur?")) return;
+        b.disabled = true;
+        fsDelete(te.path, d.nom).then(function () { torBump(); te = null; torRender(); toast("Torneig esborrat"); loadTournaments(); },
+          function (e) { b.disabled = false; setMsg($("te-msg"), errOf(e), "err"); });
+        return;
+      }
+      if (b.id === "te-save") torSave(b);
+    };
+  }
+  /** The document to write, or an error text (same checks as the app and the rules). */
+  function torDoc(d) {
+    var nom = String(d.nom || "").trim();
+    if (nom.length < 2) return "Escriu el nom del torneig.";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.data || "")) return "Tria el dia del torneig.";
+    if (!d.equips.length) return "Tria almenys un equip del club.";
+    if (!torCanEdit(d.equips)) return "Només pots editar tornejos dels teus equips.";
+    var link = String(d.enllac || "").trim();
+    if (link && !/^https:\/\/.+/.test(link)) return "L'enllaç ha de començar per https://";
+    var grups = d.grups.map(function (g) {
+      return { id: g.id, nom: String(g.nom || "").trim().slice(0, 40) || "Equip", equip: Number(g.equip) || d.equips[0], color: TOR_COLORS[g.color] ? g.color : "verd",
+        jugadors: (g.jugadors || []).map(function (x) { return String(x).trim().slice(0, 40); }).filter(function (x) { return x; }).slice(0, 20) };
+    }).slice(0, 12);
+    var badPts = null;
+    var partits = d.partits.filter(function (m) { return String(m.rival || "").trim(); }).map(function (m) {
+      var o = { id: m.id, grup: m.grup, rival: String(m.rival).trim().slice(0, 60) };
+      if (m.data && m.data !== d.data) o.data = m.data;
+      if (m.hora) o.hora = String(m.hora).slice(0, 5);
+      if (String(m.pista || "").trim()) o.pista = String(m.pista).trim().slice(0, 30);
+      if (String(m.fase || "").trim()) o.fase = String(m.fase).trim().slice(0, 40);
+      var pts = torPoints(m.punts); if (String(m.punts || "").trim() && !pts) badPts = m.rival;
+      if (pts) o.punts = pts;
+      var c = m.sets_club, r = m.sets_rival;
+      if (typeof c !== "number" && typeof r !== "number" && pts) { var s2 = torSetsFromPoints(pts); c = s2[0]; r = s2[1]; }
+      if (typeof c === "number" && typeof r === "number") { o.sets_club = c; o.sets_rival = r; }
+      return o;
+    }).sort(function (a, b) { var x = (a.data || d.data) + (a.hora || "99"), y = (b.data || d.data) + (b.hora || "99"); return x < y ? -1 : x > y ? 1 : 0; }).slice(0, 80);
+    if (badPts) return "Els punts del partit contra «" + badPts + "» no s'entenen: escriu-los com 25-20, 18-25.";
+    var now = nowIso(), out = { nom: nom.slice(0, 80), data: d.data, equips: d.equips.slice(0, 12), grups: grups, partits: partits,
+      autor: S.uid, autorNom: H.editorName(S.me), creat: String(d.creat || now), editat: now };
+    if (d.fins && d.fins > d.data) out.fins = d.fins;
+    if (d.hora) out.hora = String(d.hora).slice(0, 5);
+    [["lloc", 120], ["adreca", 200], ["organitzador", 80], ["notes", 500]].forEach(function (k) { var v = String(d[k[0]] || "").trim(); if (v) out[k[0]] = v.slice(0, k[1]); });
+    if (link) out.enllac = link.slice(0, 300);
+    return out;
+  }
+  /** The app phones read the content again (canvis/contingut, like ContentStamp.bump) and the web notifications go out. */
+  function torBump() {
+    api("PATCH", "canvis/contingut", { fields: H.encFields({ t: Date.now(), autor: S.uid }) }).catch(function () {});
+    triggerWebPush();
+  }
+  function torSave(btn) {
+    var doc = torDoc(te.d), msg = $("te-msg");
+    if (typeof doc === "string") { setMsg(msg, doc, "err"); return; }
+    btn.disabled = true; setMsg(msg, "Desant…");
+    (te.path ? fsReplace(te.path, doc, null, true) : fsCreate("tornejos", doc)).then(function () {
+      torBump(); toast("Torneig desat"); te = null; torRender(); loadTournaments();
+    }).catch(function (e) { setMsg(msg, errOf(e), "err"); }).then(function () { btn.disabled = false; });
+  }
+  $("tor-new").onclick = function () { torOpen(null); };
+  $("tor-reload").onclick = loadTournaments;
+  $("tor-list").onclick = function (ev) {
+    var b = ev.target.closest("[data-tored]"); if (!b) return;
+    torOpen(torList[+b.getAttribute("data-tored")]);
+  };
+
   function loadMatches() {
     $("p-list").innerHTML = loadingHtml();
     // full call-ups of the teams this editor manages (board: all), public summaries only as a fallback

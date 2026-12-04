@@ -61,6 +61,8 @@
       if ((d.actualitzat || "") > latest) latest = d.actualitzat;
     });
     friendlies.forEach(function (o) { if (o.equip && o.data && o.rival) list.push(fromFriendly(o)); });
+    // 🏆 the tournaments' matches are agenda matches too (js/tornejos.js)
+    if (VSP.tour) ((VSP.data && VSP.data.tornejos) || []).forEach(function (t) { VSP.tour.matches(t).forEach(function (m) { list.push(m); }); });
     var seen = {};
     VSP.matches = list.filter(function (m) { if (seen[m.id]) return false; seen[m.id] = 1; return true; });
     VSP.matchById = {};
@@ -132,10 +134,12 @@
     var h = esc(VSP.niceTeam(m.home)), a = esc(VSP.niceTeam(m.away));
     var teams = (m.homeIsClub ? "<b>" + h + "</b>" : h) + " – " + (m.homeIsClub ? a : "<b>" + a + "</b>");
     var conv = VSP.convocations[m.id];
-    return '<a class="match" href="#partit/' + esc(m.id) + '" data-href="#partit/' + esc(m.id) + '">' +
+    var go = m.tournament ? "#torneig/" + m.tournament : "#partit/" + m.id;
+    return '<a class="match" href="' + esc(go) + '" data-href="' + esc(go) + '">' +
       (m.time ? '<span class="t">' + esc(m.time) + "</span>" : '<span class="t tbc" title="' + esc(VSP.t("ag.tbc_long")) + '">' + esc(VSP.t("ag.tbc")) + "</span>") +
       '<span class="teams">' + teams + "</span>" + (res || '<span class="go" aria-hidden="true">›</span>') +
-      '<span class="info">' + (VSP.isFav(m.team) ? "★ " : "") + esc(VSP.teamName(m.team)) + ' · <span class="where' + (m.homeIsClub ? " home" : "") + '">' + esc(VSP.t(m.homeIsClub ? "ag.home_l" : "ag.away_l")) + "</span>" +
+      '<span class="info">' + (VSP.isFav(m.team) ? "★ " : "") + esc(VSP.teamName(m.team)) +
+      (m.tournament ? "" : ' · <span class="where' + (m.homeIsClub ? " home" : "") + '">' + esc(VSP.t(m.homeIsClub ? "ag.home_l" : "ag.away_l")) + "</span>") +
       (m.venue ? " · " + esc(VSP.niceVenue(m.venue)) : "") +
       (m.round ? " · " + esc(VSP.t("ag.round_short", m.round)) : "") + (m.comp && !m.round ? " · " + esc(m.comp) : "") +
       (conv && !m.played ? ' · <b class="conv">' + esc(VSP.t("ag.conv")) + "</b>" : "") + "</span></a>";
@@ -218,16 +222,25 @@
     if (mode === "played") list = list.slice(0, 60);
     var hiddenN = 0;
     if (mode === "next") { var w = VSP.agendaWindow(list, t, showAll); list = w.shown; hiddenN = w.hidden; }
-    if (!list.length) {
+    // 🏆 tournaments: a card on their first day (today while they last), for the same teams as the matches
+    var cups = mode === "played" || !VSP.tour ? [] : VSP.tour.upcoming(VSP.tour.list(), t).filter(function (c) {
+      return (mode !== "today" || c.data <= t) && VSP.tour.relevant(c, mine ? favs : chosen);
+    });
+    var cupsByDay = {};
+    cups.forEach(function (c) { var d = c.data < t ? t : c.data; (cupsByDay[d] = cupsByDay[d] || []).push(c); });
+    if (!list.length && !cups.length) {
       $("agenda").innerHTML = '<div class="empty">' + esc(VSP.matches.length ? (mode === "today" ? VSP.t("ag.none_today") : VSP.t("ag.none")) :
         VSP.t("ag.not_published")) + "</div>";
       return;
     }
     var html = "", day = "";
+    function head(d) { day = d; html += '<div class="day-head">' + esc(d === t ? VSP.t("ag.today_day", VSP.fmtDate(d)) : VSP.fmtDate(d)) + "</div>" + (cupsByDay[d] || []).map(VSP.tour.cardHtml).join(""); delete cupsByDay[d]; }
+    function cupsBefore(d) { Object.keys(cupsByDay).filter(function (k) { return d == null || k < d; }).sort().forEach(head); }
     list.forEach(function (m) {
-      if (m.date !== day) { day = m.date; html += '<div class="day-head">' + esc(m.date === t ? VSP.t("ag.today_day", VSP.fmtDate(m.date)) : VSP.fmtDate(m.date)) + "</div>"; }
+      if (m.date !== day) { cupsBefore(m.date); if (m.date !== day) head(m.date); }
       html += VSP.matchRow(m);
     });
+    cupsBefore(null);
     if (hiddenN) html += '<div class="more"><button class="btn ghost small" type="button" id="ag-more">' + esc(VSP.t("ag.more", hiddenN)) + "</button></div>";
     $("agenda").innerHTML = html;
     if ($("ag-more")) $("ag-more").onclick = function () { showAll = true; renderAgenda(); };
@@ -314,6 +327,7 @@
       (maps ? '<a class="btn ghost small" href="' + esc(maps) + '" target="_blank" rel="noopener">' + esc(VSP.t("common.directions")) + "</a>" : "") +
       (m.venue && VSP.featureOn("consells") ? '<a class="btn ghost small" href="#pavello/' + esc(VSP.venueKey(m.venue)) + '" data-href="#pavello/' + esc(VSP.venueKey(m.venue)) + '">' + esc(VSP.t("ag.btn_hall")) + "</a>" : "") +
       '<a class="btn ghost small" href="#equip/' + m.team + '" data-href="#equip/' + m.team + '">' + esc(VSP.t("ag.btn_team")) + "</a>" +
+      (m.tournament ? '<a class="btn ghost small" href="#torneig/' + esc(m.tournament) + '" data-href="#torneig/' + esc(m.tournament) + '">🏆 ' + esc(VSP.t("tor.open")) + "</a>" : "") +
       (VSP.sharePoster ? '<button class="btn ghost small" id="m-poster">' + esc(VSP.t("poster.btn")) + '</button><button class="btn ghost small" id="m-story">' + esc(VSP.t("poster.story")) + "</button>" : "") +
       "</div></section>" +
       (conv ? '<section id="conv-sec"></section>' : "") +

@@ -15,7 +15,7 @@
   VSP.CLUB_ID = 206572812;
   VSP.SEASON = "2627";
   /** Web version = the service worker cache name: keep it in sync by hand with CACHE in sw.js. */
-  VSP.WEB_VERSION = "vsp-v57";
+  VSP.WEB_VERSION = "vsp-v58";
 
   // ---------- teams (ClubConfig.ALL_TEAMS, same order and names as the app)
   VSP.TEAMS = [
@@ -432,7 +432,7 @@
   // ---------- data: everything the club publishes from the app (cached for offline use)
   VSP.data = {};
   // plantilles are not here: minors' names are only for approved members (member.js loadSquads)
-  var COLLS = ["avisos", "activitats", "amistosos", "horaris", "resultats", "agenda", "convocatories", "albums", "comandes"];
+  var COLLS = ["avisos", "activitats", "amistosos", "horaris", "resultats", "agenda", "convocatories", "albums", "comandes", "tornejos"];
   function web(file, key) {
     return VSP.getJson("club/" + file + "?t=" + Date.now()).then(function (r) { return r[key] || []; }).catch(function () { return []; });
   }
@@ -463,7 +463,8 @@
       VSP.data = {
         avisos: merge(r[0], d.avisos), activitats: merge(r[1], d.activitats), amistosos: merge(r[2], d.amistosos),
         horarisWeb: r[3], horaris: d.horaris, resultats: d.resultats, agenda: d.agenda, convocatories: d.convocatories,
-        plantilles: (VSP.data && VSP.data.plantilles) || [], albums: d.albums, albumsWeb: r[4], comandes: d.comandes
+        plantilles: (VSP.data && VSP.data.plantilles) || [], albums: d.albums, albumsWeb: r[4], comandes: d.comandes,
+        tornejos: d.tornejos || []   // 🏆 vsp-v58 (js/tornejos.js)
       };
       return VSP.data;
     });

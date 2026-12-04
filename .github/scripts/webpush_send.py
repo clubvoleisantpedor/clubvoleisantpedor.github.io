@@ -242,6 +242,38 @@ def reply_key(c):
     return c["id"] + "@" + (c.get("respostaQuan") or "")
 
 
+def tournament_sig(t):
+    return t["id"] + "=" + str(sum(1 for m in (t.get("partits") or []) if isinstance(m, dict) and m.get("hora")))
+
+
+def plan_tournaments(state, tours, subs, today):
+    """🏆 vsp-v58: a new tournament of the subscription's teams, and «its times are out» when more of its
+    matches have a time than last time. First look only records. Returns (messages, signatures)."""
+    out = []
+    upcoming = [t for t in tours if isinstance(t, dict) and t.get("data") and (t.get("fins") or t["data"]) >= today and t.get("nom")]
+    if "tornejos" in state:
+        before = {}
+        for sig in state.get("tornejos") or []:
+            k, _, n = sig.partition("=")
+            before[k] = int(n) if n.isdigit() else 0
+        for t in upcoming:
+            teams = [x for x in (t.get("equips") or []) if isinstance(x, int)] + \
+                [g.get("equip") for g in (t.get("grups") or []) if isinstance(g, dict) and isinstance(g.get("equip"), int)]
+            n = int(tournament_sig(t).split("=")[1])
+            if t["id"] not in before:
+                p = {"title": "🏆 Torneig: " + short(t["nom"], 80), "body": short(" · ".join(x for x in (t.get("data"), t.get("hora"), t.get("lloc")) if x)),
+                     "url": "/#torneig/" + t["id"], "tag": "tor-" + t["id"]}
+            elif n > before[t["id"]]:
+                p = {"title": "🏆 Horaris del torneig " + short(t["nom"], 70), "body": "%d partits amb hora · %s" % (n, t.get("lloc") or t.get("data")),
+                     "url": "/#torneig/" + t["id"], "tag": "torh-" + t["id"] + "-" + str(n)}
+            else:
+                continue
+            for sub in subs:
+                if sub.get("avisos", True) and relevant(teams, sub.get("equips") or []):
+                    out.append((sub, p))
+    return out, [tournament_sig(t) for t in tours if isinstance(t, dict) and t.get("id")][-KEEP:]
+
+
 def plan_extra(state, polls, docs, comments, subs, now_iso):
     """(messages, state keys) for the 01.60.02 kinds. A kind seen for the first time only records what exists.
     [polls]: club (equip 0) and team polls; still open only. [comments]: id, resposta, respostaNom, respostaQuan."""
@@ -424,6 +456,11 @@ def main():
         prev_hours = state.get("horaris")
     messages, new_state = plan(state, avisos, convs, subs, today, matches or [])
     polls, docs, comments = read_extra(token)
+    try:
+        tours = list_all("tornejos", token)
+    except Exception as e:
+        print("tournaments not read (%s)" % type(e).__name__)
+        tours = None
     extra, extra_state = plan_extra(state, polls or [], docs or [], comments or [], subs,
                                     datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S"))
     for k, got in (("enquestes", polls), ("documents", docs), ("respostes", comments)):
@@ -435,6 +472,12 @@ def main():
                 extra_state.pop(k, None)
     messages += extra
     new_state.update(extra_state)
+    if tours is not None:
+        tmsgs, tsigs = plan_tournaments(state, tours, subs, today)
+        messages += tmsgs
+        new_state["tornejos"] = tsigs
+    elif "tornejos" in state:
+        new_state["tornejos"] = state["tornejos"]
     if matches is None:   # keep what was remembered about the matches for the next run
         if prev_tbc is not None:
             new_state["sense_hora"] = prev_tbc
@@ -542,6 +585,18 @@ def selftest():
     m, _ = plan_extra(sx, polls, docs, coms, subs2, now)
     assert [(s["id"], p["tag"]) for s, p in m] == [("u2", "resp-u2_0")], "a changed reply is told again"
     assert reply_payload(coms[0])["title"] == "💬 La junta t'ha respost (Anna)" and poll_payload(polls[1])["title"] == "🗳️ Enquesta nova · Cadet Femení N"
+    # 🏆 tournaments: first look records; a new one goes to its teams; more matches with a time = «Horaris»
+    tours = [{"id": "T1", "nom": "Torneig de Nadal", "data": "2026-12-08", "lloc": "Manresa", "equips": [3633],
+              "grups": [{"id": "g1", "equip": 3633}], "partits": []}]
+    m, sig = plan_tournaments({}, tours, subs, "2026-12-04")
+    assert m == [] and sig == ["T1=0"], "first look only records"
+    m, sig = plan_tournaments({"tornejos": []}, tours, subs, "2026-12-04")
+    assert sorted((x["id"], p["tag"]) for x, p in m) == [("a", "tor-T1"), ("b", "tor-T1")], m
+    tours[0]["partits"] = [{"id": "m1", "hora": "10:00", "grup": "g1", "rival": "X"}]
+    m, sig2 = plan_tournaments({"tornejos": sig}, tours, subs, "2026-12-04")
+    assert [p["tag"] for _, p in m] == ["torh-T1-1", "torh-T1-1"] and sig2 == ["T1=1"], m
+    assert plan_tournaments({"tornejos": sig2}, tours, subs, "2026-12-04")[0] == [], "never twice"
+    assert plan_tournaments({"tornejos": []}, tours, subs, "2026-12-09")[0] == [], "past tournaments are not told"
     print("selftest OK")
     return 0
 
