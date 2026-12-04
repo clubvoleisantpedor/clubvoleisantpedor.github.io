@@ -52,7 +52,9 @@
       var a = VSP.fmtDate(t.data), last = T.lastDay(t);
       return last !== t.data ? VSP.t("tor.days", a, VSP.fmtDate(last)) : a;
     },
-    whenWhere: function (t) { return [VSP.pretty(T.days(t)), t.hora || "", t.lloc || ""].filter(function (x) { return x; }).join(" · "); },
+    /** "10:00 – 18:00", "10:00", "– 18:00" or "" (horaFi, vsp-v59). Pure. */
+    hours: function (t) { return t.hora && t.horaFi ? t.hora + " – " + t.horaFi : t.hora ? t.hora : t.horaFi ? "– " + t.horaFi : ""; },
+    whenWhere: function (t) { return [VSP.pretty(T.days(t)), T.hours(t), t.lloc || ""].filter(function (x) { return x; }).join(" · "); },
     dot: function (c) { return '<span class="tdot" style="background:' + (COLORS[c] || COLORS.verd) + '"></span>'; },
     cardHtml: function (t) {
       return '<a class="tcard" href="#torneig/' + esc(t.id) + '" data-href="#torneig/' + esc(t.id) + '"><b>🏆 ' + esc(t.nom) + "</b>" +

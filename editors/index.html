@@ -2995,7 +2995,7 @@
     $("tor-list").innerHTML = torList.map(function (t, i) {
       var d = t.d, can = torCanEdit((d.equips || []).map(Number));
       return '<div class="item"><h4>🏆 ' + esc(d.nom || "") + "</h4>" +
-        '<div class="meta">' + esc(d.data + (d.fins && d.fins > d.data ? " → " + d.fins : "") + (d.hora ? " · " + d.hora : "") + (d.lloc ? " · " + d.lloc : "")) + "</div>" +
+        '<div class="meta">' + esc(d.data + (d.fins && d.fins > d.data ? " → " + d.fins : "") + (d.hora ? " · " + d.hora : "") + (d.horaFi ? " – " + d.horaFi : "") + (d.lloc ? " · " + d.lloc : "")) + "</div>" +
         '<div class="meta">' + esc((d.equips || []).map(function (x) { return teamName(Number(x)); }).join(", ")) + " · " + (d.grups || []).length + " equips · " + (d.partits || []).length + " partits</div>" +
         '<div class="row" style="margin-top:6px">' + (can ? '<button class="btn ghost small" type="button" data-tored="' + i + '">✏️ Edita</button>' : "") +
         '<a class="btn ghost small" href="../#torneig/' + esc(t.id) + '" target="_blank" rel="noopener">Obre al web</a></div></div>';
@@ -3022,7 +3022,8 @@
       '<div class="two"><div><label class="f" for="te-data">Dia</label><input id="te-data" data-k="data" type="date" value="' + esc(d.data || "") + '"></div>' +
       '<div><label class="f" for="te-fins">Fins <span class="hint">(si dura més d\'un dia)</span></label><input id="te-fins" data-k="fins" type="date" value="' + esc(d.fins || "") + '"></div></div>' +
       '<div class="two"><div><label class="f" for="te-hora">Hora</label><input id="te-hora" data-k="hora" type="time" value="' + esc(d.hora || "") + '"></div>' +
-      '<div><label class="f" for="te-org">Organitza</label><input id="te-org" data-k="organitzador" maxlength="80" value="' + esc(d.organitzador || "") + '"></div></div>' +
+      '<div><label class="f" for="te-horafi">Hora d\'acabar <span class="hint">(opcional)</span></label><input id="te-horafi" data-k="horaFi" type="time" value="' + esc(d.horaFi || "") + '"></div></div>' +
+      '<label class="f" for="te-org">Organitza</label><input id="te-org" data-k="organitzador" maxlength="80" value="' + esc(d.organitzador || "") + '">' +
       '<label class="f" for="te-lloc">Pavelló o lloc</label><input id="te-lloc" data-k="lloc" maxlength="120" value="' + esc(d.lloc || "") + '">' +
       '<label class="f" for="te-adr">Adreça</label><input id="te-adr" data-k="adreca" maxlength="200" value="' + esc(d.adreca || "") + '">' +
       '<label class="f" for="te-link">Web del torneig <span class="hint">(https://…)</span></label><input id="te-link" data-k="enllac" maxlength="300" value="' + esc(d.enllac || "") + '">' +
@@ -3170,6 +3171,7 @@
       autor: S.uid, autorNom: H.editorName(S.me), creat: String(d.creat || now), editat: now };
     if (d.fins && d.fins > d.data) out.fins = d.fins;
     if (d.hora) out.hora = String(d.hora).slice(0, 5);
+    if (d.horaFi) out.horaFi = String(d.horaFi).slice(0, 5);
     [["lloc", 120], ["adreca", 200], ["organitzador", 80], ["notes", 500]].forEach(function (k) { var v = String(d[k[0]] || "").trim(); if (v) out[k[0]] = v.slice(0, k[1]); });
     if (link) out.enllac = link.slice(0, 300);
     return out;
