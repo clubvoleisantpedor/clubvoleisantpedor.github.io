@@ -82,10 +82,11 @@
   function matchRow(t, m) {
     var g = T.group(t, m.grup), res = "";
     if (T.played(m)) res = '<span class="score ' + (m.sets_club > m.sets_rival ? "win" : "loss") + '">' + esc(m.sets_club) + "-" + esc(m.sets_rival) + "</span>";
-    return '<div class="match tmatch"><span class="t">' + esc(m.hora || "--:--") + "</span>" +
+    var go = "#partit/t" + t.id + "-" + m.id;   // same id as T.matches (vsp-v60)
+    return '<a class="match tmatch" href="' + esc(go) + '" data-href="' + esc(go) + '"><span class="t">' + esc(m.hora || "--:--") + "</span>" +
       '<span class="teams">' + (g ? T.dot(g.color) + "<b>" + esc(g.nom) + "</b>" : "") + " – " + esc(m.rival) + "</span>" + res +
       '<span class="info">' + [T.lastDay(t) !== t.data ? VSP.fmtDate(m.data || t.data) : "", m.pista || "", m.fase || "", m.punts || ""]
-        .filter(function (x) { return x; }).map(esc).join(" · ") + "</span></div>";
+        .filter(function (x) { return x; }).map(esc).join(" · ") + "</span></a>";
   }
 
   VSP.pages.torneig = { tab: "agenda", render: function (id, el, title) {
