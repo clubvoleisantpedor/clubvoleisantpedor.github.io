@@ -665,6 +665,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div id="inv-print"></div>
 
+<script src="torpaste.js"></script>
 <script>
 (function () {
   "use strict";
@@ -3050,6 +3051,26 @@
     rosterFor(team, []).then(function (l) { if (te) { te.rosters[team] = l; torRender(); } });
   }
   function opt(v, label, sel) { return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + ">" + esc(label) + "</option>"; }
+  // 📋 paste a schedule: the matches of our mini teams are added (or completed) at once (editors/torpaste.js)
+  function torPasteHtml() {
+    var p = te.paste, h = '<div class="item" style="border-left:3px solid var(--brand,#2e7d32)">' +
+      '<p class="hint" style="margin-top:0">Enganxa l\'horari del torneig (d\'un full de càlcul, d\'un PDF, del WhatsApp o escrit a mà), un partit per línia, amb l\'hora i els dos equips separats per «-» o «vs». Només s\'agafen les línies amb el nom d\'un dels nostres equips (' +
+      esc(te.d.grups.map(function (g) { return g.nom; }).join(", ")) + '). Exemple: <code>10:20 M4 Vòlei Santpedor XXV - Vòlei Vintage</code></p>' +
+      '<textarea id="tp-text" rows="8" style="width:100%" placeholder="9:00 M1 Re_Clàssics - Vòlei Santpedor XXV">' + esc(p.text || "") + "</textarea>" +
+      '<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><input id="tp-pista" maxlength="30" placeholder="Pista (si l\'horari no la diu)" value="' + esc(p.pista || "") + '" style="width:14em">' +
+      '<button class="btn ghost small" type="button" id="tp-read">🔍 Llegeix</button></div>';
+    if (p.found) {
+      var byId = {}; te.d.grups.forEach(function (g) { byId[g.id] = g; });
+      h += p.found.matches.length ? '<p style="margin:8px 0 4px"><b>' + p.found.matches.length + " partits trobats:</b></p><ul class=\"small\" style=\"margin:0\">" +
+          p.found.matches.map(function (m) {
+            return "<li>" + esc([m.hora || "sense hora", m.fase, m.pista].filter(function (x) { return x; }).join(" · ")) + " — <b>" + esc((byId[m.grup] || {}).nom || "") + "</b> vs " + esc(m.rival) + "</li>";
+          }).join("") + "</ul>" +
+          '<button class="btn primary small" type="button" id="tp-add" style="margin-top:6px">＋ Afegeix-los al torneig</button>'
+        : '<p class="msg err">No hi he trobat cap partit dels nostres equips. Mira que els noms siguin com els dels equips d\'aquí dalt.</p>';
+      if (p.found.skipped.length) h += '<p class="hint">Sense rival clar (no s\'afegeixen): ' + esc(p.found.skipped.slice(0, 5).join(" / ")) + "</p>";
+    }
+    return h + "</div>";
+  }
   function torRender() {
     if (!te) { $("tor-edit").hidden = true; $("tor-edit").innerHTML = ""; return; }
     var d = te.d, teams = H.isJunta(S.me) ? TEAM_ORDER : H.allowedTeams(S.me, TEAM_ORDER), days = torDays(d);
@@ -3091,8 +3112,10 @@
         '<button class="btn danger small" type="button" data-grm="' + gi + '">Treu l\'equip</button></div></div>';
     });
     // matches
-    html += '<h3 style="margin-top:14px">Partits <button class="btn ghost small" type="button" id="te-addm"' + (d.grups.length ? "" : " disabled") + ">＋ Partit</button></h3>" +
+    html += '<h3 style="margin-top:14px">Partits <button class="btn ghost small" type="button" id="te-addm"' + (d.grups.length ? "" : " disabled") + ">＋ Partit</button>" +
+      ' <button class="btn ghost small" type="button" id="te-paste"' + (d.grups.length ? "" : " disabled") + ' aria-expanded="' + (te.paste ? "true" : "false") + '">📋 Enganxa els partits</button></h3>' +
       (d.grups.length ? "" : '<p class="hint">Primer afegeix els equips que juguen el torneig.</p>') +
+      (te.paste ? torPasteHtml() : "") +
       (d.partits.length ? '<p class="hint">Resultat: sets nostres i del rival; els punts de cada set, opcionals, primer els nostres (25-20, 18-25, 15-12). Si només poses els punts, es calculen els sets.</p>' : "");
     d.partits.forEach(function (m, mi) {
       html += '<div class="item"><div class="row" style="flex-wrap:wrap;gap:6px">' +
@@ -3188,6 +3211,17 @@
         var gid = d.grups[+a].id;
         if (d.partits.some(function (m) { return m.grup === gid; }) && !confirm("També s'esborraran els partits d'aquest equip. Segur?")) return;
         d.grups.splice(+a, 1); d.partits = d.partits.filter(function (m) { return m.grup !== gid; }); torRender(); return;
+      }
+      if (b.id === "te-paste") { te.paste = te.paste ? null : { text: "", pista: "" }; torRender(); return; }
+      if (b.id === "tp-read") {
+        te.paste.text = $("tp-text").value; te.paste.pista = $("tp-pista").value.trim();
+        te.paste.found = window.TorPaste.parse(te.paste.text, d.grups, { pista: te.paste.pista }); torRender(); return;
+      }
+      if (b.id === "tp-add") {
+        var r = window.TorPaste.merge(d.partits, te.paste.found.matches, d.grups, function () { return torId("m"); });
+        te.paste = null; torRender();
+        setMsg($("te-msg"), "📋 " + r.added + " partits afegits" + (r.updated ? " i " + r.updated + " completats" : "") + ". Revisa'ls i toca «Desa el torneig».", r.added || r.updated ? "ok" : "err");
+        return;
       }
       if (b.id === "te-addm") {
         var last = d.partits[d.partits.length - 1];
