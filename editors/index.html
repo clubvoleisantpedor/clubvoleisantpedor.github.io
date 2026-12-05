@@ -3119,8 +3119,9 @@
       (d.partits.length ? '<p class="hint">Resultat: sets nostres i del rival; els punts de cada set, opcionals, primer els nostres (25-20, 18-25, 15-12). Si només poses els punts, es calculen els sets.</p>' : "");
     d.partits.forEach(function (m, mi) {
       html += '<div class="item"><div class="row" style="flex-wrap:wrap;gap:6px">' +
-        '<select data-mk="grup" data-mi="' + mi + '" aria-label="Equip">' + d.grups.map(function (g) { return opt(g.id, (TOR_COLORS[g.color] || "") + " " + g.nom, g.id === m.grup); }).join("") + "</select>" +
-        '<input data-mk="rival" data-mi="' + mi + '" maxlength="60" placeholder="Rival" value="' + esc(m.rival || "") + '" style="flex:1;min-width:140px">' +
+        '<select data-mk="grup" data-mi="' + mi + '" aria-label="Equip">' + d.grups.map(function (g) { return opt(g.id, (TOR_COLORS[g.color] || "") + " " + g.nom, g.id === m.grup); }).join("") +
+          opt("", "⏳ Sense equip encara (final…)", !m.grup) + "</select>" +
+        '<input data-mk="rival" data-mi="' + mi + '" maxlength="60" placeholder="Rival (o un equip nostre)" list="te-ours" value="' + esc(m.rival || "") + '" style="flex:1;min-width:140px">' +
         (days.length > 1 ? '<select data-mk="data" data-mi="' + mi + '" aria-label="Dia">' + days.map(function (x) { return opt(x, x, (m.data || d.data) === x); }).join("") + "</select>" : "") +
         '<input data-mk="hora" data-mi="' + mi + '" type="time" value="' + esc(m.hora || "") + '" aria-label="Hora">' +
         '<input data-mk="pista" data-mi="' + mi + '" maxlength="30" placeholder="Pista" value="' + esc(m.pista || "") + '" style="width:7em">' +
@@ -3131,6 +3132,8 @@
         '<input data-mk="punts" data-mi="' + mi + '" maxlength="60" placeholder="Punts: 25-20, 18-25" value="' + esc(m.punts || "") + '" style="flex:1;min-width:140px">' +
         '<button class="btn danger small" type="button" data-mrm="' + mi + '">Esborra</button></div></div>';
     });
+    // vsp-v63: the rival can be another of our mini teams (both colours in the app and the web)
+    html += '<datalist id="te-ours">' + d.grups.map(function (g) { return '<option value="' + esc(g.nom) + '">'; }).join("") + "</datalist>";
     html += '<div class="row" style="margin-top:14px"><button class="btn primary" type="button" id="te-save">Desa el torneig</button>' +
       '<button class="btn ghost" type="button" id="te-cancel">Tanca</button>' + (te.path ? '<button class="btn danger" type="button" id="te-del">Esborra el torneig</button>' : "") + "</div>" +
       '<p class="msg" id="te-msg" role="status" aria-live="polite"></p></div>';

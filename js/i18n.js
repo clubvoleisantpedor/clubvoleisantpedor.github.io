@@ -155,6 +155,7 @@
     "tor.no_matches": ["Encara no hi ha horaris. Els afegirem quan l’organització els enviï.", "Todavía no hay horarios. Los añadiremos cuando la organización los envíe.", "No times yet. We will add them when the organisers send them."],
     "tor.organiser": ["Organitza: {0}", "Organiza: {0}", "Organised by: {0}"],
     "tor.link": ["🔗 Web del torneig", "🔗 Web del torneo", "🔗 Tournament website"],
+    "tor.tbd": ["Equips per decidir", "Equipos por decidir", "Teams to be decided"],
     "tor.share": ["📤 Comparteix els horaris", "📤 Comparte los horarios", "📤 Share the schedule"],
     "ag.friendly": ["Amistós", "Amistoso", "Friendly"],
     "ag.home_l": ["a casa", "en casa", "home"],

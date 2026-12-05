@@ -17,6 +17,12 @@
     byId: function (id) { return T.list().filter(function (t) { return String(t.id) === String(id); })[0] || null; },
     lastDay: function (t) { return t.fins && t.fins > t.data ? t.fins : t.data; },
     group: function (t, gid) { return (t.grups || []).filter(function (g) { return g.id === gid; })[0] || null; },
+    /** vsp-v63: the rival is another of our mini teams (same name, case and accents apart). Pure. */
+    rivalGroup: function (t, m) {
+      var k = function (s) { return String(s || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " "); };
+      var r = k(m.rival); if (!r) return null;
+      return (t.grups || []).filter(function (g) { return g.id !== m.grup && k(g.nom) === r; })[0] || null;
+    },
     played: function (m) { return typeof m.sets_club === "number" && typeof m.sets_rival === "number"; },
     /** Matches by day, time and court. Pure. */
     sorted: function (t) {
@@ -33,7 +39,7 @@
         var team = Number(g.equip) || Number((t.equips || [])[0]) || 0; if (!team) return;
         var has = T.played(m);
         out.push({ id: "t" + t.id + "-" + m.id, team: team, date: m.data || t.data, time: m.hora || null,
-          home: "VOLEI SANTPEDOR " + String(g.nom || "").toUpperCase(), away: String(m.rival), homeIsClub: true, played: has,
+          home: "VOLEI SANTPEDOR " + String(g.nom || "").toUpperCase(), away: (T.rivalGroup(t, m) ? "VOLEI SANTPEDOR " + String(T.rivalGroup(t, m).nom).toUpperCase() : String(m.rival)), homeIsClub: true, played: has,
           hs: has ? m.sets_club : 0, as: has ? m.sets_rival : 0,
           venue: [t.lloc, m.pista].filter(function (x) { return x; }).join(" · "), address: t.adreca || "", lat: null, lon: null,
           comp: "🏆 " + t.nom + (m.fase ? " · " + m.fase : ""), round: 0, friendly: true, tournament: String(t.id), points: m.punts || "" });
@@ -85,7 +91,7 @@
       ms.forEach(function (m) {
         var d = m.data || t.data, g = T.group(t, m.grup);
         if (T.lastDay(t) !== t.data && d !== day) { day = d; s += "\n" + VSP.pretty(VSP.fmtDate(d)) + ":"; }
-        s += "\n" + (m.hora || "--:--") + " " + (m.pista ? "(" + m.pista + ") " : "") + (g ? (EMOJI[g.color] || "") + " " + g.nom : "") + " vs " + m.rival +
+        s += "\n" + (m.hora || "--:--") + " " + (m.pista ? "(" + m.pista + ") " : "") + (g ? (EMOJI[g.color] || "") + " " + g.nom + " vs " : "⏳ ") + (T.rivalGroup(t, m) ? (EMOJI[T.rivalGroup(t, m).color] || "") + " " : "") + m.rival +
           (m.fase ? " · " + m.fase : "") + (T.played(m) ? " → " + m.sets_club + "-" + m.sets_rival + (m.punts ? " (" + m.punts + ")" : "") : "");
       });
       if (t.enllac) s += "\n\n🔗 " + t.enllac;
@@ -94,11 +100,14 @@
   };
 
   function matchRow(t, m) {
-    var g = T.group(t, m.grup), res = "";
+    var g = T.group(t, m.grup), rg = T.rivalGroup(t, m), res = "";
     if (T.played(m)) res = '<span class="score ' + (m.sets_club > m.sets_rival ? "win" : "loss") + '">' + esc(m.sets_club) + "-" + esc(m.sets_rival) + "</span>";
+    // vsp-v63: teams not known yet (a final…): the schedule anyway
+    if (!g) return '<div class="match tmatch"><span class="t">' + esc(m.hora || "--:--") + '</span><span class="teams"><b>⏳ ' + esc(m.rival) + '</b> · ' + esc(VSP.t("tor.tbd")) + "</span>" +
+      '<span class="info">' + [m.pista || "", m.fase || ""].filter(function (x) { return x; }).map(esc).join(" · ") + "</span></div>";
     var go = "#partit/t" + t.id + "-" + m.id;   // same id as T.matches (vsp-v60)
     return '<a class="match tmatch" href="' + esc(go) + '" data-href="' + esc(go) + '"><span class="t">' + esc(m.hora || "--:--") + "</span>" +
-      '<span class="teams">' + (g ? T.dot(g.color) + "<b>" + esc(g.nom) + "</b>" : "") + " – " + esc(m.rival) + "</span>" + res +
+      '<span class="teams">' + (g ? T.dot(g.color) + "<b>" + esc(g.nom) + "</b>" : "") + " – " + (rg ? T.dot(rg.color) + "<b>" + esc(rg.nom) + "</b>" : esc(m.rival)) + "</span>" + res +
       '<span class="info">' + [T.lastDay(t) !== t.data ? VSP.fmtDate(m.data || t.data) : "", m.pista || "", m.fase || "", m.punts || ""]
         .filter(function (x) { return x; }).map(esc).join(" · ") + "</span></a>";
   }
@@ -162,7 +171,7 @@
     }
     var q = [t.lloc, t.adreca].filter(function (x) { return x; }).join(", "), maps = q ? VSP.directionsUrl(q) : null;
     function draw() {
-      var ms = T.sorted(t).filter(function (m) { return !only || m.grup === only; });
+      var ms = T.sorted(t).filter(function (m) { return !only || m.grup === only || (T.rivalGroup(t, m) || {}).id === only; });
       el.innerHTML = (t.foto ? '<div class="tphoto" id="tor-photo"></div>' : "") + '<section><div class="meta">' + esc(T.whenWhere(t)) + "</div>" +
         (t.adreca ? "<p>📍 " + esc(t.adreca) + "</p>" : "") +
         (t.organitzador ? '<p class="meta">' + esc(VSP.t("tor.organiser", t.organitzador)) + "</p>" : "") +
