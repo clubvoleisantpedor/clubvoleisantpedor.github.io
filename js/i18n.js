@@ -644,6 +644,8 @@
     "idx.s_community": ["🤝 Comunitat", "🤝 Comunidad", "🤝 Community"],
     "idx.s_help": ["❓ Ajuda", "❓ Ayuda", "❓ Help"],
     "idx.c_games": ["🎮 Jocs del club", "🎮 Juegos del club", "🎮 Club games"],
+    "idx.c_pili": ["🐣 La meva Pili", "🐣 Mi Pili", "🐣 My Pili"],
+    "idx.c_pili_sub": ["Dona-li menjar, cuida-la i fes-la créixer", "Dale de comer, cuídala y hazla crecer", "Feed her, look after her and help her grow"],
     "idx.c_games_sub": ["El camí de la Pili: repte del dia, medalles, cromos i rànquing", "El camino de la Pili: reto del día, medallas, cromos y ranking", "Pili’s path: daily challenge, medals, stickers and ranking"],
     "idx.c_prefs": ["⚙️ Preferències", "⚙️ Preferencias", "⚙️ Settings"],
     "idx.c_prefs_sub": ["Idioma, tema, avisos, privacitat…", "Idioma, tema, avisos, privacidad…", "Language, theme, notifications, privacy…"],

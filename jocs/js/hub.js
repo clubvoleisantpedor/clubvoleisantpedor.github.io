@@ -32,6 +32,8 @@
   hub.go = function (hash) { inAppNav++; location.hash = hash; };
   hub.back = function () {
     if (inAppNav > 0) { inAppNav--; history.back(); }
+    // vsp-v64: «La meva Pili» lives in Club › La Pili i diversió, not in the games: back to the club
+    else if ("pili" in parseHash()) { location.href = "../#club"; }
     else { location.hash = ""; }
   };
   function clearTimers() { petTimers.forEach(function (t) { clearInterval(t); clearTimeout(t); }); petTimers = []; }
@@ -137,7 +139,6 @@
       '<h2 class="jg-sec">' + esc(t("hub.collection")) + "</h2>" +
       tile("🏅", t("hub.medals") + (unseen > 0 ? " •" : ""), t("hub.count", P.medals().length, P.MEDALS.length), "medalles") +
       tile("🃏", t("hub.album"), t("hub.count", P.uniqueCromos(), P.REGULAR.length), "album") +
-      tile("🐣", t("hub.pet"), t("hub.level", P.pet.level(P.petState().xp)), "pili") +
       tile("🤝", t("hub.league"), t("league.my_points", P.leaguePoints()), "ranking=lliga") +
       '<button type="button" class="jg-btn primary wide big" data-go="ranking">' + esc(t("hub.ranking_btn")) + "</button>" +
       '<p class="jg-nick">' + (nick ? th("hub.playing_as", "<b>" + esc(nick) + "</b>") : esc(t("fr.nick_none"))) + "</p>" +
