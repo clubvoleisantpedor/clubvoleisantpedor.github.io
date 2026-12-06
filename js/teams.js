@@ -65,6 +65,10 @@
   };
   VSP.on("favs", function () { if (VSP.data.agenda) VSP.renderTeams(); });
 
+  /** 🎬 vsp-v65: only a YouTube playlist address is shown (as the Firestore rule allows). Pure. */
+  VSP.teamVideoUrl = function (u) {
+    return typeof u === "string" && /^https:\/\/www\.youtube\.com\/playlist\?list=[A-Za-z0-9_-]+$/.test(u) ? u : null;
+  };
   VSP.pages.equip = { tab: "equips", render: function (arg, el, title) {
     var t = VSP.team(arg);
     if (!t) { title(VSP.t("teams.team")); el.innerHTML = '<div class="empty">' + esc(VSP.t("teams.missing")) + "</div>"; return; }
@@ -96,11 +100,24 @@
             return "<li>" + (numbers ? '<span class="num">' + esc(m.dorsal || "") + "</span>" : "") + esc(m.nom) + (m.rol && !/^jugador/i.test(m.rol) ? ' <span class="meta">' + esc(m.rol) + "</span>" : "") + "</li>";
           }).join("") + "</ul>" : locked ? '<div class="empty">' + esc(VSP.t("teams.squad_locked")) + "</div>"
             : '<div class="empty">' + esc(VSP.t("teams.no_squad")) + "</div>") + "</section>" : "") +
+        // 🎬 vsp-v65: the team's YouTube playlist (equips/{team}/video/llista), approved members only
+        (VSP.member.approved().indexOf(t.id) >= 0 ? '<section id="team-videos"><h2>' + esc(VSP.t("teams.videos")) + "</h2>" + videosHtml() + "</section>" : "") +
         "<section><h2>" + esc(VSP.t("teams.yours")) + '</h2><p class="muted">' + esc(VSP.t("teams.yours_text")) + "</p>" +
         '<a class="btn ghost" href="#meu-equip" data-href="#meu-equip">👤 ' + esc(VSP.t("member.title")) + "</a></section>";
       bindStars(el);
     }
+    // 🎬 undefined = still reading, null = none, else the playlist address
+    var videos;
+    function videosHtml() {
+      if (videos === undefined) return '<div class="empty">…</div>';
+      if (!videos) return '<p class="muted">' + esc(VSP.t("teams.videos_none")) + "</p>";
+      return '<a class="btn" href="' + esc(videos) + '" target="_blank" rel="noopener">▶️ ' + esc(VSP.t("teams.videos_open")) + "</a>";
+    }
     draw();
+    if (VSP.member.approved().indexOf(t.id) >= 0 && VSP.fs) {
+      VSP.fs.get("equips/" + t.id + "/video/llista").then(function (d) { videos = VSP.teamVideoUrl(d && d.url); }, function () { videos = null; })
+        .then(function () { var s = document.getElementById("team-videos"); if (s && location.hash === "#equip/" + arg) s.innerHTML = "<h2>" + esc(VSP.t("teams.videos")) + "</h2>" + videosHtml(); });
+    }
     var redraw = function () { if (location.hash === "#equip/" + arg) draw(); };
     VSP.on("favs", redraw);
     VSP.on("squads", redraw);
