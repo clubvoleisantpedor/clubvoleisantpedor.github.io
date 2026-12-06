@@ -5,11 +5,11 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Descarrega l’app</title>
-<meta name="description" content="Descarrega l’última versió de l’app del Club Vòlei Santpedor per a Android.">
+<title>App del Club Vòlei Santpedor</title>
+<meta name="description" content="L’app del Club Vòlei Santpedor: guia d’instal·lació per a Android i per a iPhone, vídeo i codi QR.">
 <link rel="icon" href="../live/logo.jpg">
 <meta property="og:title" content="App del Club Vòlei Santpedor">
-<meta property="og:description" content="Calendari, resultats, partits en directe i avisos del club. Per a Android.">
+<meta property="og:description" content="Calendari, resultats, partits en directe i avisos del club. Per a Android i iPhone.">
 <meta property="og:image" content="https://clubvoleisantpedor.github.io/live/logo.jpg">
 <style>
   :root { --bg:#f6f7f8; --card:#fff; --text:#15191c; --muted:#5f6b73; --line:#e3e7ea; --accent:#b9f6c0; --brand:#0f5132; }
@@ -48,19 +48,10 @@
   <div class="muted">Calendari i resultats de tots els equips, partits en directe, avisos, horaris i cotxes compartits.</div>
 
   <div class="btns">
-    <a class="btn" id="dl" href="https://github.com/clubvoleisantpedor/voleimanagerV/raw/main/VoleiSantpedor.apk">⬇️ Descarrega per a Android</a>
-    <a class="btn alt" id="ios-btn" href="guia/#iphone">🍎 Per a iPhone</a>
+    <a class="btn" id="and-btn" href="guia/">🤖 Guia per a Android</a>
+    <a class="btn alt" id="ios-btn" href="iphone/">🍎 Guia per a iPhone</a>
   </div>
-  <div class="muted" id="ver">Sempre l’última versió</div>
-  <div class="muted" id="auto" hidden>La descàrrega comença sola…</div>
-
-  <div class="card" id="ios">
-    <h2>🍎 Tens iPhone?</h2>
-    L’app d’Android no s’hi pot instal·lar, però el <a href="../">web del club</a> funciona com una app: agenda, resultats, avisos,
-    horaris i directes. Obre’l amb <b>Safari</b>, toca <b>Compartir</b> ⬆️ i <b>«Afegeix a la pantalla d’inici»</b>.
-    Obre’l des de la icona i activa els <b>🔔 avisos</b>: t’arribaran els avisos del club, les convocatòries, les enquestes i les respostes de la junta.
-    <p style="margin:10px 0 0"><a href="guia/#iphone"><b>📘 Guia per a iPhone</b></a>: els passos amb detall.</p>
-  </div>
+  <div class="muted">Tria el teu mòbil: la guia t’explica pas a pas com instal·lar-la<span id="ver"></span>.</div>
 
   <div class="card video" id="video">
     <h2>🎬 Coneix l’app</h2>
@@ -83,40 +74,24 @@
 
   <div id="qr"><div class="muted">Des de l’ordinador? Escaneja-ho amb el mòbil:</div><div id="qrbox"></div></div>
 
-  <div class="card">
-    <h2>Com s’instal·la?</h2>
-    <ol>
-      <li>Toca <b>Descarrega</b> des del mòbil Android.</li>
-      <li>Obre el fitxer <i>VoleiSantpedor.apk</i> (a les notificacions o a Baixades).</li>
-      <li>Si el mòbil ho demana, permet <i>instal·lar aplicacions d’aquest origen</i>.</li>
-      <li>Ja està! L’app avisa sola quan hi ha versions noves.</li>
-    </ol>
-    <p style="margin:10px 0 0"><a href="guia/"><b>📘 Guia pas a pas</b></a>: què fer si el mòbil diu «origen desconegut», Play Protect, Samsung o Xiaomi, permisos i problemes habituals.</p>
-  </div>
-  <p class="muted">App per a Android · a l’iPhone, el <a href="../">web del club</a></p>
+  <p class="muted">Android: app pròpia del club · iPhone: el <a href="../">web del club</a> com una app</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 (function () {
   "use strict";
-  var APK = document.getElementById("dl").href;
   function code(t) { var m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(t); return m ? (+m[1]) * 10000 + (+m[2]) * 100 + (+m[3]) : -1; }
   fetch("https://api.github.com/repos/clubvoleisantpedor/voleimanagerV/tags?per_page=100").then(function (r) { return r.json(); }).then(function (tags) {
     var best = tags.map(function (t) { return t.name; }).filter(function (n) { return code(n) >= 0; })
       .sort(function (a, b) { return code(b) - code(a); })[0];
-    if (best) document.getElementById("ver").textContent = "Última versió: " + best.replace(/^v/, "");
+    if (best) document.getElementById("ver").textContent = " (Android: versió " + best.replace(/^v/, "") + ")";
   }).catch(function () {});
   try { new QRCode(document.getElementById("qrbox"), { text: "https://clubvoleisantpedor.github.io/app/", width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
-  // iPhone: the APK is useless; offer the web version instead
+  // the guide for this phone first and highlighted
   var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   if (ios) {
-    document.getElementById("dl").href = "../"; document.getElementById("dl").textContent = "📱 Obre la versió per a iPhone";
-    document.getElementById("ios-btn").textContent = "📘 Com afegir-la a l’iPhone";
-  }
-  // Android phone (e.g. arrived from the poster QR): start the download directly
-  if (/Android/i.test(navigator.userAgent) && location.hash !== "#no" && location.hash !== "#video") {   // #video: came to watch the film
-    document.getElementById("auto").hidden = false;
-    setTimeout(function () { location.href = APK; }, 1200);
+    var a = document.getElementById("and-btn"), b = document.getElementById("ios-btn");
+    a.className = "btn alt"; b.className = "btn"; a.parentNode.insertBefore(b, a);
   }
 })();
 </script>
