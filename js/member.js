@@ -789,8 +789,8 @@
     });
   };
   /**
-   * Squads (plantilles): minors' names, only for approved members of any club team and editors
-   * (docs/firestore.rules). The rules follow the pointer socis/{uid} = {equip} to a team where
+   * Squads (plantilles): minors' names. vsp-v67: each team only for its approved members (and editors,
+   * from the editors zone); docs/firestore.rules checks the membership on every read. The rules follow the pointer socis/{uid} = {equip} to a team where
    * this browser is approved (MembersRepository.ensurePointer). Others only get the adults' (Màsters).
    */
   var PUBLIC_SQUADS = [-3];
@@ -810,7 +810,12 @@
   }
   M.loadSquads = function () {
     var ap = M.approved();
-    var load = ap.length ? ensurePointer(ap).then(function () { return VSP.fs.list("plantilles"); }).catch(publicSquads)
+    var load = ap.length ? ensurePointer(ap).catch(function () {}).then(function () {
+      var ids = ap.concat(PUBLIC_SQUADS.filter(function (t) { return ap.indexOf(t) < 0; }));
+      return Promise.all(ids.map(function (t) {
+        return VSP.fs.get("plantilles/" + t).then(function (d) { if (d) d.id = String(t); return d; }, function () { return null; });
+      })).then(function (l) { return l.filter(Boolean); });
+    }).catch(publicSquads)
       : ensurePointer([]).catch(function () {}).then(publicSquads);
     return load.then(function (l) { VSP.data.plantilles = l || []; VSP.emit("squads"); });
   };

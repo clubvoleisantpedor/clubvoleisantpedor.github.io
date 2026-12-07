@@ -81,7 +81,7 @@
       var squad = t.fed ? [] : VSP.squad(t.id);
       var players = squad.filter(function (m) { return !VSP.isStaff(m); }), staff = squad.filter(VSP.isStaff);
       var numbers = players.some(function (m) { return m.dorsal; });
-      var locked = !squad.length && !VSP.member.approved().length && t.id !== -3;
+      var locked = !squad.length && VSP.member.approved().indexOf(t.id) < 0 && t.id !== -3;
       el.innerHTML =
         '<section class="team-head"><div><div class="meta">' + esc(VSP.teamSub(t)) + "</div>" +
         (st ? '<div class="meta">👤 ' + esc(st) + "</div>" : "") + "</div>" + star(t.id) + "</section>" +
