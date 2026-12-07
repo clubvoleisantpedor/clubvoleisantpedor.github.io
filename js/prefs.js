@@ -101,6 +101,9 @@
         "<section><h2>📢 " + esc(T("pf.notices")) + "</h2>" + sw("pf-urgent", VSP.store("notices_urgent") !== "0", T("pf.notices_urgent")) +
         '<p class="muted">' + esc(T("pf.notices_note")) + "</p></section>" +
 
+        (VSP.introAvailable ? "<section><h2>🎬 " + esc(T("pf.intro")) + "</h2>" + sw("pf-intro", VSP.store("intro_video") !== "0", T("pf.intro_sw")) +
+        '<p class="muted">' + esc(T("pf.intro_note")) + "</p></section>" : "") +
+
         "<section><h2>🔠 " + esc(T("pf.text")) + "</h2>" + sw("pf-text", VSP.store("text_size") === "large", T("pf.text_sw")) + "</section>" +
 
         "<section><h2>🧹 " + esc(T("pf.privacy")) + "</h2>" +
@@ -142,6 +145,7 @@
       $("pf-agmine").onchange = function () { if (VSP.setAgendaMineDefault) VSP.setAgendaMineDefault(this.checked); else VSP.store("ag_mine_default", this.checked ? "1" : null); };
       $("pf-urgent").onchange = function () { VSP.store("notices_urgent", this.checked ? null : "0"); if (VSP.renderNotices) VSP.renderNotices(); };
       $("pf-stats").onchange = function () { if (VSP.statsAnswer) VSP.statsAnswer(this.checked); if (VSP.renderStatsAsk) VSP.renderStatsAsk(); };
+      if ($("pf-intro")) $("pf-intro").onchange = function () { VSP.store("intro_video", this.checked ? null : "0"); };
       $("pf-text").onchange = function () {
         VSP.store("text_size", this.checked ? "large" : null);
         if (this.checked) document.documentElement.setAttribute("data-text", "large"); else document.documentElement.removeAttribute("data-text");
