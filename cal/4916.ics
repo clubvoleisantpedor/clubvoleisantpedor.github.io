@@ -28,7 +28,7 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:85712@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;TZID=Europe/Madrid:20260926T100000
 DTEND;TZID=Europe/Madrid:20260926T120000
 SUMMARY:🏐 Infantil Femení N: Santpedor N – Volei Molins Negre (3-2)
@@ -41,7 +41,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85712
 END:VEVENT
 BEGIN:VEVENT
 UID:85714@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;TZID=Europe/Madrid:20261003T090000
 DTEND;TZID=Europe/Madrid:20261003T110000
 SUMMARY:🏐 Infantil Femení N: Infantil Blau VSF – Santpedor N (0-3)
@@ -54,7 +54,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85714
 END:VEVENT
 BEGIN:VEVENT
 UID:85719@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;TZID=Europe/Madrid:20261017T130000
 DTEND;TZID=Europe/Madrid:20261017T150000
 SUMMARY:🏐 Infantil Femení N: Santpedor N – Volei Rubi Vermell Prefer
@@ -68,7 +68,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85719
 END:VEVENT
 BEGIN:VEVENT
 UID:85723@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;TZID=Europe/Madrid:20261025T090000
 DTEND;TZID=Europe/Madrid:20261025T110000
 SUMMARY:🏐 Infantil Femení N: CV Sant Quirze Blanc Infantil – Santped
@@ -82,7 +82,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85723
 END:VEVENT
 BEGIN:VEVENT
 UID:85726@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;TZID=Europe/Madrid:20261107T130000
 DTEND;TZID=Europe/Madrid:20261107T150000
 SUMMARY:🏐 Infantil Femení N: Santpedor N – CN Terrassa B (0-3)
@@ -95,7 +95,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85726
 END:VEVENT
 BEGIN:VEVENT
 UID:85732@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;TZID=Europe/Madrid:20261115T160000
 DTEND;TZID=Europe/Madrid:20261115T180000
 SUMMARY:🏐 Infantil Femení N: Club Esportiu Sant Cugat Titans Vermell 
@@ -109,7 +109,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85732
 END:VEVENT
 BEGIN:VEVENT
 UID:85733@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;TZID=Europe/Madrid:20261121T130000
 DTEND;TZID=Europe/Madrid:20261121T150000
 SUMMARY:🏐 Infantil Femení N: Santpedor N – Dental Company Volei Cast
@@ -123,7 +123,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85733
 END:VEVENT
 BEGIN:VEVENT
 UID:85740@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;TZID=Europe/Madrid:20261129T104500
 DTEND;TZID=Europe/Madrid:20261129T124500
 SUMMARY:🏐 Infantil Femení N: Volei Molins Negre – Santpedor N (1-3)
@@ -136,7 +136,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85740
 END:VEVENT
 BEGIN:VEVENT
 UID:85742@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;TZID=Europe/Madrid:20261212T100000
 DTEND;TZID=Europe/Madrid:20261212T120000
 SUMMARY:🏐 Infantil Femení N: Santpedor N – Infantil Blau VSF
@@ -149,7 +149,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85742
 END:VEVENT
 BEGIN:VEVENT
 UID:85747@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;VALUE=DATE:20261220
 DTEND;VALUE=DATE:20261221
 SUMMARY:🏐 Infantil Femení N: Volei Rubi Vermell Preferente – Santped
@@ -163,7 +163,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85747
 END:VEVENT
 BEGIN:VEVENT
 UID:85751@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;VALUE=DATE:20270110
 DTEND;VALUE=DATE:20270111
 SUMMARY:🏐 Infantil Femení N: Santpedor N – CV Sant Quirze Blanc Infa
@@ -177,7 +177,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85751
 END:VEVENT
 BEGIN:VEVENT
 UID:85754@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;VALUE=DATE:20270117
 DTEND;VALUE=DATE:20270118
 SUMMARY:🏐 Infantil Femení N: CN Terrassa B – Santpedor N · hora per
@@ -191,7 +191,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85754
 END:VEVENT
 BEGIN:VEVENT
 UID:85760@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;VALUE=DATE:20270124
 DTEND;VALUE=DATE:20270125
 SUMMARY:🏐 Infantil Femení N: Santpedor N – Club Esportiu Sant Cugat 
@@ -205,7 +205,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85760
 END:VEVENT
 BEGIN:VEVENT
 UID:85761@voleisantpedor
-DTSTAMP:20261207T130707Z
+DTSTAMP:20261207T192839Z
 DTSTART;VALUE=DATE:20270131
 DTEND;VALUE=DATE:20270201
 SUMMARY:🏐 Infantil Femení N: Dental Company Volei Castellar Blanc – 
