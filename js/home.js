@@ -269,6 +269,7 @@
     return { sets: sets, h: done ? sets[sets.length - 1][0] : h, a: done ? sets[sets.length - 1][1] : a, sh: sh, sa: sa, done: done, n: sets.length + (done ? 0 : 1) };
   };
   var STALE = 3 * 3600 * 1000;
+  var MAX_MATCH = 12 * 3600 * 1000;
   function lines(url) {
     return fetch(url).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
       return t.split("\n").map(function (l) { try { return JSON.parse(l); } catch (e) { return null; } }).filter(function (m) { return m && m.event === "message"; });
@@ -315,6 +316,8 @@
           if (!snap) return null;
           var s = VSP.replay(snap);
           if ((snap.end || 0) !== 0 || s.done || now - (snap.t || 0) >= STALE) return null;
+          // ⏳ vsp-v68 (app 01.61.02): no match lasts 12 h — a phone that kept a match open for days is not «live»
+          if (now - (snap.st || snap.id || now) >= MAX_MATCH) return null;
           var x = { a: { topic: a.topic, h: snap.h, a: snap.a, c: snap.c }, d: snap, s: s };
           // 📺 the match also has video on the club's YouTube channel
           return VSP.fs.get("videos/" + a.topic).then(function (v) {

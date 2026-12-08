@@ -431,6 +431,10 @@
           <input id="al-titol" type="text" maxlength="80">
           <label class="f" for="al-data">Data</label>
           <input id="al-data" type="date">
+          <label class="f" for="al-carpeta">Carpeta (opcional)</label>
+          <input id="al-carpeta" type="text" maxlength="200" list="al-carpetes" placeholder="Lliga 2025-26/Jornada 3">
+          <datalist id="al-carpetes"></datalist>
+          <div class="meta">Dins la col·lecció de l'equip a la galeria. Amb «/» fas carpetes dins de carpetes.</div>
           <div class="f" id="al-teams-l">Equips</div>
           <div class="chips" id="al-teams" role="group" aria-labelledby="al-teams-l"></div>
           <div id="al-existing-box" hidden>
@@ -1512,9 +1516,22 @@
       });
     }
     function defaultAlbumTitle(todayIso) { var d = parseDay(todayIso); return ("Fotos de les famílies · " + CA_MON[d.getMonth()] + " " + d.getFullYear()).slice(0, 80); }
+    /** 🗂️ vsp-v68: "Lliga 2025-26 / Jornada 3/" → "Lliga 2025-26/Jornada 3" (as the app's GalleryTree: ≤ 5 levels of ≤ 40). Pure. */
+    function albumFolder(p) {
+      return String(p || "").split("/").map(function (x) { return x.trim().slice(0, 40); }).filter(Boolean).slice(0, 5).join("/");
+    }
+    /** Every folder path used by the albums ("A", "A/B"…), to offer them. Pure. */
+    function albumFolders(albums) {
+      var seen = {}, out = [];
+      albums.forEach(function (a) {
+        var parts = albumFolder(a.carpeta).split("/").filter(Boolean);
+        for (var i = 1; i <= parts.length; i++) { var k = parts.slice(0, i).join("/"); if (!seen[k.toLowerCase()]) { seen[k.toLowerCase()] = 1; out.push(k); } }
+      });
+      return out.sort(function (x, y) { return x.toLowerCase() < y.toLowerCase() ? -1 : 1; });
+    }
     function albumDoc(meta, photos) {
       return { titol: String(meta.titol || "").trim().slice(0, 80), data: String(meta.data || "").trim(), equips: uniqInts(meta.equips),
-               fotos: photos.slice(), portada: photos[0] || "" };
+               fotos: photos.slice(), portada: photos[0] || "", carpeta: albumFolder(meta.carpeta) };
     }
     function checkAlbum(meta, me, photoCount) {
       if (!String(meta.titol || "").trim()) return "Posa un títol.";
@@ -1734,7 +1751,7 @@
              PLATFORM_NAMES: PLATFORM_NAMES, platformOf: platformOf, sectionCounts: sectionCounts, recentCalls: recentCalls, participationTeam: participationTeam,
              clubPercent: clubPercent, monthSnapshot: monthSnapshot, monthsOf: monthsOf, newPerMonth: newPerMonth, statsCsv: statsCsv, errSignature: errSignature,
              groupErrors: groupErrors, COLLECTIONS: COLLECTIONS, docSummary: docSummary, countQuery: countQuery, proposalsQuery: proposalsQuery,
-             proposalVisible: proposalVisible, albumsFor: albumsFor, defaultAlbumTitle: defaultAlbumTitle, albumDoc: albumDoc, checkAlbum: checkAlbum,
+             proposalVisible: proposalVisible, albumsFor: albumsFor, defaultAlbumTitle: defaultAlbumTitle, albumDoc: albumDoc, albumFolder: albumFolder, albumFolders: albumFolders, checkAlbum: checkAlbum,
              waPost: waPost, INV: INV, invCode: invCode, invCodeOk: invCodeOk, invFormat: invFormat, invUrl: invUrl, invRolesFor: invRolesFor,
              invParse: invParse, invState: invState, invSquadOf: invSquadOf, invSquadName: invSquadName, invPlayers: invPlayers, invMissing: invMissing,
              invOf: invOf, invSuggestedName: invSuggestedName, invNew: invNew, invDoc: invDoc, invFields: invFields, invCheck: invCheck,
@@ -3604,7 +3621,7 @@
       var d = a.d, teams = H.teamsOf(d), mine = H.canPublishFor(S.me, teams), ids = photoIds(a), cover = d.portada || ids[0];
       return '<div class="item"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><img class="thumb" alt="" data-cover="' + esc(cover || "") + '">' +
         '<div style="min-width:0"><h4>' + esc(d.titol || "(sense títol)") + '</h4><div class="meta">' +
-        esc([d.data ? fmtDay(d.data) : "", ids.length + " fotos", teamsText(teams), d.autorNom ? "per " + d.autorNom : ""].filter(Boolean).join(" · ")) + "</div></div></div>" +
+        esc([d.data ? fmtDay(d.data) : "", ids.length + " fotos", teamsText(teams), d.carpeta ? "🗂️ " + d.carpeta : "", d.autorNom ? "per " + d.autorNom : ""].filter(Boolean).join(" · ")) + "</div></div></div>" +
         '<div class="row" style="margin-top:8px">' +
         (mine ? '<button class="btn ghost small" type="button" data-aedit="' + i + '">✏️ Edita</button>' : "") +
         (H.isJunta(S.me) ? '<button class="btn ghost small" type="button" data-awa="' + i + '">📋 Text per WhatsApp</button>' : "") +
@@ -3635,6 +3652,8 @@
     alEditing = a || null;
     $("al-form-title").textContent = a ? "Edita l'àlbum" : "Nou àlbum";
     $("al-titol").value = a ? String(a.d.titol || "") : ""; $("al-data").value = a ? String(a.d.data || "") : todayIso();
+    $("al-carpeta").value = a ? String(a.d.carpeta || "") : "";
+    $("al-carpetes").innerHTML = H.albumFolders(albums.map(function (x) { return x.d; })).map(function (f) { return '<option value="' + esc(f) + '">'; }).join("");
     alTeams = a ? H.teamsOf(a.d) : (H.isJunta(S.me) ? [] : H.allowedTeams(S.me, TEAM_ORDER).slice(0, 1));
     alKeep = a ? photoIds(a) : []; alRemoved = []; alNew = [];
     renderAlbumForm(); setMsg($("al-msg"), "");
@@ -3688,7 +3707,7 @@
   $("al-form").onsubmit = function (ev) {
     ev.preventDefault(); if (alBusy) return;
     var msg = $("al-msg"), keep = alKeep.filter(function (id) { return alRemoved.indexOf(id) < 0; }), removed = alRemoved.slice(), add = alNew.slice();
-    var meta = { titol: $("al-titol").value, data: $("al-data").value, equips: alTeams.slice() };
+    var meta = { titol: $("al-titol").value, data: $("al-data").value, equips: alTeams.slice(), carpeta: $("al-carpeta").value };
     var err = H.checkAlbum(meta, S.me, keep.length + add.length);
     if (err) { setMsg(msg, err, "err"); return; }
     var teams = H.uniqInts(meta.equips), ids = keep.slice(), path = alEditing ? alEditing.path : null, exists = !!alEditing;
@@ -3791,7 +3810,7 @@
       if (!ph.jpeg) throw failure("NOT_FOUND");
       if (albumId) {
         return fsGet("albums/" + albumId).then(function (a) {
-          var teams = H.teamsOf(a.d), meta = { titol: a.d.titol, data: a.d.data, equips: teams };
+          var teams = H.teamsOf(a.d), meta = { titol: a.d.titol, data: a.d.data, equips: teams, carpeta: a.d.carpeta };
           title = String(a.d.titol || "");
           return uploadPhoto(albumId, ph, teams).then(function (id) {
             return fsReplace(a.path, H.stamp(H.albumDoc(meta, (a.d.fotos || []).map(String).concat([id])), S.me, S.uid, nowIso()), null, true);

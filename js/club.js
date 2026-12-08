@@ -8,16 +8,36 @@
   function albums() {
     var out = (VSP.data.albums || []).filter(function (a) { return Array.isArray(a.fotos) && a.fotos.length; }).map(function (a) {
       return { id: "fs-" + a.id, title: a.titol || "", date: a.data || "", teams: a.equips || [], cover: "fs:" + (a.portada || a.fotos[0]),
-        photos: a.fotos.map(function (f) { return "fs:" + f; }) };
+        photos: a.fotos.map(function (f) { return "fs:" + f; }), folder: splitFolder(a.carpeta) };
     });
     (VSP.data.albumsWeb || []).forEach(function (a) {
       var photos = (a.fotos || []).map(function (f) { return /^https:\/\//.test(f) ? f : "club/" + String(f).replace(/^\/+/, ""); })
         .filter(function (f) { return !/\.\.|^club\/[a-z]+:/i.test(f); });
       var link = VSP.safeUrl(a.enllac);
       if (!a.titol || (!photos.length && !link)) return;
-      out.push({ id: "w-" + (a.id || a.data + a.titol), title: a.titol, date: a.data || "", teams: a.equips || [], cover: photos[0] || null, photos: photos, link: link });
+      out.push({ id: "w-" + (a.id || a.data + a.titol), title: a.titol, date: a.data || "", teams: a.equips || [], cover: photos[0] || null, photos: photos, link: link,
+        folder: splitFolder(a.carpeta) });
     });
     return out.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+  }
+  // 🗂️ vsp-v68 (app 01.61.02): collections per team («Club» = albums of the whole club) and folders within
+  // folders from each album's «carpeta» ("Lliga 2025-26/Jornada 3"), like the app's GalleryTree
+  function splitFolder(p) {
+    return String(p || "").split("/").map(function (x) { return x.trim().slice(0, 40); }).filter(Boolean).slice(0, 5);
+  }
+  function teamsOfAlbum(a) { return a.teams && a.teams.length ? a.teams : [0]; }
+  function low(l) { return l.map(function (x) { return x.toLowerCase(); }).join("/"); }
+  function collName(t) { return t === 0 ? "Club" : ((VSP.team(t) || {}).short || (VSP.team(t) || {}).name || String(t)); }
+  function galHref(parts) { return "#galeria/" + parts.map(function (x) { return encodeURIComponent(x); }).join("/"); }
+  function folderCard(href, name, n, cover) {
+    return '<a class="album folder" href="' + esc(href) + '" data-href="' + esc(href) + '">' +
+      (cover ? '<img alt="" loading="lazy" data-thumb="' + esc(cover) + '">' : '<span class="noimg">🗂️</span>') +
+      "<b>" + esc(name) + '</b><span class="meta">' + esc(VSP.tn("gal.albums", n)) + "</span></a>";
+  }
+  function albumCard(a) {
+    return '<a class="album" href="#album/' + esc(a.id) + '" data-href="#album/' + esc(a.id) + '">' +
+      (a.cover ? '<img alt="" loading="lazy" data-thumb="' + esc(a.cover) + '">' : '<span class="noimg">🖼️</span>') +
+      "<b>" + esc(a.title) + '</b><span class="meta">' + esc(VSP.fmtDate(a.date)) + " · " + esc(VSP.tn("gal.photos", a.photos.length)) + "</span></a>";
   }
   var thumbCache = {};
   /** Fills <img data-thumb="fs:ID"> with the photos' thumbnails (one batch request). */
@@ -38,14 +58,37 @@
     }
   }
   VSP.pages.galeria = { tab: "club", render: function (arg, el, title) {
-    title(VSP.t("gal.title"));
-    var list = albums();
-    el.innerHTML = (VSP.featureOn("fotos") ? '<div class="row" style="margin:12px 0"><a class="btn ghost" href="#proposa" data-href="#proposa">' + esc(VSP.t("gal.propose")) + "</a></div>" : "") +
-      (list.length ? '<div class="albums">' + list.map(function (a) {
-        return '<a class="album" href="#album/' + esc(a.id) + '" data-href="#album/' + esc(a.id) + '">' +
-          (a.cover ? '<img alt="" loading="lazy" data-thumb="' + esc(a.cover) + '">' : '<span class="noimg">🖼️</span>') +
-          "<b>" + esc(a.title) + '</b><span class="meta">' + esc(VSP.fmtDate(a.date)) + " · " + esc(VSP.tn("gal.photos", a.photos.length)) + "</span></a>";
-      }).join("") + "</div>" : '<section><div class="empty">' + esc(VSP.t("gal.none")) + "</div></section>");
+    var at = String(arg || "").split("/").filter(Boolean);
+    var team = at.length ? Number(at[0]) : NaN, path = at.slice(1);
+    var list = albums(), head = "", cards = "";
+    if (isNaN(team)) {
+      // the collections: «Club» first, then the teams in the club's order
+      title(VSP.t("gal.title"));
+      head = VSP.featureOn("fotos") ? '<div class="row" style="margin:12px 0"><a class="btn ghost" href="#proposa" data-href="#proposa">' + esc(VSP.t("gal.propose")) + "</a></div>" : "";
+      var by = {}, order = [];
+      list.forEach(function (a) { teamsOfAlbum(a).forEach(function (t) { if (!by[t]) { by[t] = []; order.push(t); } by[t].push(a); }); });
+      function rank(t) { if (t === 0) return -1; var i = VSP.TEAM_ORDER.indexOf(t); return i < 0 ? 1e6 : i; }
+      order.sort(function (x, y) { return rank(x) - rank(y); });
+      cards = order.map(function (t) { return folderCard(galHref([String(t)]), "🏐 " + collName(t), by[t].length, by[t][0].cover); }).join("");
+    } else {
+      // one collection: its folders at this level, then the albums right here
+      title(path.length ? path[path.length - 1] : collName(team));
+      var p = low(path), folders = {}, names = [], here = [];
+      list.filter(function (a) { return teamsOfAlbum(a).indexOf(team) >= 0; }).forEach(function (a) {
+        if (a.folder.length > path.length && low(a.folder.slice(0, path.length)) === p) {
+          var k = a.folder[path.length].toLowerCase();
+          if (!folders[k]) { folders[k] = { name: a.folder[path.length], n: 0, cover: a.cover }; names.push(k); }
+          folders[k].n++;
+        } else if (low(a.folder) === p) here.push(a);
+      });
+      names.sort();
+      var crumbs = [{ href: "#galeria", name: VSP.t("gal.title") }, { href: galHref([String(team)]), name: collName(team) }]
+        .concat(path.slice(0, -1).map(function (x, i) { return { href: galHref([String(team)].concat(path.slice(0, i + 1))), name: x }; }));
+      head = '<p class="meta crumbs">' + crumbs.map(function (c) { return '<a href="' + esc(c.href) + '" data-href="' + esc(c.href) + '">' + esc(c.name) + "</a>"; }).join(" › ") + "</p>";
+      cards = names.map(function (k) { var f = folders[k]; return folderCard(galHref([String(team)].concat(path, [f.name])), "🗂️ " + f.name, f.n, f.cover); }).join("") +
+        here.map(albumCard).join("");
+    }
+    el.innerHTML = head + (cards ? '<div class="albums">' + cards + "</div>" : '<section><div class="empty">' + esc(VSP.t("gal.none")) + "</div></section>");
     loadThumbs(el);
   } };
   VSP.pages.album = { tab: "club", render: function (id, el, title) {

@@ -263,7 +263,9 @@ def plan_tournaments(state, tours, subs, today):
             if t["id"] not in before:
                 p = {"title": "🏆 Torneig: " + short(t["nom"], 80), "body": short(" · ".join(x for x in (t.get("data"), t.get("hora"), t.get("lloc")) if x)),
                      "url": "/#torneig/" + t["id"], "tag": "tor-" + t["id"]}
-            elif n > before[t["id"]]:
+            elif before[t["id"]] == 0 and n > 0 and t["data"] > today:
+                # vsp-v68 / 01.61.02: only once, when the times first come out, and never on the day itself
+                # (coaches add times and results match by match: each one was a new notification)
                 p = {"title": "🏆 Horaris del torneig " + short(t["nom"], 70), "body": "%d partits amb hora · %s" % (n, t.get("lloc") or t.get("data")),
                      "url": "/#torneig/" + t["id"], "tag": "torh-" + t["id"] + "-" + str(n)}
             else:

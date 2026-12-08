@@ -386,6 +386,8 @@
     // ---- club.js: gallery, friendlies, halls guide, values, kit orders, propose photos
     "gal.title": ["Galeria de fotos", "Galería de fotos", "Photo gallery"],
     "gal.propose": ["📷 Proposa una foto", "📷 Propón una foto", "📷 Suggest a photo"],
+    "gal.albums.one": ["{0} àlbum", "{0} álbum", "{0} album"],
+    "gal.albums.other": ["{0} àlbums", "{0} álbumes", "{0} albums"],
     "gal.photos.one": ["{0} foto", "{0} foto", "{0} photo"],
     "gal.photos.other": ["{0} fotos", "{0} fotos", "{0} photos"],
     "gal.none": ["Encara no hi ha àlbums.", "Todavía no hay álbumes.", "No albums yet."],
