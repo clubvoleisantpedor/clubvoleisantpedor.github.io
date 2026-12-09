@@ -1,0 +1,471 @@
+/*
+ * 📡 Marcador en directe des de la web (vsp-v70): the same broadcast as the app's scoreboard.
+ *  - Same wire format (live/LiveCodec.kt), signed like the app (live/LiveSign.kt: ECDSA P-256, raw r||s).
+ *  - Same permissions: anybody can broadcast with a private link; to appear in the club's «En directe»
+ *    list (and notify the families) the browser must be an editor (session of the editors' zone) or an
+ *    approved player / family of the team (anonymous session) — the Firestore rules decide.
+ *  - Same match lock (live/BroadcastLock.kt): one phone per match, «fi» when it is over, the board can stop it.
+ *  - The match survives a reload (localStorage) while it is under 12 h old.
+ */
+(function () {
+  "use strict";
+  var VSP = window.VSP, $ = VSP.$, esc = VSP.esc;
+  function T() { return VSP.t.apply(null, arguments); }
+
+  var STORE = "scorer_v1";
+  var ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
+  var BEAT_MS = 90000, STALE_MS = 15 * 60000, MAX_AGE = 12 * 3600000, MIN_GAP = 2500;
+  /** Formats of the app (scoreboard/ScoreEngine.kt Rules): setsToWin, points, tie-break, lead, time-outs, subs, all sets. */
+  var PRESETS = [
+    { k: "b5", r: [3, 25, 15, 2, 2, 6, 0] }, { k: "b3", r: [2, 25, 15, 2, 2, 6, 0] }, { k: "b3_21", r: [2, 21, 15, 2, 2, 6, 0] },
+    { k: "b3_15", r: [2, 15, 15, 2, 2, 6, 0] }, { k: "alevi", r: [3, 15, 15, 2, 2, 6, 1] }, { k: "one25", r: [1, 25, 15, 2, 2, 6, 0] }
+  ];
+
+  // ---------------------------------------------------------------- pure parts (tested with node)
+  var SC = VSP.scorer = {};
+  SC.newTopic = function (rnd) {
+    rnd = rnd || function (n) { var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+    var s = "vsp-"; for (var i = 0; i < 12; i++) s += ALPHABET[rnd(ALPHABET.length)]; return s;
+  };
+  /** BroadcastLock.key: "m" + federation id, or "x" + 20 hex of SHA-1(home|away|day) for a match typed by hand. */
+  SC.norm = function (s) {
+    var n = String(s || "").normalize("NFD");
+    try { n = n.replace(new RegExp("\\p{M}+", "gu"), ""); } catch (e) { n = n.replace(/[̀-ͯ]+/g, ""); }
+    return n.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  };
+  SC.lockKey = function (isq, home, away, day) {
+    if (isq !== null && isq !== undefined && isq !== "" && /^-?\d+$/.test(String(isq))) return Promise.resolve("m" + String(isq).replace("-", "n"));
+    var data = new TextEncoder().encode(SC.norm(home) + "|" + SC.norm(away) + "|" + day);
+    return crypto.subtle.digest("SHA-1", data).then(function (h) {
+      return "x" + Array.prototype.map.call(new Uint8Array(h), function (b) { return (b < 16 ? "0" : "") + b.toString(16); }).join("").slice(0, 20);
+    });
+  };
+  /** The wire snapshot (LiveCodec.encode), without the signature. */
+  SC.snapshot = function (m, end, now) {
+    return { v: 1, id: m.id, h: m.h, a: m.a, r: m.r, f: m.f, e: m.e, x: "", st: m.st, c: m.c || "", end: end, t: now };
+  };
+  /** The title on the relay (LiveCodec.title), in Catalan like the app. */
+  SC.title = function (m, s, end) {
+    var head = m.h + " " + s.sh + "-" + s.sa + " " + m.a;
+    if (end === 2) return head + " · Retransmissió aturada";
+    if (s.done || end === 1) return head + " · Final (" + s.sets.map(function (x) { return x[0] + "-" + x[1]; }).join(", ") + ")";
+    return head + " · Set " + s.n + ": " + s.h + "-" + s.a;
+  };
+  /** The app's ScoreEngine on the event log (same as live/index.html). */
+  SC.state = function (m) {
+    var r = String(m.r).split(",").map(Number);
+    var R = { win: r[0], pts: r[1], tb: r[2], lead: r[3], to: r[4], subs: r[5], all: r[6] === 1 };
+    R.max = R.win * 2 - 1;
+    var S = { sets: [], h: 0, a: 0, sh: 0, sa: 0, n: 1, server: m.f === "A" ? "A" : "H", toH: 0, toA: 0, suH: 0, suA: 0, done: false, R: R };
+    var first = S.server, e = m.e || "";
+    function target() { return (R.max > 1 && S.n === R.max) ? R.tb : R.pts; }
+    for (var i = 0; i < e.length && !S.done; i++) {
+      var c = e[i];
+      if (c === "[") { var j = e.indexOf("]", i); if (j < 0) break; i = j; continue; }
+      if (c === "h" || c === "a") {
+        var side = c === "h" ? "H" : "A";
+        S.server = side;
+        if (side === "H") S.h++; else S.a++;
+        if (Math.max(S.h, S.a) >= target() && Math.abs(S.h - S.a) >= R.lead) {
+          S.sets.push([S.h, S.a]); if (S.h > S.a) S.sh++; else S.sa++;
+          S.done = R.all ? S.sets.length >= R.max : (S.sh === R.win || S.sa === R.win);
+          if (!S.done) { S.n++; S.h = 0; S.a = 0; S.toH = S.toA = S.suH = S.suA = 0; first = first === "H" ? "A" : "H"; S.server = first; }
+        }
+      } else if (c === "T") S.toH = Math.min(S.toH + 1, R.to);
+      else if (c === "t") S.toA = Math.min(S.toA + 1, R.to);
+      else if (c === "C") S.suH = Math.min(S.suH + 1, R.subs);
+      else if (c === "c") S.suA = Math.min(S.suA + 1, R.subs);
+      else if (c === "V" || c === "v") { S.server = c === "V" ? "H" : "A"; if (S.h === 0 && S.a === 0) first = S.server; }
+    }
+    if (S.done) { var last = S.sets[S.sets.length - 1]; S.h = last[0]; S.a = last[1]; }
+    S.setPoint = function (side) {
+      if (S.done) return false;
+      var mine = (side === "H" ? S.h : S.a) + 1, theirs = side === "H" ? S.a : S.h;
+      return mine >= target() && mine - theirs >= R.lead;
+    };
+    S.matchPoint = function (side) {
+      if (!S.setPoint(side)) return false;
+      var my = side === "H" ? S.sh : S.sa, their = side === "H" ? S.sa : S.sh;
+      return R.all ? (S.sets.length + 1 === R.max && my + 1 > their) : my + 1 === R.win;
+    };
+    return S;
+  };
+  /** Adds an event unless the match is over or a counter is full (the app's ScoreEngine caps them too). */
+  SC.add = function (m, ev) {
+    var s = SC.state(m);
+    if (s.done) return false;
+    if ((ev === "T" && s.toH >= s.R.to) || (ev === "t" && s.toA >= s.R.to) || (ev === "C" && s.suH >= s.R.subs) || (ev === "c" && s.suA >= s.R.subs)) return false;
+    m.e += ev; return true;
+  };
+  /** Undo the last event (line-ups in brackets are not added by the web). */
+  SC.undo = function (m) { if (m.e) m.e = m.e.slice(0, -1); };
+  /** resultats/{topic} (results/ResultsPublisher.kt). */
+  SC.result = function (m, s, at) {
+    var d = new Date(at);
+    return { local: m.h.slice(0, 60), visitant: m.a.slice(0, 60), sets_local: s.sh, sets_visitant: s.sa,
+      parcials: s.sets.map(function (x) { return x[0] + "-" + x[1]; }).join(", ").slice(0, 80), competicio: (m.c || "").slice(0, 80),
+      data: d.getFullYear() + "-" + VSP.pad(d.getMonth() + 1) + "-" + VSP.pad(d.getDate()), t: at };
+  };
+
+  // ---------------------------------------------------------------- keys and signature (WebCrypto)
+  function b64u(buf) {
+    var b = new Uint8Array(buf), s = ""; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  var ALG = { name: "ECDSA", namedCurve: "P-256" };
+  SC.newKeys = function () {
+    return crypto.subtle.generateKey(ALG, true, ["sign", "verify"]).then(function (kp) {
+      return Promise.all([crypto.subtle.exportKey("spki", kp.publicKey), crypto.subtle.exportKey("jwk", kp.privateKey)])
+        .then(function (x) { return { pub: b64u(x[0]), jwk: x[1], key: kp.privateKey }; });
+    });
+  };
+  SC.importKey = function (jwk) { return crypto.subtle.importKey("jwk", jwk, ALG, false, ["sign"]); };
+  SC.sign = function (d, topic, key) {
+    return crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(VSP.liveCanonical(d, topic)))
+      .then(function (sig) { d.sg = b64u(sig); return d; });
+  };
+
+  if (typeof document === "undefined" || !VSP.pages) return;   // node tests: pure parts only
+
+  // ---------------------------------------------------------------- sessions (same accounts as the app)
+  var edCache = null;
+  /** The editors' zone session of this browser (editors/index.html keeps its refresh token), or null. */
+  function editor() {
+    if (edCache && Date.now() < edCache.until) return Promise.resolve(edCache);
+    var rt = null;
+    try { rt = sessionStorage.getItem("vspe_refresh") || localStorage.getItem("vspe_refresh"); } catch (e) {}
+    if (!rt) return Promise.resolve(null);
+    return fetch("https://securetoken.googleapis.com/v1/token?key=" + VSP.FIREBASE_KEY, { method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(rt) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { return j && j.id_token ? (edCache = { kind: "ed", token: j.id_token, uid: j.user_id, until: Date.now() + 50 * 60000 }) : null; })
+      .catch(function () { return null; });
+  }
+  function tokenOf(kind) {
+    if (kind === "ed") return editor().then(function (e) { if (!e) throw new Error("no editor"); return e.token; });
+    return VSP.token();
+  }
+  function uidOf(kind) { return kind === "ed" ? editor().then(function (e) { return e && e.uid; }) : VSP.token().then(function () { return VSP.uid(); }); }
+  function fsCall(kind, method, path, body, query) {
+    return tokenOf(kind).then(function (t) {
+      var h = { Authorization: "Bearer " + t }; if (body) h["Content-Type"] = "application/json";
+      return fetch(VSP.FS_BASE + "/" + path + (query || ""), { method: method, headers: h, body: body ? JSON.stringify(body) : undefined });
+    }).then(function (r) {
+      if (r.status === 404 && method === "GET") return null;
+      return r.text().then(function (txt) {
+        if (!r.ok) { var e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
+        return txt ? JSON.parse(txt) : {};
+      });
+    });
+  }
+  function fsGet(kind, path) { return fsCall(kind, "GET", path).then(function (d) { return d && d.fields ? VSP.fsDoc(d) : null; }); }
+  function fsSet(kind, path, data) { return fsCall(kind, "PATCH", path, { fields: VSP.toFields(data) }); }
+  function fsUpdate(kind, path, data) {
+    var mask = Object.keys(data).map(function (k) { return "updateMask.fieldPaths=" + encodeURIComponent(k); }).join("&");
+    return fsCall(kind, "PATCH", path, { fields: VSP.toFields(data) }, "?" + mask + "&currentDocument.exists=true");
+  }
+  function fsDel(kind, path) { return fsCall(kind, "DELETE", path).catch(function () {}); }
+  function approvedTeams() { return (VSP.storeJson("mem_approved", undefined, []) || []).map(Number).filter(function (t) { return VSP.team(t); }); }
+
+  /** Who can list (for the setup screen): "ed", "anon" (with teams) or null (private link only). */
+  function whoLists(team) {
+    return editor().then(function (e) {
+      if (e) return { kind: "ed" };
+      var ap = approvedTeams();
+      return ap.length ? { kind: "anon", teams: ap, ofTeam: team != null && ap.indexOf(Number(team)) >= 0 } : null;
+    });
+  }
+
+  // ---------------------------------------------------------------- the broadcast
+  var M = null;          // { m: match, topic, jwk, kind, lock, listed, uid }
+  var key = null, sending = false, dirty = false, lastSent = 0, sendErr = "", beatTimer = null, wake = null;
+  function save() { if (M) VSP.store(STORE, JSON.stringify(M)); else try { localStorage.removeItem(STORE); } catch (e) {} }
+  function load() {
+    var o = null; try { o = JSON.parse(VSP.store(STORE) || "null"); } catch (e) {}
+    if (!o || !o.m || !o.topic || Date.now() - o.m.st > MAX_AGE) return null;
+    return o;
+  }
+
+  function post(path, title, body) {
+    return fetch(VSP.NTFY + "/" + path + (title ? "?title=" + encodeURIComponent(title) + "&tags=volleyball" : ""), { method: "POST", body: body })
+      .then(function (r) { if (!r.ok) { var e = new Error(r.status === 429 ? T("sc.err_rate") : T("sc.err_server", r.status)); throw e; } });
+  }
+  /** Sends the newest state: at most one message every MIN_GAP, retried until it gets through. */
+  function push(end) {
+    if (!M) return Promise.resolve();
+    if (end !== undefined) M.end = end;
+    if (sending) { dirty = true; return Promise.resolve(); }
+    sending = true; dirty = false;
+    var m = M.m, topic = M.topic, s = SC.state(m), d = SC.snapshot(m, M.end || 0, Date.now());
+    var p = (key ? SC.sign(d, topic, key) : Promise.resolve(d)).then(function (d2) { return post(topic, SC.title(m, s, M.end || 0), JSON.stringify(d2)); });
+    return p.then(function () { lastSent = Date.now(); sendErr = ""; }, function (e) { sendErr = navigator.onLine === false ? T("sc.err_offline") : (e.message || "error"); dirty = true; })
+      .then(function () {
+        status();
+        return new Promise(function (res) { setTimeout(res, sendErr ? 4000 : MIN_GAP); });
+      }).then(function () { sending = false; if (dirty && M) return push(); });
+  }
+  /** The last message (finished / stopped): sent on its own, a few retries, whatever the queue is doing. */
+  function finalSend(cur, k, endCode) {
+    var s = SC.state(cur.m), tries = 0;
+    function once() {
+      var d = SC.snapshot(cur.m, endCode, Date.now());
+      return (k ? SC.sign(d, cur.topic, k) : Promise.resolve(d)).then(function (d2) { return post(cur.topic, SC.title(cur.m, s, endCode), JSON.stringify(d2)); })
+        .catch(function () { if (++tries < 4) return new Promise(function (r) { setTimeout(r, 2500 * tries); }).then(once); });
+    }
+    return once();
+  }
+  function announce(live) {
+    var m = M.m, body = JSON.stringify({ v: 1, k: live ? "live" : "end", topic: M.topic, h: m.h, a: m.a, c: m.c || "", t: Date.now() });
+    var title = (live ? "En directe: " : "Final: ") + m.h + " - " + m.a, tries = 0;
+    (function go() { post(VSP.CHANNEL, title, body).catch(function () { if (++tries < 5) setTimeout(go, 3000 * tries); }); })();
+  }
+
+  /** Lists the match (directes + lock) with the editor or an approved-member session; resolves the kind, or null. */
+  function list(m, topic, pub, lock) {
+    var base = { pub: pub, h: m.h.slice(0, 60), a: m.a.slice(0, 60), c: (m.c || "").slice(0, 80), t: Date.now() };
+    function claim(kind) {
+      return uidOf(kind).then(function (uid) {
+        return fsGet(kind, "retransmissions/" + lock).then(function (old) {
+          if (old && old.fi) throw { ended: true };
+          if (old && old.owner !== uid && Date.now() - Number(old.viu || 0) < STALE_MS) throw { taken: true };
+          var now = Date.now();
+          return fsSet(kind, "retransmissions/" + lock, { owner: uid, topic: topic, h: base.h, a: base.a, t: now, viu: now });
+        }).then(function () { return { kind: kind, uid: uid }; }, function (e) {
+          return fsDel(kind, "directes/" + topic).then(function () { throw (e && (e.ended || e.taken)) ? e : (e && e.status === 403 ? { taken: true } : e); });
+        });
+      });
+    }
+    return editor().then(function (ed) {
+      if (ed) return fsSet("ed", "directes/" + topic, Object.assign({ owner: ed.uid }, base)).then(function () { return claim("ed"); });
+      var teams = [];
+      if (m.team != null) teams.push(Number(m.team));
+      approvedTeams().forEach(function (t) { if (teams.indexOf(t) < 0) teams.push(t); });
+      var i = 0;
+      function next() {
+        if (i >= teams.length) return null;
+        var t = teams[i++];
+        return VSP.token().then(function () {
+          return fsSet("anon", "directes/" + topic, Object.assign({ owner: VSP.uid(), equip: t }, base));
+        }).then(function () { return claim("anon"); }, function (e) { if (e && (e.ended || e.taken)) throw e; return next(); });
+      }
+      return next();
+    });
+  }
+
+  function start(m) {
+    var topic = SC.newTopic();
+    var day = new Date(m.st); day = day.getFullYear() + "-" + VSP.pad(day.getMonth() + 1) + "-" + VSP.pad(day.getDate());
+    var msg = $("sc-msg"); msg.textContent = T("sc.starting");
+    $("sc-go").disabled = true;
+    var lock;
+    return SC.lockKey(m.isq, m.h, m.a, day).then(function (k) {
+      lock = k;
+      return fsGet("anon", "retransmissions/" + lock).catch(function () { return null; });
+    }).then(function (old) {
+      if (old && old.fi) throw { ended: true };
+      if (old && Date.now() - Number(old.viu || 0) < STALE_MS && old.owner !== VSP.uid() && !(edCache && old.owner === edCache.uid)) throw { taken: true };
+      return SC.newKeys();
+    }).then(function (keys) {
+      key = keys.key;
+      return list(m, topic, keys.pub, lock).catch(function (e) { if (e && (e.ended || e.taken)) throw e; return null; })
+        .then(function (who) {
+          M = { m: m, topic: topic, jwk: keys.jwk, kind: who && who.kind, uid: who && who.uid, lock: who ? lock : null, listed: !!who, end: 0 };
+          save();
+          if (who) { announce(true); beat(); }
+          VSP.toast(T(who ? "sc.listed" : "sc.private"), 6000);
+          push();
+          VSP.replace("#marcador");
+          render($("page-body"));
+        });
+    }).catch(function (e) {
+      $("sc-go").disabled = false;
+      msg.textContent = e && e.ended ? T("sc.ended") : e && e.taken ? T("sc.taken") : T("sc.err_start");
+    });
+  }
+
+  /** Every BEAT_MS: renews «viu»; if the lock is gone (the board stopped it), the broadcast ends here. */
+  function beat() {
+    clearTimeout(beatTimer);
+    if (!M || !M.listed) return;
+    beatTimer = setTimeout(function () {
+      if (!M || !M.listed) return;
+      fsGet(M.kind, "retransmissions/" + M.lock).then(function (l) {
+        if (!M) return;
+        if (!l || l.owner !== M.uid || l.topic !== M.topic) { stopped(); return; }
+        return fsUpdate(M.kind, "retransmissions/" + M.lock, { viu: Date.now() }).then(beat);
+      }, function (e) { if (e && (e.status === 403 || e.status === 404)) stopped(); else beat(); });
+    }, document.hidden ? 15000 : BEAT_MS);
+  }
+  function stopped() {
+    if (!M) return;
+    var cur = M, k = key;
+    announce(false);
+    M = null; key = null; save(); clearTimeout(beatTimer);
+    finalSend(cur, k, 2);
+    alert(T("sc.stopped_by_board"));
+    if (VSP.currentTab === null || /^#marcador/.test(location.hash)) render($("page-body"));
+  }
+  /** [finished]: the match is over → the lock keeps «fi»; otherwise it is freed. */
+  function end(finished) {
+    if (!M) return;
+    var cur = M, k = key, s = SC.state(cur.m), endCode = s.done ? 1 : 2;
+    clearTimeout(beatTimer);
+    M = null; key = null; save();
+    var pSend = finalSend(cur, k, endCode);
+    if (cur.listed) {
+      announce(false);
+      var lockPath = "retransmissions/" + cur.lock;
+      fsGet(cur.kind, lockPath).then(function (l) {
+        if (!l || l.owner !== cur.uid || l.topic !== cur.topic) return;
+        return finished ? fsUpdate(cur.kind, lockPath, { fi: true, viu: Date.now() }).catch(function () { return fsDel(cur.kind, lockPath); }) : fsDel(cur.kind, lockPath);
+      }).catch(function () {});
+      if (finished && s.done) {
+        var doc = SC.result(cur.m, s, Date.now());
+        doc.autor = cur.uid;
+        fsSet(cur.kind, "resultats/" + cur.topic, doc).catch(function () {});
+      }
+    }
+    if (wake) { wake.release().catch(function () {}); wake = null; }
+    VSP.toast(T(s.done ? "sc.saved_done" : "sc.saved_stopped"), 5000);
+    render($("page-body"));
+    return pSend;
+  }
+
+  // ---------------------------------------------------------------- screens
+  function status() {
+    var el = $("sc-status"); if (!el || !M) return;
+    var ago = lastSent ? Math.round((Date.now() - lastSent) / 1000) : null;
+    el.className = "meta" + (sendErr ? " bad" : "");
+    el.textContent = (M.listed ? "🔴 " + T("sc.live_listed") : "🔗 " + T("sc.live_private")) + " · " +
+      (sendErr ? "⚠️ " + sendErr : ago === null ? T("sc.sending") : T("sc.sent_ago", ago));
+  }
+  setInterval(status, 5000);
+  function keepAwake() {
+    if (!M || !navigator.wakeLock || document.hidden) return;
+    navigator.wakeLock.request("screen").then(function (w) { wake = w; }).catch(function () {});
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (!M || document.hidden) return;
+    keepAwake(); push(); beat();
+  });
+  window.addEventListener("beforeunload", function (e) { if (M) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("online", function () { if (M) push(); });
+
+  function todayMatches() {
+    var today = VSP.today(), favs = VSP.favs();
+    return (VSP.matches || []).filter(function (x) { return x.date === today && !x.played; })
+      .sort(function (a, b) { return (favs.indexOf(b.team) >= 0) - (favs.indexOf(a.team) >= 0) || String(a.time || "").localeCompare(String(b.time || "")); });
+  }
+
+  function setup(el, pre) {
+    var ms = todayMatches(), chosen = pre ? VSP.matchById[pre] : null;
+    el.innerHTML =
+      '<section><p>' + esc(T("sc.intro")) + '</p><div id="sc-who" class="meta"></div></section>' +
+      (ms.length ? '<section><h2>' + esc(T("sc.today")) + '</h2><div id="sc-today"></div></section>' : "") +
+      '<section class="form"><h2>' + esc(T("sc.match")) + '</h2>' +
+      '<label for="sc-h">' + esc(T("sc.home")) + '</label><input id="sc-h" maxlength="60" autocomplete="off">' +
+      '<label for="sc-a">' + esc(T("sc.away")) + '</label><input id="sc-a" maxlength="60" autocomplete="off">' +
+      '<label for="sc-c">' + esc(T("sc.comp")) + '</label><input id="sc-c" maxlength="80" autocomplete="off">' +
+      '<label for="sc-r">' + esc(T("sc.format")) + '</label><select id="sc-r">' + PRESETS.map(function (p) { return '<option value="' + p.k + '">' + esc(T("sc.f_" + p.k)) + "</option>"; }).join("") + "</select>" +
+      '<fieldset><legend>' + esc(T("sc.first")) + '</legend><label class="check"><input type="radio" name="sc-f" value="H" checked> <span>' + esc(T("sc.first_h")) + '</span></label>' +
+      '<label class="check"><input type="radio" name="sc-f" value="A"> <span>' + esc(T("sc.first_a")) + "</span></label></fieldset>" +
+      '<p class="meta">' + esc(T("sc.keep_open")) + '</p>' +
+      '<button class="btn primary" id="sc-go">📡 ' + esc(T("sc.go")) + '</button><p id="sc-msg" class="meta" aria-live="polite"></p></section>';
+    var sel = { isq: null, team: null };
+    function pick(x) {
+      sel = { isq: x.id, team: x.team };
+      $("sc-h").value = VSP.niceTeam(x.home); $("sc-a").value = VSP.niceTeam(x.away); $("sc-c").value = x.comp || "";
+      VSP.each("#sc-today .btn", function (b) { b.classList.toggle("primary", b.getAttribute("data-id") === String(x.id)); });
+      who();
+    }
+    function who() {
+      whoLists(sel.team).then(function (w) {
+        var t = !w ? "⚠️ " + T("sc.who_private") : w.kind === "ed" ? "✅ " + T("sc.who_editor")
+          : w.ofTeam || sel.team == null ? "✅ " + T("sc.who_member", w.teams.map(VSP.teamName).join(", ")) : "⚠️ " + T("sc.who_other_team", VSP.teamName(sel.team));
+        if ($("sc-who")) $("sc-who").textContent = t;
+      });
+    }
+    if (ms.length) {
+      $("sc-today").innerHTML = ms.map(function (x) {
+        return '<button class="btn ghost small tgroup" data-id="' + esc(x.id) + '">' + esc((x.time || "") + " · " + VSP.teamName(x.team)) + "<br><b>" +
+          esc(VSP.niceTeam(x.home) + " – " + VSP.niceTeam(x.away)) + "</b></button>";
+      }).join("");
+      VSP.each("#sc-today .btn", function (b) { b.onclick = function () { var x = VSP.matchById[b.getAttribute("data-id")]; if (x) pick(x); }; });
+    }
+    ["sc-h", "sc-a"].forEach(function (id) { $(id).oninput = function () { if (sel.isq != null) { sel = { isq: null, team: null }; VSP.each("#sc-today .btn", function (b) { b.classList.remove("primary"); }); who(); } }; });
+    if (chosen) pick(chosen); else who();
+    $("sc-go").onclick = function () {
+      var h = $("sc-h").value.trim(), a = $("sc-a").value.trim();
+      if (!h || !a) { $("sc-msg").textContent = T("sc.need_names"); return; }
+      var p = PRESETS.filter(function (x) { return x.k === $("sc-r").value; })[0] || PRESETS[0];
+      var f = (document.querySelector('input[name="sc-f"]:checked') || {}).value === "A" ? "A" : "H";
+      var now = Date.now();
+      start({ id: now, st: now, h: h.slice(0, 60), a: a.slice(0, 60), c: $("sc-c").value.trim().slice(0, 80), r: p.r.join(","), f: f, e: "", isq: sel.isq, team: sel.team });
+    };
+  }
+
+  function board(el) {
+    var m = M.m, s = SC.state(m), R = s.R;
+    function side(k) {
+      var H = k === "H", serving = !s.done && s.server === k;
+      var tag = s.matchPoint(k) ? T("sc.match_point") : s.setPoint(k) ? T("sc.set_point") : "";
+      return '<button class="sc-team' + (serving ? " serving" : "") + '" data-p="' + (H ? "h" : "a") + '"' + (s.done ? " disabled" : "") + ">" +
+        '<span class="sc-name">' + esc(H ? m.h : m.a) + "</span>" +
+        '<span class="sc-sets">' + esc(T("sc.sets")) + " " + (H ? s.sh : s.sa) + "</span>" +
+        '<span class="sc-pts">' + (H ? s.h : s.a) + "</span>" +
+        '<span class="sc-srv">' + (serving ? "🏐 " + esc(T("sc.serving")) : "&nbsp;") + "</span>" +
+        '<span class="sc-tag">' + (tag ? esc(tag) : "&nbsp;") + "</span>" +
+        '<span class="sc-plus">+1</span></button>';
+    }
+    function ctl(k) {
+      var H = k === "H";
+      return '<div class="sc-ctl"><button class="btn ghost small" data-ev="' + (H ? "T" : "t") + '"' + (s.done ? " disabled" : "") + ">⏱ " + esc(T("sc.timeout")) + " " + (H ? s.toH : s.toA) + "/" + R.to + "</button>" +
+        '<button class="btn ghost small" data-ev="' + (H ? "C" : "c") + '"' + (s.done ? " disabled" : "") + ">🔁 " + esc(T("sc.sub")) + " " + (H ? s.suH : s.suA) + "/" + R.subs + "</button></div>";
+    }
+    el.innerHTML =
+      '<section class="sc-board"><div id="sc-status" class="meta"></div>' +
+      (m.c ? '<div class="meta">' + esc(m.c) + "</div>" : "") +
+      '<div class="sc-head">' + (s.done ? "🏆 " + esc(T("sc.winner", s.sh > s.sa ? m.h : m.a, s.sh + "-" + s.sa)) : esc(T("sc.set_n", s.n))) + "</div>" +
+      '<div class="sc-teams">' + side("H") + side("A") + "</div>" +
+      '<div class="sc-ctls">' + ctl("H") + ctl("A") + "</div>" +
+      '<div class="chips">' + s.sets.map(function (x, i) { return '<span class="chip">S' + (i + 1) + " " + x[0] + "-" + x[1] + "</span>"; }).join("") + "</div>" +
+      '<div class="row"><button class="btn ghost small" id="sc-undo"' + (m.e ? "" : " disabled") + ">↶ " + esc(T("sc.undo")) + "</button>" +
+      '<button class="btn ghost small" id="sc-serve"' + (s.done ? " disabled" : "") + ">🏐 " + esc(T("sc.change_server")) + "</button>" +
+      '<button class="btn ghost small" id="sc-share">🔗 ' + esc(T("sc.share")) + "</button></div></section>" +
+      '<section><div class="row">' +
+      (s.done ? '<button class="btn primary" id="sc-finish">🏁 ' + esc(T("sc.finish_done")) + "</button>"
+        : '<button class="btn ghost" id="sc-finish">🏁 ' + esc(T("sc.finish")) + "</button>") +
+      '<button class="btn danger" id="sc-stop">⏹ ' + esc(T("sc.stop")) + "</button></div>" +
+      '<p class="meta">' + esc(T("sc.keep_open")) + "</p></section>";
+    status();
+    function changed() { save(); push(); board(el); }
+    VSP.each(".sc-team", function (b) { b.onclick = function () { if (SC.add(M.m, b.getAttribute("data-p"))) { if (navigator.vibrate) navigator.vibrate(30); changed(); } }; }, el);
+    VSP.each(".sc-ctl .btn", function (b) { b.onclick = function () { if (SC.add(M.m, b.getAttribute("data-ev"))) changed(); }; }, el);
+    $("sc-undo").onclick = function () { SC.undo(M.m); changed(); };
+    $("sc-serve").onclick = function () { SC.add(M.m, s.server === "H" ? "v" : "V") && changed(); };
+    $("sc-share").onclick = function () {
+      var url = location.origin + "/live/#" + M.topic, text = "🏐 " + T("sc.share_text", m.h + " - " + m.a) + "\n" + url;
+      if (navigator.share) navigator.share({ title: m.h + " - " + m.a, text: text, url: url }).catch(function () {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { VSP.toast(T("sc.copied")); }, function () {});
+    };
+    $("sc-finish").onclick = function () { if (s.done || confirm(T("sc.finish_q"))) end(true); };
+    $("sc-stop").onclick = function () { if (confirm(T("sc.stop_q"))) end(false); };
+  }
+
+  function render(el, arg) {
+    if (!el) return;
+    if (!M) {
+      var saved = load();
+      if (saved) {
+        M = saved;
+        (M.jwk ? SC.importKey(M.jwk) : Promise.resolve(null)).then(function (k) { key = k; push(); }, function () { key = null; push(); });
+        beat();
+      }
+    }
+    if (M) { keepAwake(); board(el); } else setup(el, arg);
+  }
+
+  VSP.pages.marcador = { tab: "club", render: function (arg, el, title) { title("📡 " + T("sc.title")); render(el, arg); } };
+  /** The match page offers it for today's matches not played yet. */
+  VSP.scorerFor = function (m) { return m && m.date === VSP.today() && !m.played; };
+})();

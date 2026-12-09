@@ -327,6 +327,7 @@
       (maps ? '<a class="btn ghost small" href="' + esc(maps) + '" target="_blank" rel="noopener">' + esc(VSP.t("common.directions")) + "</a>" : "") +
       (m.venue && VSP.featureOn("consells") ? '<a class="btn ghost small" href="#pavello/' + esc(VSP.venueKey(m.venue)) + '" data-href="#pavello/' + esc(VSP.venueKey(m.venue)) + '">' + esc(VSP.t("ag.btn_hall")) + "</a>" : "") +
       '<a class="btn ghost small" href="#equip/' + m.team + '" data-href="#equip/' + m.team + '">' + esc(VSP.t("ag.btn_team")) + "</a>" +
+      (VSP.scorerFor && VSP.scorerFor(m) ? '<a class="btn ghost small" href="#marcador/' + esc(m.id) + '" data-href="#marcador/' + esc(m.id) + '">' + esc(VSP.t("sc.match_btn")) + "</a>" : "") +
       (m.tournament ? '<a class="btn ghost small" href="#torneig/' + esc(m.tournament) + '" data-href="#torneig/' + esc(m.tournament) + '">🏆 ' + esc(VSP.t("tor.open")) + "</a>" : "") +
       (VSP.sharePoster ? '<button class="btn ghost small" id="m-poster">' + esc(VSP.t("poster.btn")) + '</button><button class="btn ghost small" id="m-story">' + esc(VSP.t("poster.story")) + "</button>" : "") +
       "</div></section>" +
