@@ -223,17 +223,22 @@
       var url = d && typeof d.url === "string" && /^https:\/\/www\.youtube\.com\/[^\s"'<>]+$/.test(d.url) && Date.now() - Number(d.t || 0) < 15 * 60000 ? d.url : null;
       $("video").hidden = !url;
       if (url) $("video").href = url;
-      // the channel id lets the player go in the page; with an @name, only the link
+      // the player goes in the page with the video's own link (🔗 app 01.61.03: unlisted lives) or a
+      // channel id; with an @name, only the link
+      var vid = url && /^https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/.exec(url);
       var ch = url && /\/channel\/(UC[A-Za-z0-9_-]{22})\/live/.exec(url);
-      if (ch && !$("vbox").firstChild) {
+      var src = vid ? "https://www.youtube-nocookie.com/embed/" + vid[1] + "?autoplay=1&mute=1"
+        : ch ? "https://www.youtube-nocookie.com/embed/live_stream?channel=" + ch[1] + "&autoplay=1&mute=1" : null;
+      if (src && $("vbox").firstChild && $("vbox").firstChild.src !== src) $("vbox").innerHTML = "";
+      if (src && !$("vbox").firstChild) {
         var f = document.createElement("iframe");
-        f.src = "https://www.youtube-nocookie.com/embed/live_stream?channel=" + ch[1] + "&autoplay=1&mute=1";
+        f.src = src;
         f.title = "Vídeo del partit"; f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true;
         f.referrerPolicy = "strict-origin-when-cross-origin";
         $("vbox").appendChild(f);
       }
-      if (!ch && $("vbox").firstChild) $("vbox").innerHTML = "";
-      $("vbox").hidden = !ch;
+      if (!src && $("vbox").firstChild) $("vbox").innerHTML = "";
+      $("vbox").hidden = !src;
     }, function () {});
   }
   checkVideo();

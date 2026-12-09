@@ -41,8 +41,9 @@
     return null;
   }
 
-  /** File name in intro/ for that day; [alternate] picks the second club intro on ordinary days. */
-  function video(dt, alternate) {
+  /** File name in intro/ for that day; on ordinary days the five generic club intros take turns ([turn]). */
+  var GENERIC = ["intro", "intro2", "intro3", "intro4", "intro5"];
+  function video(dt, turn) {
     var md = (dt.getMonth() + 1) * 100 + dt.getDate();
     if (md === 1231 || md === 101) return "capdany";
     if (md === 422 || md === 423) return "santjordi";
@@ -50,7 +51,8 @@
     var f = festivity(dt);
     var map = { NADAL: "nadal", CARNAVAL: "carnestoltes", SANT_JOAN: "santjoan", CASTANYADA: "castanyada", FESTA_MAJOR: "festamajor", PASQUA: "pasqua" };
     if (f && map[f]) return map[f];
-    return alternate ? "intro2" : "intro";
+    var t = (+turn || 0) % GENERIC.length;
+    return GENERIC[t < 0 ? t + GENERIC.length : t];
   }
 
   VSP.introFestivity = festivity;
@@ -68,7 +70,7 @@
 
   var n = parseInt(get("intro_n") || "0", 10) || 0;
   set("intro_n", String(n + 1));
-  var name = video(new Date(), n % 2 === 1);
+  var name = video(new Date(), n);
 
   var box = document.createElement("div");
   box.id = "intro-video";
