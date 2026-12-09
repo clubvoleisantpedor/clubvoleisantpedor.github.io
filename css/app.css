@@ -213,14 +213,15 @@ hr { border:0; border-top:1px solid var(--line); margin:14px 0; }
 .linkrow > span:last-child { color:var(--muted); font-size:calc(22px * var(--fs)); }
 /* forms */
 .form label { display:block; font-size:calc(14px * var(--fs)); font-weight:600; margin-top:10px; }
-.form input:not([type=checkbox]):not([type=file]), .form select, .form textarea, input.grow {
+.form input:not([type=checkbox]):not([type=radio]):not([type=file]), .form select, .form textarea, input.grow {
   display:block; width:100%; margin-top:4px; padding:10px 12px; font:inherit; font-size:calc(16px * var(--fs)); color:var(--text);
   background:var(--card); border:1px solid var(--line); border-radius:10px; }
 input.grow { display:inline-block; width:auto; margin-top:0; }
 .form fieldset { border:0; padding:0; margin:12px 0 0; }
 .form legend { font-size:calc(14px * var(--fs)); font-weight:600; padding:0; }
 .form label.check { display:flex; gap:10px; align-items:flex-start; font-weight:400; }
-.form label.check input { width:22px; height:22px; margin:0; flex:none; }
+.form label.check input { width:22px; height:22px; margin:0; flex:none; accent-color:var(--brand); }
+.form label.check span { padding-top:1px; }
 .form .btn { margin-top:12px; }
 .form .row .btn { margin-top:0; }
 .form .row { margin-top:6px; }
