@@ -248,7 +248,7 @@
     </div></details>
     <details><summary>Horaris, galeria, notícies, valors i escalfament i rendiment</summary><div>
       <ul><li><b>Horaris</b>: els entrenaments de cada equip.</li>
-      <li><b>Galeria</b>: àlbums de fotos del club; les famílies poden <b>proposar fotos</b>, que l'entrenador/a revisa.</li>
+      <li><b>Galeria</b>: àlbums de fotos del club, amb una <b>col·lecció per equip</b> i, a dins, carpetes (camp «Carpeta» en fer l'àlbum); les famílies poden <b>proposar fotos</b>, que l'entrenador/a revisa.</li>
       <li><b>Notícies</b>: el que publica la federació sobre el club.</li>
       <li><b>Valors</b>: el codi del club.</li>
       <li><b>Escalfament</b>: rutines guiades amb temporitzador.</li>
@@ -292,11 +292,12 @@
   <section class="chap" id="marcador" data-roles="families entrenadors junta admin">
     <h2>🔴 Marcador i directes</h2>
     <details><summary>Portar el marcador d'un partit</summary><div>
-      <ol><li>Pestanya Marcador. A <b>Partits d'avui</b> toca «🏐 Porta'l» en un partit (s'omplen els equips i les regles), o escriu els equips a mà.</li>
+      <ol><li>Pestanya Marcador: la primera pantalla mostra els partits d'avui, els que estan en directe i «Seguir un partit». A <b>Partits d'avui</b> toca «🏐 Porta'l» en un partit (s'omplen els equips i les regles), o escriu els equips a mà.</li>
       <li>Segueix els quatre passos: <b>1 Qui juga?</b> (els noms), <b>2 Com es juga?</b> (cada format diu en paraules qui guanya; «Canviar punts, temps morts i canvis» obre la resta d'opcions; 💾 surt marcat el format de l'últim partit d'aquest equip, o l'últim que vas fer servir), <b>3 Qui serveix primer?</b> (o tira la moneda) i <b>4 Alineacions</b>, només si vols les rotacions. A sota veus el resum i el botó «Començar el partit».</li>
       <li>Toca el panell d'un equip per sumar-li un punt. <kbd>Desfés</kbd> corregeix l'últim.</li></ol>
       <p>Hi ha temps morts amb compte enrere, canvis, canvi de camp al tie-break, avisos de punt de set i de partit, i un «mode drama» quan el partit està molt igualat.</p>
       <p>🏆 Per als tornejos, a <b>Com es juga?</b> hi ha <b>«1 set a 25 punts · torneig»</b>: el partit acaba quan un equip guanya aquest set (amb 2 punts de diferència).</p>
+      <p>⏳ Un partit que queda obert hores sense canvis es tanca sol i es desa a l'historial (també si es retransmetia).</p>
     </div></details>
     <details><summary>Alineació, rotacions i canvis</summary><div>
       <p>Amb «👥 Tria de la plantilla» toques les 6 jugadores per ordre de posició (I la que serveix, II, III, IV, V, VI). El marcador mostra el camp amb les posicions, qui serveix, la següent a servir i la rotació (R1–R6). Quan l'equip recupera el servei surt «🔄 roten · serveix X».</p>
@@ -304,7 +305,8 @@
     </div></details>
     <details><summary>Retransmetre en directe</summary><div>
       <p>Amb el marcador obert, toca <b>Retransmet</b>: les famílies poden seguir el partit punt a punt amb un enllaç o un codi, i, si el partit és a la llista del club, a «Seguir un partit». Els que el segueixen poden aplaudir 👏, tocar el tambor 🥁 i enviar reaccions, i tu ho veus al marcador.</p>
-      <p>📡 Un partit només es pot retransmetre des d'<b>un mòbil alhora</b>: si un altre ja el fa, l'app t'ho diu i el pots seguir. La junta i els administradors veuen ⛔ al costat de cada directe de «Seguir un partit» per aturar-lo i fer-lo ells; el mòbil que el feia deixa d'enviar-lo en uns moments.</p>
+      <p>📡 Un partit només es pot retransmetre des d'<b>un mòbil alhora</b>: si un altre ja el fa, l'app t'ho diu i el pots seguir. Els editors (entrenadors/es, junta i administració) veuen ⛔ al costat de cada directe de «Seguir un partit» per aturar-lo i fer-lo ells; el mòbil que el feia deixa d'enviar-lo en uns moments.</p>
+      <p>Si surts de l'app mentre retransmets, t'avisa: si surts, la retransmissió s'atura. 🏁 Un partit que s'ha donat per acabat ja no es pot tornar a retransmetre. També es pot portar el marcador des del <b>web</b> (vegeu <a href="#web">Web del club</a>).</p>
     </div></details>
     <details><summary>Seguir un partit</summary><div>
       <p>A la pestanya Marcador, <b>Seguir un partit</b> mostra els directes del club; també es pot obrir des d'un enllaç rebut per WhatsApp. Amb els avisos dels directes activats, l'app t'avisa quan comença un partit i al final de cada set.</p>
@@ -317,8 +319,12 @@
       <p>Mentre portes un marcador, la <b>icona de llista</b> obre els partits del club que s'estan retransmetent. Pots mirar-ne un sense aturar el teu, i tornar al teu marcador quan vulguis.</p>
     </div></details>
     <details><summary>📺 Vídeo en directe a YouTube</summary><div>
-      <p>Al Marcador, la <b>icona de la càmera</b> emet el partit en vídeo al canal de YouTube del club, amb el mòbil al trípode. A sobre de la imatge hi surt el marcador del partit que porta <b>un altre mòbil</b> (tria'l a «Marcador sobre el vídeo»; sense marcador, el vídeo s'emet igual però l'app no l'enllaça a cap partit).</p>
+      <p>Al Marcador, l'opció <b>«📺 Vídeo en directe a YouTube»</b> de la primera pantalla (o la <b>icona de la càmera</b>) emet el partit en vídeo al canal de YouTube del club, amb un segon mòbil al trípode (el menú del partit ho explica). A sobre de la imatge hi surt el marcador del partit que porta <b>un altre mòbil</b> (tria'l a «Marcador sobre el vídeo»; sense marcador, el vídeo s'emet igual però l'app no l'enllaça a cap partit).</p>
       <p>Poden emetre els editors i els membres aprovats d'un equip. Només hi pot haver un vídeo per partit, i la junta el pot aturar. Consell: mòbil en horitzontal, carregador connectat i bona cobertura (uns 1,5 GB per hora). Qui segueix el partit veu el botó <b>«Mira'l en vídeo»</b>.</p>
+      <p>📺 El canal només pot emetre <b>un vídeo alhora</b>: si ja n'hi ha un altre en marxa, l'app t'avisa. Els directes són <b>ocults</b> (no surten al canal ni al cercador de YouTube): els veu qui té l'enllaç.</p>
+      <p>🔗 <b>Enllaç del directe</b>: quan YouTube rep el vídeo, l'app en troba sola l'enllaç («🔗 Enllaç del directe trobat») i el botó 📺 de l'app i del web obre aquest vídeo; amb <b>Comparteix l'enllaç</b> l'envies per WhatsApp. Si l'emissió es talla i es reconnecta, troba l'enllaç nou. Si no el troba, diu per què i el pots enganxar a mà (YouTube Studio › Comparteix).</p>
+      <p>💾 <b>Còpia al mòbil</b>: amb «Desa també una còpia al mòbil» (encès de sèrie) el partit es grava sencer al mòbil mentre s'emet, també si es talla la connexió. Es desa a la Galeria (<span class="path">Movies › Vòlei Santpedor</span>) o a la carpeta que triïs amb <b>📁 Canvia la ubicació</b> (memòria interna o targeta SD). Surt l'espai lliure i quantes hores hi caben.</p>
+      <p>📲 Si surts de l'app mentre emets (per compartir l'enllaç, una trucada o la pantalla s'apaga), el vídeo i la còpia <b>continuen</b>; la notificació «🔴 Emetent en directe» et torna a la pantalla.</p>
     </div></details>
     <details><summary>🏅 Insígnies de marcador</summary><div>
       <p>Qui porta el marcador guanya <b>insígnies</b> (partits portats, en directe, temps morts, canvis, equips diferents…). Les veus a l'<b>Historial</b> del Marcador, a «🏅 Insígnies», i es poden compartir. Es queden encara que esborris el partit, i cada insígnia nova dona 20 🪙 Pili coins.</p>
@@ -363,7 +369,7 @@
       <p><span class="path">Club › ⚙️</span>: tema clar o fosc, <b>aparença</b> (Club, Nit en negre pur, Pista, Retro), la intro en obrir l'app (vídeo del club, amb so segons la temàtica que es pot apagar, la Pili animada o cap), l'idioma (català, castellà, anglès) i la mida del text.</p>
     </div></details>
     <details><summary>Avisos i el so de cada avís</summary><div>
-      <p>Activa o desactiva els avisos del club, els recordatoris dels partits (també «🕒 Canvi d'hora o de dia», quan un partit dels teus equips ★ es mou a una altra hora o a un altre dia, i «🕒 Hora confirmada», quan la federació posa l'hora d'un partit dels teus equips ★ que estava per confirmar) i els avisos dels directes. A <b>So de cada avís</b> tries el so dels avisos, dels urgents i dels recordatoris (xiulet, tambor, campana, veu de la Pili, alarma, so del mòbil o sense so).</p>
+      <p>Activa o desactiva els avisos del club, els recordatoris dels partits (també «🕒 Canvi d'hora o de dia», quan un partit dels teus equips ★ es mou a una altra hora o a un altre dia, i «🕒 Hora confirmada», quan la federació posa l'hora d'un partit dels teus equips ★ que estava per confirmar) i els avisos dels directes. Dels partits arriba <b>un sol recordatori per equip i dia</b> (també els dies de torneig). A <b>So de cada avís</b> tries el so dels avisos, dels urgents i dels recordatoris (xiulet, tambor, campana, veu de la Pili, alarma, so del mòbil o sense so).</p>
       <p><b>🔄 Comprovació en segon pla</b> (a Avisos): diu quan l'app va mirar per última vegada si hi havia novetats (ho fa cada mitja hora, de 7 del matí a mitjanit). <b>🔄 Comprova ara</b> ho fa de seguida. Si fa més de 2 hores que no ho ha pogut fer, és que Android l'atura: et porta a posar la bateria de l'app <b>sense restriccions</b>.</p>
     </div></details>
     <details><summary>Còpia de seguretat, privacitat i actualitzacions</summary><div>
@@ -372,7 +378,7 @@
       <li><b>Sobre l'app</b>: la versió, «Comprovar actualitzacions», «Novetats» i «Benvinguda». «Comprovar actualitzacions» fa una sola consulta a GitHub; si GitHub l'ha limitat ho diu, i cal tornar-ho a provar més tard.</li></ul>
     </div></details>
     <details><summary>🎬 Vídeos d'entrada</summary><div>
-      <p>Si tens la intro de vídeo, en obrir l'app surt: per <b>Cap d'Any</b> (31 de desembre i 1 de gener), la <b>Nit de Reis</b> (5 i 6 de gener), <b>Carnestoltes</b> (tota la setmana de carnaval, de Dijous Gras a Dimecres de Cendra), <b>Pasqua</b>, <b>Sant Jordi</b> (22 i 23 d'abril), la <b>Festa Major de Santpedor</b> (de dijous a dilluns), <b>Sant Joan</b> (23 i 24 de juny), la <b>Castanyada</b> (30 d'octubre a 1 de novembre) i <b>Nadal</b> (del 14 de desembre al 7 de gener; l'època de Nadal, amb la decoració, també comença el 14), el seu vídeo; la resta de dies, s'alternen la intro del club i la segona intro.</p>
+      <p>Si tens la intro de vídeo, en obrir l'app surt: per <b>Cap d'Any</b> (31 de desembre i 1 de gener), la <b>Nit de Reis</b> (5 i 6 de gener), <b>Carnestoltes</b> (tota la setmana de carnaval, de Dijous Gras a Dimecres de Cendra), <b>Pasqua</b>, <b>Sant Jordi</b> (22 i 23 d'abril), la <b>Festa Major de Santpedor</b> (de dijous a dilluns), <b>Sant Joan</b> (23 i 24 de juny), la <b>Castanyada</b> (30 d'octubre a 1 de novembre) i <b>Nadal</b> (del 14 de desembre al 7 de gener; l'època de Nadal, amb la decoració, també comença el 14), el seu vídeo; la resta de dies, s'alternen per torns les <b>cinc intros del club</b>.</p>
       <p>Al <b>web, a l'iPhone</b>, surten els mateixos vídeos en obrir-lo (sense so); es poden treure a ⚙️ Preferències.</p>
     </div></details>
     <details><summary>📰 Novetats</summary><div>
@@ -416,7 +422,7 @@
       <p>Des de l'agenda, toca 👥 en un partit del teu equip: quedada, lloc, equipació, convocades i notes. Es publica a l'app i es pot enviar per WhatsApp. Dins la convocatòria veus <b>Vénen / No vénen / Sense resposta</b> amb els motius. També hi ha <b>notes privades</b> del partit només per als entrenadors.</p>
     </div></details>
     <details><summary>Jugadors/es i famílies, plantilles i fotos proposades</summary><div>
-      <ul><li><b>👥 Jugadors/es i famílies</b>: cada equip mostra les sol·licituds pendents («⏳ 2»); aprova, rebutja o treu. «⚠️ repetit» marca noms duplicats dins d'un equip. A <b>Tots</b>, cada persona surt una sola vegada: si té diversos perfils (equips o rols) es despleguen i cada un té el seu «Treu». Qui ha entrat amb invitació surt com «🎟️ amb invitació de la junta».</li>
+      <ul><li><b>👥 Jugadors/es i famílies</b>: cada equip mostra les sol·licituds pendents («⏳ 2»); aprova, rebutja o treu. A sota de «Dins — jugadors/es · famílies» surt <b>👤 Usuaris reals</b>: quantes persones hi ha de veritat (qui és jugador/a i família, o és a diversos equips, compta un cop). «⚠️ repetit» marca noms duplicats dins d'un equip. A <b>Tots</b>, cada persona surt una sola vegada: si té diversos perfils (equips o rols) es despleguen i cada un té el seu «Treu». Qui ha entrat amb invitació surt com «🎟️ amb invitació de la junta».</li>
       <li><b>🎟️ Invitacions</b> (junta i administradors, a dalt de «Jugadors/es i famílies»): tria l'equip i toca <b>«Crea les que falten»</b>: una invitació per jugador/a de la plantilla (als Màsters, per als jugadors/es; als Sèniors, Cadet i Juvenil, una per a la jugadora i una per a la família, que trieu amb els botons «Per a les famílies» / «Per a les jugadores»; d'Infantil cap avall, per a les famílies). <b>«Full per imprimir (PDF)»</b> fa targetes amb QR per retallar i donar en mà; la icona de compartir envia una invitació per WhatsApp. Cada una val per a 3 dispositius i 30 dies; es poden anul·lar (qui ja hi és continua dins). Les caducades es tornen a crear amb el mateix botó. <b>«📊 Resum»</b> (el primer botó) mostra tots els equips: quina part de la plantilla ja ha entrat, quantes esperen, quantes caduquen en 5 dies i quantes falten; <b>«Renova les caducades»</b> fa de nou, amb codi nou, les que ningú ha fet servir i han caducat o estan a punt (el mòbil de la junta avisa 5 dies abans).</li>
       <li><b>🗓️ Canvi de temporada</b> (junta, a Invitacions o a Administració), al setembre, en 4 passos: 1 <b>arxiva</b> les plantilles de la temporada (sense fotos); 2 <b>passa jugadores d'equip</b> (es queda, puja a la categoria suggerida ⭐ o marxa del club; les fotos de qui canvia s'esborren); 3 <b>retira l'accés</b> de les famílies vinculades només a jugadores que ja no hi són, i anul·la les seves invitacions; 4 fa <b>totes les invitacions noves</b>.</li>
       <li><b>📋 Plantilles</b> (equips no federats): noms, rol i dorsal. Es fan servir a la fitxa, les convocatòries, la ruleta i «El meu equip».</li>
@@ -493,6 +499,7 @@
     </div></details>
     <details><summary>📺 Vídeo en directe i lectures de Firestore</summary><div>
       <p><b>📺 Vídeo en directe</b>: enganxa la clau d'emissió persistent del canal de YouTube del club (YouTube Studio › Emet en directe) i l'adreça del canal. Sense això ningú pot emetre vídeo.</p>
+      <p><b>🔗 Adreça de l'Apps Script</b>: perquè l'app trobi sola l'enllaç dels directes ocults, el club té un petit Apps Script al seu compte de Google (guia a <span class="path">docs/Guia_AppsScript_YouTube.md</span>). Enganxa'n l'adreça (acaba en <span class="path">/exec</span>), <b>Desa l'script</b> i <b>Prova</b> (amb un directe en marxa, mostra el seu enllaç). La clau d'emissió ha de ser la del canal del club.</p>
       <p><b>📊 Lectures de Firestore</b>: una estimació de quantes lectures fa l'app cada dia, per vigilar el límit gratuït.</p>
     </div></details>
   </section>
@@ -501,7 +508,8 @@
     <h2>🌐 Web del club</h2>
     <details><summary>La web per a tothom</summary><div>
       <p><span class="path">clubvoleisantpedor.github.io</span>: inici amb els avisos, agenda dels equips, calendari imprimible i club. Es pot instal·lar al mòbil (sobretot a iPhone).</p>
-      <p><b>Seguir un directe des de la web</b>: l'enllaç d'un partit retransmès (<span class="path">clubvoleisantpedor.github.io/live/#vsp-…</span>) mostra el marcador com a l'app (servei, rotacions, ratxes, temps morts, targeta de set) i quanta gent el segueix 👀. Des d'allà també pots animar: 👏 aplaudir, 🥁 tocar el tambor i enviar reaccions, que arriben a qui porta el marcador.</p>
+      <p><b>Seguir un directe des de la web</b>: l'enllaç d'un partit retransmès (<span class="path">clubvoleisantpedor.github.io/live/#vsp-…</span>) mostra el marcador com a l'app (servei, rotacions, ratxes, temps morts, targeta de set) i quanta gent el segueix 👀. Des d'allà també pots animar: 👏 aplaudir, 🥁 tocar el tambor i enviar reaccions, que arriben a qui porta el marcador. Si el partit té vídeo, es veu a la mateixa pàgina.</p>
+      <p><b>📡 Portar el marcador des del web</b> (també a l'iPhone): <span class="path">Club › 📡 Marcador en directe</span>, o el botó «📡 Porta el marcador en directe» d'un partit d'avui a l'Agenda. Tria el partit o escriu els equips, el format i qui serveix, i toca el requadre de cada equip per sumar punts (temps morts, canvis, desfés i canvi de servei). Surt a «En directe» del club si el navegador és d'un editor o d'algú <b>admès a l'equip</b>; si no, es retransmet només amb enllaç. Com a l'app: un sol mòbil per partit, i un partit acabat ja no es torna a retransmetre. Mantén la pàgina oberta i la pantalla encesa.</p>
       <p>Al web també hi ha <b>🐣 La meva Pili</b> (a Club), la secció <b>🎬 Vídeos de l'equip</b> a la pàgina dels teus equips (si hi ets admès) i, a l'iPhone, els <b>avisos</b> (🔔 a Preferències): avisos del club, enquestes i documents nous i la resposta de la junta als teus comentaris.</p>
     </div></details>
     <details data-roles="entrenadors junta admin"><summary>Zona d'editors a la web</summary><div>
