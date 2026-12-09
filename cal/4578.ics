@@ -28,7 +28,7 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:86116@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;TZID=Europe/Madrid:20260927T103000
 DTEND;TZID=Europe/Madrid:20260927T123000
 SUMMARY:🏐 Sènior Masculí: Santpedor – CV Encamp (3-0)
@@ -41,7 +41,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/86116
 END:VEVENT
 BEGIN:VEVENT
 UID:86118@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;TZID=Europe/Madrid:20261004T180000
 DTEND;TZID=Europe/Madrid:20261004T200000
 SUMMARY:🏐 Sènior Masculí: Santpedor – Club Volei Castellet (3-2)
@@ -54,7 +54,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/86118
 END:VEVENT
 BEGIN:VEVENT
 UID:86123@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;TZID=Europe/Madrid:20261018T170000
 DTEND;TZID=Europe/Madrid:20261018T190000
 SUMMARY:🏐 Sènior Masculí: Santpedor – Club Volei Gironella (0-3)
@@ -67,7 +67,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/86123
 END:VEVENT
 BEGIN:VEVENT
 UID:86127@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;TZID=Europe/Madrid:20261025T114500
 DTEND;TZID=Europe/Madrid:20261025T134500
 SUMMARY:🏐 Sènior Masculí: AE Volei Manresa C – Santpedor (1-3)
@@ -80,7 +80,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/86127
 END:VEVENT
 BEGIN:VEVENT
 UID:86130@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;TZID=Europe/Madrid:20261108T100000
 DTEND;TZID=Europe/Madrid:20261108T120000
 SUMMARY:🏐 Sènior Masculí: Santpedor – Vic Volei Callis (0-3)
@@ -93,7 +93,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/86130
 END:VEVENT
 BEGIN:VEVENT
 UID:86136@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;TZID=Europe/Madrid:20261114T183000
 DTEND;TZID=Europe/Madrid:20261114T203000
 SUMMARY:🏐 Sènior Masculí: Finca't Volei Moià – Santpedor (0-3)
@@ -106,7 +106,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/86136
 END:VEVENT
 BEGIN:VEVENT
 UID:86137@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;TZID=Europe/Madrid:20261122T170000
 DTEND;TZID=Europe/Madrid:20261122T190000
 SUMMARY:🏐 Sènior Masculí: Santpedor – Club Voleibol Berga (2-3)
@@ -119,7 +119,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/86137
 END:VEVENT
 BEGIN:VEVENT
 UID:86144@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;TZID=Europe/Madrid:20261128T180000
 DTEND;TZID=Europe/Madrid:20261128T200000
 SUMMARY:🏐 Sènior Masculí: CV Encamp – Santpedor
@@ -132,7 +132,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/86144
 END:VEVENT
 BEGIN:VEVENT
 UID:86146@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;TZID=Europe/Madrid:20261213T140000
 DTEND;TZID=Europe/Madrid:20261213T160000
 SUMMARY:🏐 Sènior Masculí: Club Volei Castellet – Santpedor
@@ -145,7 +145,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/86146
 END:VEVENT
 BEGIN:VEVENT
 UID:86151@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;TZID=Europe/Madrid:20261220T140000
 DTEND;TZID=Europe/Madrid:20261220T160000
 SUMMARY:🏐 Sènior Masculí: Club Volei Gironella – Santpedor
@@ -158,7 +158,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/86151
 END:VEVENT
 BEGIN:VEVENT
 UID:86155@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;VALUE=DATE:20270110
 DTEND;VALUE=DATE:20270111
 SUMMARY:🏐 Sènior Masculí: Santpedor – AE Volei Manresa C · hora pe
@@ -172,7 +172,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/86155
 END:VEVENT
 BEGIN:VEVENT
 UID:86158@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;VALUE=DATE:20270117
 DTEND;VALUE=DATE:20270118
 SUMMARY:🏐 Sènior Masculí: Vic Volei Callis – Santpedor · hora per 
@@ -186,7 +186,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/86158
 END:VEVENT
 BEGIN:VEVENT
 UID:86164@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;VALUE=DATE:20270124
 DTEND;VALUE=DATE:20270125
 SUMMARY:🏐 Sènior Masculí: Santpedor – Finca't Volei Moià · hora p
@@ -200,7 +200,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/86164
 END:VEVENT
 BEGIN:VEVENT
 UID:86165@voleisantpedor
-DTSTAMP:20261208T122030Z
+DTSTAMP:20261208T184724Z
 DTSTART;VALUE=DATE:20270131
 DTEND;VALUE=DATE:20270201
 SUMMARY:🏐 Sènior Masculí: Club Voleibol Berga – Santpedor · hora p
