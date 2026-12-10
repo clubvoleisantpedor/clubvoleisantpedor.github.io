@@ -25,6 +25,7 @@
     "err.other": ["No s’ha pogut fer ({0}).", "No se ha podido hacer ({0}).", "Couldn’t do it ({0})."],
     "common.back": ["Enrere", "Atrás", "Back"],
     "common.loading": ["Carregant…", "Cargando…", "Loading…"],
+    "common.offline_bar": ["📵 Sense connexió: el que veus pot no estar al dia", "📵 Sin conexión: lo que ves puede no estar al día", "📵 Offline: what you see may not be up to date"],
     "common.offline": ["No s’ha pogut obrir. Comprova la connexió i torna-ho a provar.", "No se ha podido abrir. Comprueba la conexión y vuelve a intentarlo.", "Could not open it. Check the connection and try again."],
     "common.close": ["Tancar", "Cerrar", "Close"],
     "common.cancel": ["Cancel·la", "Cancelar", "Cancel"],

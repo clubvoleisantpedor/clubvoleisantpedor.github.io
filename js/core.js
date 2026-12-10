@@ -15,7 +15,7 @@
   VSP.CLUB_ID = 206572812;
   VSP.SEASON = "2627";
   /** Web version = the service worker cache name: keep it in sync by hand with CACHE in sw.js. */
-  VSP.WEB_VERSION = "vsp-v76";
+  VSP.WEB_VERSION = "vsp-v77";
 
   // ---------- teams (ClubConfig.ALL_TEAMS, same order and names as the app)
   VSP.TEAMS = [
@@ -382,6 +382,11 @@
     VSP.currentTab = tab; VSP.store("tab", tab);
   }
   // ⚡ vsp-v74: pages opened seldom load their script only when they are opened (faster first load)
+  // 📵 01.63.04: a thin strip above the tabs while the browser has no connection
+  function offlineBar() { var b = document.getElementById("offline-bar"); if (b) b.hidden = navigator.onLine !== false; }
+  window.addEventListener("online", offlineBar); window.addEventListener("offline", offlineBar);
+  document.addEventListener("DOMContentLoaded", offlineBar);
+
   VSP.LAZY = { perduts: "js/perduts.js", "esborra-dades": "js/dades.js" };
   var lazyLoading = {};
   /** Loads [src] once; resolves when it has run. */

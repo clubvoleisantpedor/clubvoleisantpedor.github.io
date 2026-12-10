@@ -428,3 +428,9 @@ details.fold .step { font-weight:700; margin:12px 14px 4px; }
 .tour ul { margin:0 0 12px; padding-left:18px; } .tour li { margin:4px 0; }
 /* 🎶 club chant (#cantic) */
 .chant { text-align:center; } .chant img { border-radius:50%; } .chant audio { width:100%; max-width:420px; margin:8px 0; }
+/* 📵 offline strip (01.63.04): just above the bottom tabs */
+.offline-bar { position:fixed; left:0; right:0; bottom:calc(64px + env(safe-area-inset-bottom, 0px)); z-index:40; text-align:center;
+  font-size:13px; padding:4px 10px; background:#fde2e1; color:#7a1612; }
+.offline-bar[hidden] { display:none; }
+
+@media (min-width:900px) { .offline-bar { bottom:0; } }

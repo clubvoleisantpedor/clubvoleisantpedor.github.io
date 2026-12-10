@@ -7,6 +7,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Club Vòlei Santpedor</title>
 <meta name="description" content="Club Vòlei Santpedor: equips, agenda i resultats, convocatòries, cotxes compartits, avisos, horaris d’entrenament i partits en directe.">
+<!-- 🔗 01.63.04: preview when the link is shared (WhatsApp, Telegram…) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Club Vòlei Santpedor">
+<meta property="og:locale" content="ca_ES">
+<meta property="og:title" content="Club Vòlei Santpedor">
+<meta property="og:description" content="Equips, agenda, resultats, avisos, horaris i partits en directe del club.">
+<meta property="og:url" content="https://clubvoleisantpedor.github.io/">
+<meta property="og:image" content="https://clubvoleisantpedor.github.io/img/og-club.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -27,9 +38,6 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Vòlei Santpedor">
-<meta property="og:title" content="Club Vòlei Santpedor">
-<meta property="og:description" content="Equips, agenda, resultats, avisos, horaris i partits en directe del club.">
-<meta property="og:image" content="https://clubvoleisantpedor.github.io/live/logo.jpg">
 <link rel="stylesheet" href="css/app.css">
 <script>try { var t = localStorage.getItem("theme"); if (t) document.documentElement.setAttribute("data-theme", t); if (localStorage.getItem("text_size") === "large") document.documentElement.setAttribute("data-text", "large"); } catch (e) {}</script>
 </head>
@@ -224,6 +232,7 @@
   <div id="page" hidden></div>
 </main>
 
+<div class="offline-bar" id="offline-bar" role="status" hidden data-i18n="common.offline_bar">📵 Sense connexió: el que veus pot no estar al dia</div>
 <nav class="tabs" aria-label="Seccions" data-i18n-attr="aria-label:idx.tabs">
   <button data-go="inici"><span aria-hidden="true">🏠</span><i data-i18n="tab.inici">Inici</i></button>
   <button data-go="equips"><span aria-hidden="true">👥</span><i data-i18n="tab.equips">Equips</i></button>
@@ -235,22 +244,22 @@
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <div id="print"></div>
 
-<script src="js/i18n.js"></script>
-<script src="js/core.js"></script>
-<script src="js/livesign.js"></script>
-<script src="js/home.js"></script>
-<script src="js/agenda.js"></script>
-<script src="js/teams.js"></script>
-<script src="js/member.js"></script>
-<script src="js/club.js"></script>
-<script src="js/comentaris.js"></script>
-<script src="js/tornejos.js"></script>
-<script src="js/marcador.js"></script>
-<script src="js/push.js"></script>
-<script src="js/stats.js"></script>
-<script src="js/poster.js"></script>
-<script src="js/prefs.js"></script>
-<script src="js/welcome.js"></script>
-<script src="js/main.js"></script>
+<script defer src="js/i18n.js"></script>
+<script defer src="js/core.js"></script>
+<script defer src="js/livesign.js"></script>
+<script defer src="js/home.js"></script>
+<script defer src="js/agenda.js"></script>
+<script defer src="js/teams.js"></script>
+<script defer src="js/member.js"></script>
+<script defer src="js/club.js"></script>
+<script defer src="js/comentaris.js"></script>
+<script defer src="js/tornejos.js"></script>
+<script defer src="js/marcador.js"></script>
+<script defer src="js/push.js"></script>
+<script defer src="js/stats.js"></script>
+<script defer src="js/poster.js"></script>
+<script defer src="js/prefs.js"></script>
+<script defer src="js/welcome.js"></script>
+<script defer src="js/main.js"></script>
 </body>
 </html>
