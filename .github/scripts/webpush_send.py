@@ -23,7 +23,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-API_KEY = os.environ.get("FIREBASE_API_KEY", "AIzaSyAfdF-SxBI89qHnq_Ke2jCki_HnXosBxoY")   # public web key (same as js/core.js)
+API_KEY = os.environ.get("FIREBASE_API_KEY", "AIzaSyAfdF-SxBI89qHnq_Ke2jCki_HnXosBxoY")   # server key: set the FIREBASE_API_KEY secret (the web uses its own key restricted to the club domains)
 PROJECT = "volei-santpedor-eaa1d"
 BASE = "https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents" % PROJECT
 SITE = "https://clubvoleisantpedor.github.io"

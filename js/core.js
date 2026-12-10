@@ -9,7 +9,7 @@
   if (!VSP.t) { VSP.t = function (k) { return k; }; VSP.tn = function (k) { return k; }; VSP.lang = "ca"; }
 
   VSP.FIREBASE_PROJECT = "volei-santpedor-eaa1d";
-  VSP.FIREBASE_KEY = "AIzaSyAfdF-SxBI89qHnq_Ke2jCki_HnXosBxoY";
+  VSP.FIREBASE_KEY = "AIzaSyB7U6MpHXEOhb6wkYr6F1d-24UolZBFosc";
   VSP.NTFY = "https://ntfy.sh";
   VSP.CHANNEL = "vspclub-5pksq4432g";
   VSP.CLUB_ID = 206572812;
