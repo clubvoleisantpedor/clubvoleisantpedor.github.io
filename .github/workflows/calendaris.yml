@@ -29,6 +29,7 @@ jobs:
         env:
           WEBPUSH_SERVICE_EMAIL: ${{ secrets.WEBPUSH_SERVICE_EMAIL }}
           WEBPUSH_SERVICE_PASSWORD: ${{ secrets.WEBPUSH_SERVICE_PASSWORD }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
       - name: Commit the calendars that changed
         run: |
           if [ -d cal ] && [ -n "$(git status --porcelain cal)" ]; then
