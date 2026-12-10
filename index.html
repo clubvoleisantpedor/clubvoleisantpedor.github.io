@@ -44,6 +44,7 @@
     </div>
     <a class="pili-link" href="jocs/#pili" title="La meva Pili" aria-label="La meva Pili" data-i18n-attr="title:idx.my_pili;aria-label:idx.my_pili"><svg class="pili" viewBox="10 10 180 180" aria-hidden="true" focusable="false"><defs><clipPath id="pv0"><circle cx="100" cy="100" r="80"/></clipPath><clipPath id="pv0w0"><path d="M100 100 Q45.3 105.7 -73.2 200 L-177.1 -60 L100 -100 Q122.4 49.8 100 100Z"/></clipPath><clipPath id="pv0w1"><path d="M100 100 Q122.4 49.8 100 -100 L377.1 -60 L273.2 200 Q132.3 144.5 100 100Z"/></clipPath><clipPath id="pv0w2"><path d="M100 100 Q132.3 144.5 273.2 200 L100 420 L-73.2 200 Q45.3 105.7 100 100Z"/></clipPath><radialGradient id="pv0s" cx="38%" cy="32%" r="75%"><stop offset="60%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".18"/></radialGradient><radialGradient id="pv0h" cx="32%" cy="26%" r="22%"><stop offset="0%" stop-color="#fff" stop-opacity=".8"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="100" r="80" fill="#ffffff"/><g clip-path="url(#pv0)"><g clip-path="url(#pv0w0)"><circle cx="-29.9" cy="25" r="56" fill="none" stroke="#ffffff" stroke-width="112.6"/><circle cx="-29.9" cy="25" r="132" fill="none" stroke="#1e8c34" stroke-width="40.6"/><circle cx="-29.9" cy="25" r="172" fill="none" stroke="#ffffff" stroke-width="40.6"/><circle cx="-29.9" cy="25" r="221" fill="none" stroke="#1e8c34" stroke-width="58.6"/><circle cx="-29.9" cy="25" r="112" fill="none" stroke="#121614" stroke-width="2.4"/><circle cx="-29.9" cy="25" r="152" fill="none" stroke="#121614" stroke-width="2.4"/><circle cx="-29.9" cy="25" r="192" fill="none" stroke="#121614" stroke-width="2.4"/></g><path d="M100 100 Q45.3 105.7 -73.2 200" fill="none" stroke="#121614" stroke-width="3"/><g clip-path="url(#pv0w1)"><circle cx="229.9" cy="25" r="56" fill="none" stroke="#1c211e" stroke-width="112.6"/><circle cx="229.9" cy="25" r="132" fill="none" stroke="#ffffff" stroke-width="40.6"/><circle cx="229.9" cy="25" r="172" fill="none" stroke="#1c211e" stroke-width="40.6"/><circle cx="229.9" cy="25" r="221" fill="none" stroke="#ffffff" stroke-width="58.6"/><circle cx="229.9" cy="25" r="112" fill="none" stroke="#121614" stroke-width="2.4"/><circle cx="229.9" cy="25" r="152" fill="none" stroke="#121614" stroke-width="2.4"/><circle cx="229.9" cy="25" r="192" fill="none" stroke="#121614" stroke-width="2.4"/></g><path d="M100 100 Q122.4 49.8 100 -100" fill="none" stroke="#121614" stroke-width="3"/><g clip-path="url(#pv0w2)"><circle cx="100" cy="250" r="56" fill="none" stroke="#ffffff" stroke-width="112.6"/><circle cx="100" cy="250" r="132" fill="none" stroke="#ffffff" stroke-width="40.6"/><circle cx="100" cy="250" r="172" fill="none" stroke="#ffffff" stroke-width="40.6"/><circle cx="100" cy="250" r="221" fill="none" stroke="#ffffff" stroke-width="58.6"/><circle cx="100" cy="250" r="112" fill="none" stroke="#121614" stroke-width="2.4"/><circle cx="100" cy="250" r="152" fill="none" stroke="#121614" stroke-width="2.4"/><circle cx="100" cy="250" r="192" fill="none" stroke="#121614" stroke-width="2.4"/></g><path d="M100 100 Q132.3 144.5 273.2 200" fill="none" stroke="#121614" stroke-width="3"/></g><circle cx="100" cy="100" r="80" fill="url(#pv0s)"/><circle cx="100" cy="100" r="80" fill="url(#pv0h)"/><circle cx="100" cy="100" r="80" fill="none" stroke="#121614" stroke-width="5"/><ellipse cx="78" cy="112" rx="9" ry="11.25" fill="#121614"/><circle cx="81.15" cy="107.95" r="3.42" fill="#fff"/><ellipse cx="122" cy="112" rx="9" ry="11.25" fill="#121614"/><circle cx="125.15" cy="107.95" r="3.42" fill="#fff"/><ellipse cx="64" cy="128" rx="9" ry="6" fill="#f48fb1" opacity=".75"/><ellipse cx="136" cy="128" rx="9" ry="6" fill="#f48fb1" opacity=".75"/><path d="M84 132 Q100 148 116 132" fill="none" stroke="#121614" stroke-width="5" stroke-linecap="round"/></svg></a>
     <div class="hbtns">
+      <a class="hbtn" href="manual/" title="Manual" aria-label="Manual" data-i18n-attr="title:pf.manual;aria-label:pf.manual" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none">❓</a>
       <button class="hbtn" id="prefs-btn" type="button" title="Preferències" aria-label="Preferències" data-i18n-attr="title:pf.title;aria-label:pf.title">⚙️</button>
       <button class="hbtn" id="theme" type="button" title="Canvia el tema" aria-label="Canvia el tema clar o fosc">🌙</button>
     </div>
@@ -164,10 +165,15 @@
 
   <!-- ====================== CLUB ====================== -->
   <div data-tab="club" hidden>
+    <!-- 📌 vsp-v73 (as the app 01.62.03): what is waiting for this person, only when there is something -->
+    <section id="pend-sec" hidden>
+      <h2 data-i18n="cl.pending">📌 Pendent per a tu</h2>
+      <div id="pending"></div>
+    </section>
     <section id="push-sec">
       <h2 data-i18n="idx.s_account">🙋 El teu compte</h2>
       <a class="linkrow" href="#meu-equip" data-href="#meu-equip"><span><b data-i18n="idx.c_team">👤 El meu equip</b><span class="meta" data-i18n="idx.c_team_sub">Jugadors/es i famílies: avisos de l’equip i «vinc / no vinc»</span></span><span aria-hidden="true">›</span></a>
-      <a class="linkrow" href="#dispositius" data-href="#dispositius"><span><b data-i18n="idx.c_devices">🔗 Els meus dispositius</b><span class="meta" data-i18n="idx.c_devices_sub">El mateix compte al web i a l’app, en tots els teus dispositius</span></span><span aria-hidden="true">›</span></a>
+      <a class="linkrow sub" href="#dispositius" data-href="#dispositius"><span><b data-i18n="idx.c_devices">🔗 Els meus dispositius</b><span class="meta" data-i18n="idx.c_devices_sub">El mateix compte al web i a l’app, en tots els teus dispositius</span></span><span aria-hidden="true">›</span></a>
       <a class="linkrow" href="#preferencies" data-href="#preferencies"><span><b data-i18n="idx.c_push">🔔 Avisos en aquest dispositiu</b><span class="meta" id="push-state"></span></span><span aria-hidden="true">›</span></a>
     </section>
     <section>
@@ -175,31 +181,23 @@
       <a class="linkrow" href="#galeria" data-href="#galeria"><span><b data-i18n="idx.c_gallery">🖼️ Galeria de fotos</b><span class="meta" data-i18n="idx.c_gallery_sub">Àlbums del club</span></span><span aria-hidden="true">›</span></a>
       <a class="linkrow" href="#proposa" data-href="#proposa" id="propose-link"><span><b data-i18n="gal.propose">📷 Proposa una foto</b><span class="meta" data-i18n="idx.c_propose_sub">Perquè surti a la galeria</span></span><span aria-hidden="true">›</span></a>
       <a class="linkrow" href="#pavellons" data-href="#pavellons" id="tips-link"><span><b data-i18n="idx.c_halls">🏟️ Guia de pavellons</b><span class="meta" data-i18n="idx.c_halls_sub">Aparcament, bar, accés… consells de les famílies</span></span><span aria-hidden="true">›</span></a>
+      <a class="linkrow" href="#valors" data-href="#valors"><span><b data-i18n="idx.c_values">🤝 Els nostres valors</b><span class="meta" data-i18n="idx.c_values_sub">Valors i codi de conducta del club</span></span><span aria-hidden="true">›</span></a>
+    </section>
+    <section>
+      <h2 data-i18n="cl.participa">✋ Participa</h2>
       <a class="linkrow" href="enquestes/"><span><b data-i18n="idx.c_polls">🗳️ Enquestes</b><span class="meta" data-i18n="idx.c_polls_sub">Vota a les enquestes del club i del teu equip</span></span><span aria-hidden="true">›</span></a>
       <a class="linkrow" href="documents/"><span><b data-i18n="idx.c_docs">📂 Documents del club</b><span class="meta" data-i18n="idx.c_docs_sub">Inscripció, normativa, salut, equipació, calendari…</span></span><span aria-hidden="true">›</span></a>
-      <a class="linkrow" href="#valors" data-href="#valors"><span><b data-i18n="idx.c_values">🤝 Els nostres valors</b><span class="meta" data-i18n="idx.c_values_sub">Valors i codi de conducta del club</span></span><span aria-hidden="true">›</span></a>
+      <a class="linkrow" href="inscripcio/"><span><b data-i18n="idx.c_reg">📝 Inscripció de temporada</b><span class="meta" data-i18n="idx.c_reg_sub">Inscriu cada jugador/a a la nova temporada</span></span><span aria-hidden="true">›</span></a>
+      <span id="orders-sec" hidden><span id="orders"></span></span>
+      <a class="linkrow" href="#comentaris" data-href="#comentaris"><span><b><span data-i18n="idx.c_feedback">💬 Explica’ns què en penses</span> <span class="tag" id="fb-new" hidden>🆕</span></b><span class="meta" data-i18n="idx.c_feedback_sub">Què falla, què milloraries… i la resposta de la junta</span></span><span aria-hidden="true">›</span></a>
+      <a class="linkrow" href="#perduts" data-href="#perduts"><span><b data-i18n="idx.c_lost">🧦 Objectes perduts</b><span class="meta" data-i18n="idx.c_lost_sub">Has perdut o trobat alguna cosa?</span></span><span aria-hidden="true">›</span></a>
+      <a class="linkrow" href="#marcador" data-href="#marcador"><span><b data-i18n="sc.club_row">📡 Marcador en directe</b><span class="meta" data-i18n="sc.club_row_sub">Retransmet el resultat d'un partit des d'aquí</span></span><span aria-hidden="true">›</span></a>
+      <a class="linkrow" href="provar/" id="try-link"><span><b data-i18n="idx.try_btn">🏐 Vull provar el vòlei</b><span class="meta" data-i18n="idx.c_try_sub">Entrenament de prova gratuït per a nous jugadors/es</span></span><span aria-hidden="true">›</span></a>
     </section>
     <section>
       <h2 data-i18n="idx.s_fun">🎉 La Pili i diversió</h2>
       <a class="linkrow" href="jocs/"><span><b data-i18n="idx.c_games">🎮 Jocs del club</b><span class="meta" data-i18n="idx.c_games_sub">El camí de la Pili: repte del dia, medalles, cromos i rànquing</span></span><span aria-hidden="true">›</span></a>
       <a class="linkrow" href="jocs/#pili"><span><b data-i18n="idx.c_pili">🐣 La meva Pili</b><span class="meta" data-i18n="idx.c_pili_sub">Dona-li menjar, cuida-la i fes-la créixer</span></span><span aria-hidden="true">›</span></a>
-    </section>
-    <section>
-      <h2 data-i18n="idx.s_community">🤝 Comunitat</h2>
-      <a class="linkrow" href="#marcador" data-href="#marcador"><span><b data-i18n="sc.club_row">📡 Marcador en directe</b><span class="meta" data-i18n="sc.club_row_sub">Retransmet el resultat d'un partit des d'aquí</span></span><span aria-hidden="true">›</span></a>
-      <a class="linkrow" href="#perduts" data-href="#perduts"><span><b data-i18n="idx.c_lost">🧦 Objectes perduts</b><span class="meta" data-i18n="idx.c_lost_sub">Has perdut o trobat alguna cosa?</span></span><span aria-hidden="true">›</span></a>
-      <a class="linkrow" href="inscripcio/"><span><b data-i18n="idx.c_reg">📝 Inscripció de temporada</b><span class="meta" data-i18n="idx.c_reg_sub">Inscriu cada jugador/a a la nova temporada</span></span><span aria-hidden="true">›</span></a>
-      <a class="linkrow" href="provar/" id="try-link"><span><b data-i18n="idx.try_btn">🏐 Vull provar el vòlei</b><span class="meta" data-i18n="idx.c_try_sub">Entrenament de prova gratuït per a nous jugadors/es</span></span><span aria-hidden="true">›</span></a>
-    </section>
-    <section>
-      <h2 data-i18n="idx.s_help">❓ Ajuda</h2>
-      <a class="linkrow" href="manual/"><span><b data-i18n="pf.manual">📖 Manual de l’app</b><span class="meta" data-i18n="pf.manual_sub">Com funciona cada cosa</span></span><span aria-hidden="true">›</span></a>
-      <a class="linkrow" href="#comentaris" data-href="#comentaris"><span><b><span data-i18n="idx.c_feedback">💬 Explica’ns què en penses</span> <span class="tag" id="fb-new" hidden>🆕</span></b><span class="meta" data-i18n="idx.c_feedback_sub">Què falla, què milloraries… i la resposta de la junta</span></span><span aria-hidden="true">›</span></a>
-      <a class="linkrow" href="#preferencies" data-href="#preferencies"><span><b data-i18n="idx.c_prefs">⚙️ Preferències</b><span class="meta" data-i18n="idx.c_prefs_sub">Idioma, tema, avisos, privacitat…</span></span><span aria-hidden="true">›</span></a>
-    </section>
-    <section id="orders-sec" hidden>
-      <h2 data-i18n="idx.orders">🛍️ Comandes d’equipació</h2>
-      <div id="orders"></div>
     </section>
     <section>
       <h2 data-i18n="idx.contact">📍 Contacte i xarxes</h2>

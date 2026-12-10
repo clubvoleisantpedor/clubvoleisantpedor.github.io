@@ -419,3 +419,6 @@ details.fold .step { font-weight:700; margin:12px 14px 4px; }
   body.sc-on header.hero, body.sc-on nav.tabs, body.sc-on .install { display:none !important; }
   body.sc-on main { padding-bottom:8px !important; }
 }
+/* 🔗 vsp-v73 «Els meus dispositius» belongs to «El meu equip» */
+.linkrow.sub { padding-left:22px; border-top-style:dashed; }
+.linkrow.sub b { font-size:calc(15px * var(--fs)); }

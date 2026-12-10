@@ -268,9 +268,22 @@
       String(comment).trim().length > 200 ? VSP.t("ord.err_comment") : null;
     return { lines: clean, error: err };
   };
+  /** 📌 vsp-v73 «Pendent per a tu» (as the app 01.62.03): the board's reply to a comment, open kit orders. */
+  VSP.renderPending = function () {
+    var el = $("pending"); if (!el) return;
+    var rows = [];
+    if (VSP.store("fb_unread") === "1") rows.push({ e: "💬", t: VSP.t("cl.pending_reply"), h: "#comentaris" });
+    campaigns().forEach(function (c) { rows.push({ e: "👕", t: VSP.t("cl.pending_order", c.title), h: "#comanda/" + c.id }); });
+    $("pend-sec").hidden = !rows.length;
+    el.innerHTML = rows.map(function (r) {
+      return '<a class="linkrow" href="' + esc(r.h) + '" data-href="' + esc(r.h) + '"><span><b>' + r.e + " " + esc(r.t) + '</b></span><span aria-hidden="true">›</span></a>';
+    }).join("");
+  };
+  setInterval(function () { if (!document.hidden) VSP.renderPending(); }, 30000);
   VSP.renderOrders = function () {
     var list = campaigns();
     $("orders-sec").hidden = !list.length;
+    VSP.renderPending && VSP.renderPending();
     $("orders").innerHTML = list.map(function (c) {
       return '<a class="linkrow" href="#comanda/' + esc(c.id) + '" data-href="#comanda/' + esc(c.id) + '"><span><b>🛍️ ' + esc(c.title) + '</b><span class="meta">' + esc(VSP.t("common.until", VSP.fmtDate(c.until))) + "</span></span><span aria-hidden=\"true\">›</span></a>";
     }).join("");

@@ -91,6 +91,7 @@
     VSP.storeJson("fb_told", told.slice(-30));
     VSP.store("fb_unread", null);
     badge(false);
+    if (VSP.renderPending) VSP.renderPending();
   }
   function badge(on) {
     var b = $("fb-new"); if (b) b.hidden = !on;
@@ -199,6 +200,7 @@
       if (!l.length) { VSP.store("fb_sent", null); return; }   // all deleted (board or after 180 days)
       var fresh = L.newReplies(l, VSP.storeJson("fb_told", undefined, []));
       VSP.store("fb_unread", fresh.length ? "1" : null);
+      if (VSP.renderPending) VSP.renderPending();
       badge(fresh.length > 0);
       if (fresh.length && location.hash !== "#comentaris") VSP.toast(VSP.t("fb.reply_toast"), 6000);
     }, function () {});
