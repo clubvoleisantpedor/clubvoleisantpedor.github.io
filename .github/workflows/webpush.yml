@@ -30,4 +30,5 @@ jobs:
           WEBPUSH_SERVICE_EMAIL: ${{ secrets.WEBPUSH_SERVICE_EMAIL }}
           WEBPUSH_SERVICE_PASSWORD: ${{ secrets.WEBPUSH_SERVICE_PASSWORD }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           VAPID_SUBJECT: mailto:voleisantpedor@hotmail.com
