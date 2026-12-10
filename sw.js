@@ -2,7 +2,7 @@
 // Same-origin pages and files: network first, cache as fallback. Data from Firebase / the live
 // relay (other origins) is never cached here.
 // Keep in sync by hand with VSP.WEB_VERSION in js/core.js (shown in ⚙️ Preferències › Quant a).
-const CACHE = "vsp-v74";
+const CACHE = "vsp-v75";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/apple-touch-icon.png", "/live/logo.jpg",
   "/css/app.css", "/js/i18n.js", "/js/intro.js", "/js/core.js", "/js/livesign.js", "/js/home.js", "/js/agenda.js", "/js/teams.js", "/js/member.js", "/js/club.js", "/js/perduts.js", "/js/comentaris.js", "/js/tornejos.js", "/js/marcador.js", "/js/mudanca.js", "/js/push.js", "/js/stats.js", "/js/poster.js", "/js/prefs.js", "/js/dades.js", "/js/welcome.js", "/js/main.js",
   "/provar/", "/provar/index.html", "/js/provar.js",
@@ -23,7 +23,8 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
   // 🎬 intro videos: Safari asks for byte ranges (206), which the cache cannot keep: the browser handles them
-  if (new URL(req.url).pathname.indexOf("/intro/") === 0) return;
+  // 🎶 the club chant (/media/) too
+  if (new URL(req.url).pathname.indexOf("/intro/") === 0 || new URL(req.url).pathname.indexOf("/media/") === 0) return;
   e.respondWith(
     fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }

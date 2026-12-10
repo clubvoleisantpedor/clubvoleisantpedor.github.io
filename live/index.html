@@ -176,6 +176,7 @@
   <div class="in">
     <button class="big" id="clap" type="button" aria-label="Aplaudeix">👏 <span id="claps">0</span></button>
     <button class="big" id="drum" type="button" aria-label="Toca el tambor">🥁 <span id="drums">0</span></button>
+    <button class="big" id="chant" type="button" aria-label="Fes sonar el càntic del club" hidden>🎶 Anima!</button>
     <button type="button" data-r="🔥" aria-label="Foc">🔥</button>
     <button type="button" data-r="😱" aria-label="Sorpresa">😱</button>
     <button type="button" data-r="💪" aria-label="Força">💪</button>
@@ -385,6 +386,7 @@
     var s = replay(d), live = !s.done && d.end === 0;
     $("wait").hidden = true; $("score").hidden = false; $("crowd").hidden = !live;
     $("hn").textContent = d.h; $("an").textContent = d.a; $("comp").textContent = d.c || "";
+    $("chant").hidden = !/santpedor/i.test(String(d.h || "") + " " + String(d.a || ""));
     var animate = prev !== null;
     setNum("hp", s.h, animate); setNum("ap", s.a, animate);
     if (animate) {   // flash the panel that won the point
@@ -461,6 +463,17 @@
     };
   }
   $("clap").onclick = sender(topic + "-a", "clap", "claps");
+  // 🎶 «Anima!»: the club chant on this phone only (first 15 s, fading out); a second tap stops it
+  var chantAudio = null, chantTimers = [];
+  function chantStop() { chantTimers.forEach(clearTimeout); chantTimers = []; if (chantAudio) { chantAudio.pause(); chantAudio = null; } }
+  $("chant").onclick = function () {
+    if (chantAudio) { chantStop(); return; }
+    var a = chantAudio = new Audio("../media/cantic.mp4");
+    a.play().catch(function () { chantStop(); });
+    for (var i = 1; i <= 10; i++) (function (i) { chantTimers.push(setTimeout(function () { if (chantAudio === a) a.volume = Math.max(0, 1 - i / 10); }, 13000 + i * 200)); })(i);
+    chantTimers.push(setTimeout(function () { if (chantAudio === a) chantStop(); }, 15100));
+    a.onended = function () { if (chantAudio === a) chantStop(); };
+  };
   $("drum").onclick = sender(topic + "-b", "drum", "drums");
   // 🔥 reactions: shown floating for everybody (our own at once), sent in batches every 3 s
   var EMOJIS = ["🔥", "😱", "💪", "😍", "🏐", "🌊"], batch = {}, rtimer = null, floating = 0;

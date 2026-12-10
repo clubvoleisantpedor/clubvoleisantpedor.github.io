@@ -426,3 +426,5 @@ details.fold .step { font-weight:700; margin:12px 14px 4px; }
 /* 🧭 vsp-v74 «On és cada cosa» */
 .tour { border-color:var(--accent, #1e8c34); }
 .tour ul { margin:0 0 12px; padding-left:18px; } .tour li { margin:4px 0; }
+/* 🎶 club chant (#cantic) */
+.chant { text-align:center; } .chant img { border-radius:50%; } .chant audio { width:100%; max-width:420px; margin:8px 0; }

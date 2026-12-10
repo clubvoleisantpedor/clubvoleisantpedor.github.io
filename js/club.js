@@ -232,6 +232,27 @@
       '<p class="muted">' + esc(VSP.t("values.note")) + "</p>";
   } };
 
+  // ---------- 🎶 club chant (app: ui/club/ChantScreen.kt; same video: media/cantic.mp4 = crest + recording)
+  var CHANT = "media/cantic.mp4";
+  VSP.pages.cantic = { tab: "club", render: function (arg, el, title) {
+    title(VSP.t("chant.title"));
+    el.innerHTML = '<section class="chant"><img src="icons/icon-192.png" alt="" width="120" height="120">' +
+      "<h2>«Vòlei Santpedor»</h2><p>" + esc(VSP.t("chant.intro")) + "</p>" +
+      '<audio controls preload="metadata" src="' + CHANT + '"></audio>' +
+      '<p><button class="btn" type="button" id="chant-share">' + esc(VSP.t("chant.share")) + "</button></p>" +
+      '<p class="muted">' + esc(VSP.t("chant.share_hint")) + "</p></section>";
+    $("chant-share").onclick = function () {
+      var name = "cantic_volei_santpedor.mp4", label = VSP.t("chant.share_title");
+      fetch(CHANT).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(function (b) {
+        var f = new File([b], name, { type: "video/mp4" });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: label });
+        // no file sharing (desktop browsers): download it
+        var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name;
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      }).catch(function (e) { if (!e || e.name !== "AbortError") VSP.toast && VSP.toast(VSP.t("common.offline")); });
+    };
+  } };
+
   // ---------- kit orders (comandes + comandes/{id}/peticions/{uid}, editor/Orders.kt)
   function campaigns() {
     var t = VSP.today();
