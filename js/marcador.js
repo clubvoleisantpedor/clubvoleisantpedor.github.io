@@ -325,28 +325,64 @@
         fsSet(cur.kind, "resultats/" + cur.topic, doc).catch(function () {});
       }
     }
-    if (wake) { wake.release().catch(function () {}); wake = null; }
+    sleepAgain();
     VSP.toast(T(s.done ? "sc.saved_done" : "sc.saved_stopped"), 5000);
     render($("page-body"));
     return pSend;
   }
 
   // ---------------------------------------------------------------- screens
+  // 👀👏 01.62.02 who follows and the claps, as on the app's scoreboard (same channels as live/index.html)
+  var crowd = { topic: null, seen: {}, claps: 0, srcs: [] };
+  function watchCrowd() {
+    if (!M || crowd.topic === M.topic) return;
+    crowd.srcs.forEach(function (x) { x.close(); });
+    crowd = { topic: M.topic, seen: {}, claps: 0, srcs: [] };
+    if (!window.EventSource) return;
+    var opened = Date.now() / 1000;
+    var pv = new EventSource(VSP.NTFY + "/" + M.topic + "-p/sse?since=3m");
+    pv.onmessage = function (ev) { try { var o = JSONparse(ev.data), m = JSONparse(o.message); if (m.v === 1 && m.id) crowd.seen[m.id] = Math.max(crowd.seen[m.id] || 0, o.time); } catch (e) {} };
+    var cl = new EventSource(VSP.NTFY + "/" + M.topic + "-a/sse?since=latest");
+    cl.onmessage = function (ev) { try { var o = JSONparse(ev.data), m = JSONparse(o.message); if (m.v === 1 && m.n > 0 && m.n <= 50 && o.time >= opened - 10) { crowd.claps += m.n; status(); } } catch (e) {} };
+    crowd.srcs = [pv, cl];
+  }
+  function JSONparse(t) { return JSON.parse(t); }
+  function viewers() { var now = Date.now() / 1000, n = 0; for (var k in crowd.seen) if (now - crowd.seen[k] <= 150) n++; return n; }
   function status() {
     var el = $("sc-status"); if (!el || !M) return;
     var ago = lastSent ? Math.round((Date.now() - lastSent) / 1000) : null;
     el.className = "meta" + (sendErr ? " bad" : "");
+    var v = viewers();
     el.textContent = (M.listed ? "🔴 " + T("sc.live_listed") : "🔗 " + T("sc.live_private")) + " · " +
-      (sendErr ? "⚠️ " + sendErr : ago === null ? T("sc.sending") : T("sc.sent_ago", ago));
+      (sendErr ? "⚠️ " + sendErr : ago === null ? T("sc.sending") : T("sc.sent_ago", ago)) +
+      (v ? " · 👀 " + v : "") + (crowd.claps ? " · 👏 " + crowd.claps : "");
   }
   setInterval(status, 5000);
+  // 📱 01.62.02 the screen on: the Wake Lock API, or (older iPhones) a tiny silent video playing in a loop
+  var noSleep = null;
   function keepAwake() {
-    if (!M || !navigator.wakeLock || document.hidden) return;
-    navigator.wakeLock.request("screen").then(function (w) { wake = w; }).catch(function () {});
-  }
-  document.addEventListener("visibilitychange", function () {
     if (!M || document.hidden) return;
+    if (navigator.wakeLock) { navigator.wakeLock.request("screen").then(function (w) { wake = w; }).catch(fallback); return; }
+    fallback();
+    function fallback() {
+      if (!noSleep) {
+        noSleep = document.createElement("video");
+        noSleep.setAttribute("playsinline", ""); noSleep.setAttribute("muted", ""); noSleep.muted = true; noSleep.loop = true;
+        noSleep.src = "icons/nosleep.mp4"; noSleep.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none";
+        document.body.appendChild(noSleep);
+      }
+      var p = noSleep.play(); if (p && p.catch) p.catch(function () {});
+    }
+  }
+  function sleepAgain() { if (noSleep) { noSleep.pause(); } if (wake) { wake.release().catch(function () {}); wake = null; } }
+  // ⚠️ the iPhone stops the page when the screen goes off or another app opens: say so when coming back
+  var hiddenAt = 0;
+  document.addEventListener("visibilitychange", function () {
+    if (!M) return;
+    if (document.hidden) { hiddenAt = Date.now(); return; }
     keepAwake(); push(); beat();
+    if (hiddenAt && Date.now() - hiddenAt > 20000) VSP.toast(T("sc.was_hidden"), 7000);
+    hiddenAt = 0;
   });
   window.addEventListener("beforeunload", function (e) { if (M) { e.preventDefault(); e.returnValue = ""; } });
   window.addEventListener("online", function () { if (M) push(); });
@@ -404,7 +440,11 @@
     };
   }
 
+  // 📱 01.62.02 a phone on its side: only the scoreboard (no header nor tabs) while a match is on
+  function scoring(on) { document.body.classList.toggle("sc-on", !!on); }
+  window.addEventListener("hashchange", function () { if (!/^#marcador/.test(location.hash)) scoring(false); });
   function board(el) {
+    scoring(true);
     var m = M.m, s = SC.state(m), R = s.R;
     function side(k) {
       var H = k === "H", serving = !s.done && s.server === k;
@@ -431,7 +471,10 @@
       '<div class="chips">' + s.sets.map(function (x, i) { return '<span class="chip">S' + (i + 1) + " " + x[0] + "-" + x[1] + "</span>"; }).join("") + "</div>" +
       '<div class="row"><button class="btn ghost small" id="sc-undo"' + (m.e ? "" : " disabled") + ">↶ " + esc(T("sc.undo")) + "</button>" +
       '<button class="btn ghost small" id="sc-serve"' + (s.done ? " disabled" : "") + ">🏐 " + esc(T("sc.change_server")) + "</button>" +
-      '<button class="btn ghost small" id="sc-share">🔗 ' + esc(T("sc.share")) + "</button></div></section>" +
+      '<button class="btn ghost small" id="sc-share">🔗 ' + esc(T("sc.share")) + "</button>" +
+      '<button class="btn ghost small" id="sc-qr">🔳 QR</button>' +
+      '<a class="btn ghost small" href="#inici" data-href="#inici">📋 ' + esc(T("sc.other_live")) + "</a></div>" +
+      '<div id="sc-qrbox" hidden style="text-align:center;margin-top:10px"></div></section>' +
       '<section><div class="row">' +
       (s.done ? '<button class="btn primary" id="sc-finish">🏁 ' + esc(T("sc.finish_done")) + "</button>"
         : '<button class="btn ghost" id="sc-finish">🏁 ' + esc(T("sc.finish")) + "</button>") +
@@ -441,7 +484,20 @@
     function changed() { save(); push(); board(el); }
     VSP.each(".sc-team", function (b) { b.onclick = function () { if (SC.add(M.m, b.getAttribute("data-p"))) { if (navigator.vibrate) navigator.vibrate(30); changed(); } }; }, el);
     VSP.each(".sc-ctl .btn", function (b) { b.onclick = function () { if (SC.add(M.m, b.getAttribute("data-ev"))) changed(); }; }, el);
-    $("sc-undo").onclick = function () { SC.undo(M.m); changed(); };
+    // ↶ undoing the point that closed a set (or the match) reopens it: ask first
+    $("sc-undo").onclick = function () {
+      var before = SC.state(M.m), copy = { r: M.m.r, f: M.m.f, e: M.m.e.slice(0, -1) };
+      if (SC.state(copy).sets.length < before.sets.length && !confirm(T("sc.undo_set_q"))) return;
+      SC.undo(M.m); changed();
+    };
+    $("sc-qr").onclick = function () {
+      var box = $("sc-qrbox"), url = location.origin + "/live/#" + M.topic;
+      if (!box.hidden) { box.hidden = true; return; }
+      box.hidden = false; box.innerHTML = "";
+      function draw() { try { new QRCode(box, { text: url, width: 220, height: 220 }); var c = document.createElement("div"); c.className = "meta"; c.textContent = T("sc.qr_text"); box.appendChild(c); } catch (e) {} }
+      if (window.QRCode) draw();
+      else { var sc = document.createElement("script"); sc.src = "js/vendor/qrcode.min.js"; sc.onload = draw; document.head.appendChild(sc); }
+    };
     $("sc-serve").onclick = function () { SC.add(M.m, s.server === "H" ? "v" : "V") && changed(); };
     $("sc-share").onclick = function () {
       var url = location.origin + "/live/#" + M.topic, text = "🏐 " + T("sc.share_text", m.h + " - " + m.a) + "\n" + url;
@@ -462,7 +518,7 @@
         beat();
       }
     }
-    if (M) { keepAwake(); board(el); } else setup(el, arg);
+    if (M) { keepAwake(); watchCrowd(); board(el); } else { scoring(false); setup(el, arg); }
   }
 
   VSP.pages.marcador = { tab: "club", render: function (arg, el, title) { title("📡 " + T("sc.title")); render(el, arg); } };

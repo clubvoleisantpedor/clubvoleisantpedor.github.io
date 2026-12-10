@@ -216,18 +216,23 @@
     };
     return;
   }
-  // 📺 does this match have video? (the camera phone renews videos/{topic} every minute; 15 min silent = gone)
+  // 📺 does this match have video? (the camera phone renews videos/{topic} every minute; 3 min silent = gone).
+  // 01.62.02: every minute only until it is found, then every 5 min, and never again once the recording is there
+  // («fi»: ▶️ «Torna a veure el partit») — fewer reads with many people watching.
+  var videoTimer = null, videoSeen = false, matchOver = false;
   function checkVideo() {
     if (!window.VSP || !VSP.fs) return;
     VSP.fs.get("videos/" + topic).then(function (d) {
-      var url = d && typeof d.url === "string" && /^https:\/\/www\.youtube\.com\/[^\s"'<>]+$/.test(d.url) && Date.now() - Number(d.t || 0) < 15 * 60000 ? d.url : null;
+      var ok = d && typeof d.url === "string" && /^https:\/\/www\.youtube\.com\/[^\s"'<>]+$/.test(d.url);
+      var ended = ok && d.fi === true && /watch\?v=/.test(d.url);
+      var url = ok && (ended || Date.now() - Number(d.t || 0) < 3 * 60000) ? d.url : null;
       $("video").hidden = !url;
-      if (url) $("video").href = url;
+      if (url) { $("video").href = url; $("video").textContent = ended ? "▶️ Torna a veure el partit" : "🔴 Mira'l en vídeo a YouTube"; }
       // the player goes in the page with the video's own link (🔗 app 01.61.03: unlisted lives) or a
       // channel id; with an @name, only the link
       var vid = url && /^https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/.exec(url);
       var ch = url && /\/channel\/(UC[A-Za-z0-9_-]{22})\/live/.exec(url);
-      var src = vid ? "https://www.youtube-nocookie.com/embed/" + vid[1] + "?autoplay=1&mute=1"
+      var src = vid ? "https://www.youtube-nocookie.com/embed/" + vid[1] + (ended ? "" : "?autoplay=1&mute=1")
         : ch ? "https://www.youtube-nocookie.com/embed/live_stream?channel=" + ch[1] + "&autoplay=1&mute=1" : null;
       if (src && $("vbox").firstChild && $("vbox").firstChild.src !== src) $("vbox").innerHTML = "";
       if (src && !$("vbox").firstChild) {
@@ -239,10 +244,15 @@
       }
       if (!src && $("vbox").firstChild) $("vbox").innerHTML = "";
       $("vbox").hidden = !src;
+      videoSeen = !!url;
+      if (ended) { clearInterval(videoTimer); videoTimer = null; }
     }, function () {});
   }
+  function videoEvery(ms) { clearInterval(videoTimer); videoTimer = setInterval(function () { if (!document.hidden) checkVideo(); }, ms); }
   checkVideo();
-  setInterval(function () { if (!document.hidden) checkVideo(); }, 60000);
+  videoEvery(60000);
+  // once found, every 5 min (a reconnection can bring a new link); when the match ends, one last look for the recording
+  setInterval(function () { if (videoTimer && videoSeen) videoEvery(5 * 60000); }, 61000);
 
   // Android: open the app by its own scheme; without the app, stay on this page.
   $("open").href = "intent://live/" + topic + "#Intent;scheme=voleisantpedor;package=" + PKG +
@@ -403,6 +413,7 @@
     if (s.done) { fin.hidden = false; fin.textContent = "🏆 Guanya " + (s.sh > s.sa ? d.h : d.a) + " (" + s.sh + "-" + s.sa + ")"; }
     else if (d.end === 2) { fin.hidden = false; fin.textContent = "La retransmissió s’ha aturat"; }
     else fin.hidden = true;
+    if (!live && !matchOver) { matchOver = true; clearInterval(videoTimer); videoTimer = null; setTimeout(checkVideo, 90000); }
     $("dot").className = "dot" + (live ? " live" : "");
     $("state").textContent = s.done || d.end === 1 ? "Partit finalitzat" : d.end === 2 ? "Retransmissió aturada" : "En directe · Set " + s.n;
     document.title = d.h + " " + s.sh + "-" + s.sa + " " + d.a + " · Vòlei Santpedor";

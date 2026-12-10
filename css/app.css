@@ -405,3 +405,17 @@ details.fold .step { font-weight:700; margin:12px 14px 4px; }
 .sc-ctl { display:flex; flex-direction:column; gap:6px; }
 .sc-board .chips { margin:10px 0; }
 .meta.bad { color:var(--bad); }
+/* 📱 01.62.02 web scoreboard in landscape (phone on its side): everything on one screen */
+@media (orientation: landscape) and (max-height: 520px) {
+  .sc-board { padding:10px; }
+  .sc-head { margin:2px 0; }
+  .sc-team { min-height:0; padding:6px; }
+  .sc-pts { font-size:calc(52px * var(--fs)); }
+  .sc-ctls { grid-template-columns:1fr 1fr; }
+  .sc-ctl { flex-direction:row; }
+  .sc-ctl .btn { flex:1; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  body.sc-on header.hero, body.sc-on nav.tabs, body.sc-on .install { display:none !important; }
+  body.sc-on main { padding-bottom:8px !important; }
+}

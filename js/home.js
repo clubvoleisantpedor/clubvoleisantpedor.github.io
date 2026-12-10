@@ -162,8 +162,17 @@
         '<span class="score">' + esc(o.sets_local) + " – " + esc(o.sets_visitant) + "</span>" +
         '<span class="a' + (hw ? "" : " win") + '">' + esc(VSP.niceTeam(o.visitant)) + "</span>" +
         '<div class="meta">' + esc(VSP.fmtDate(o.data)) + (o.parcials ? " · " + esc(o.parcials) : "") +
-        (o.competicio ? " · " + esc(o.competicio) : "") + "</div></div>";
+        (o.competicio ? " · " + esc(o.competicio) : "") + '<span class="rv" data-topic="' + esc(o.id || "") + '"></span></div></div>';
     }).join("");
+    // ▶️ 01.62.02 the matches that had video: «Torna a veure el partit» (one read for all of them)
+    var topics = list.map(function (o) { return o.id; }).filter(function (id) { return /^vsp-[a-z0-9]{12}$/.test(id || ""); });
+    if (topics.length && VSP.fs && VSP.fs.batchGet) VSP.fs.batchGet(topics.map(function (t) { return "videos/" + t; })).then(function (docs) {
+      docs.forEach(function (d) {
+        var m = d && d.fi === true && typeof d.url === "string" && /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(d.url);
+        var el = m && document.querySelector('#resultats .rv[data-topic="' + d.id + '"]');
+        if (el) el.innerHTML = ' · <a href="' + esc(d.url) + '" target="_blank" rel="noopener">' + esc(VSP.t("res.rewatch")) + "</a>";
+      });
+    }, function () {});
   };
 
   /** "Avui", "Demà", "D'aquí a 3 dies" or "" (a week or more away). Pure: tested. */
