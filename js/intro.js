@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   var VSP = window.VSP || (window.VSP = {});
-  var MAX_MS = 12000, NADAL_FROM = 14;
+  var MAX_MS = 12000, NADAL_FROM = 21;
 
   function ymd(y, m, d) { return new Date(y, m - 1, d); }
   function addDays(dt, n) { return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + n); }
