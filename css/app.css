@@ -257,7 +257,10 @@ input.grow { display:inline-block; width:auto; margin-top:0; }
 .rate-panel .faces { display:flex; justify-content:space-between; gap:6px; margin:8px 0; }
 .rate-panel .faces .btn { flex:1; font-size:24px; padding:6px 0; min-width:0; }
 .rate-panel .faces .btn.on { background:var(--accent); color:var(--accent-ink); border-color:var(--brand); }
-.rate-panel textarea { width:100%; }
+.rate-panel textarea, .rate-panel input:not([type]) { width:100%; box-sizing:border-box; }
+.rate-panel label { display:block; margin-top:6px; }
+.rate-panel label.check { display:flex; gap:8px; align-items:center; }
+.rate-panel label.check input { width:20px; height:20px; margin:0; accent-color:var(--brand); }
 @media print { .rate-panel { display:none !important; } }
 [hidden] { display:none !important; }
 @media print {

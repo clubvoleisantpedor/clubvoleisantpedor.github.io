@@ -13,6 +13,26 @@
   var VSP = window.VSP, esc = VSP.esc, $ = VSP.$;
 
   var L = VSP.feedback = {
+    /** ✍️ who is writing, for the board: «Anna · família de Laia (Cadet Femení N)» (like the app's FeedbackLogic.whoAmI). Pure. */
+    whoAmI: function (name, roles, players, approved, teamName, familyOf) {
+      var base = String(name || "").trim(), ids = Object.keys(roles || {}).map(Number);
+      var team = approved.filter(function (t) { return ids.indexOf(t) >= 0; }).concat(ids)[0];
+      var who = "";
+      if (team !== undefined) {
+        var label = teamName(team) || "", kids = ((players || {})[team] || []).filter(function (k) { return String(k).trim(); });
+        if (roles[team] === "familia" && kids.length) who = familyOf.replace("%s", kids.join(", ")) + (label ? " (" + label + ")" : "");
+        else who = label;
+      }
+      var out = !base ? who : (!who ? base : base + " · " + who);
+      return out.slice(0, 60).trim();
+    },
+    defaultName: function () {
+      var saved = VSP.store("fb_name");
+      if (saved) return saved;
+      var M = VSP.member;
+      if (!M) return "";
+      return L.whoAmI(M.name(), M.roles(), M.players(), M.approved(), function (t) { var x = VSP.team(t); return x && x.name; }, VSP.t("fb.family_of"));
+    },
     COLLECTION: "comentaris", MIN_TEXT: 3, MAX_TEXT: 1500, MAX_NAME: 60, MAX_SLOTS: 5, KEEP_DAYS: 180,
     MAX_IMAGE: 380000, CHECK_MS: 6 * 3600000,
     FIELDS: ["text", "nom", "foto", "v", "pl", "creat", "resposta", "respostaNom", "respostaQuan"],
@@ -140,7 +160,8 @@
     el.innerHTML = "<section><p>" + esc(VSP.t("fb.intro")) + "</p>" +
       '<form class="form" id="fb-f" novalidate>' +
       "<label>" + esc(VSP.t("fb.hint")) + '<textarea id="fb-text" rows="5" maxlength="' + L.MAX_TEXT + '"></textarea></label>' +
-      "<label>" + esc(VSP.t("fb.name")) + '<input id="fb-name" maxlength="' + L.MAX_NAME + '" value="' + esc(VSP.store("fb_name") || "") + '"></label>' +
+      "<label>" + esc(VSP.t("fb.name")) + '<input id="fb-name" maxlength="' + L.MAX_NAME + '" value="' + esc(L.defaultName()) + '"></label>' +
+      '<label class="check"><input type="checkbox" id="fb-anon"> ' + esc(VSP.t("fb.anon")) + "</label>" +
       '<label class="btn ghost filebtn">' + esc(VSP.t("fb.add_shot")) + '<input type="file" id="fb-file" accept="image/*"></label>' +
       '<div id="fb-shot"></div>' +
       '<p class="meta">' + esc(VSP.t("fb.device", VSP.WEB_VERSION, L.model(navigator.userAgent))) + "</p>" +
@@ -171,12 +192,13 @@
     };
     $("fb-f").onsubmit = function (ev) {
       ev.preventDefault(); if (busy) return;
-      var text = $("fb-text").value, nom = $("fb-name").value, bad = L.validate(text);
+      var anon = $("fb-anon").checked, text = $("fb-text").value, nom = anon ? "" : $("fb-name").value, bad = L.validate(text);
       $("fb-ok").textContent = "";
       if (bad) { $("fb-err").textContent = VSP.t(bad); $("fb-text").focus(); return; }
+      if (!anon && !nom.trim()) { $("fb-err").textContent = VSP.t("fb.err_name"); $("fb-name").focus(); return; }
       $("fb-err").textContent = ""; busy = true;
       var btn = $("fb-send"); btn.disabled = true; btn.textContent = VSP.t("try.sending");
-      VSP.store("fb_name", nom.trim().slice(0, L.MAX_NAME));
+      if (!anon) VSP.store("fb_name", nom.trim().slice(0, L.MAX_NAME));
       var data = L.doc(text, nom, img, VSP.WEB_VERSION, navigator.userAgent, Date.now());
       VSP.token().then(function () { return L.send(VSP.fs.set, VSP.uid(), data); }).then(function () {
         VSP.store("fb_sent", "1");
@@ -217,6 +239,8 @@
     box.innerHTML = '<b id="fb-rate-t">' + esc(VSP.t("fb.rate_title")) + "</b><p>" + esc(VSP.t("fb.rate_text")) + "</p>" +
       '<div class="faces">' + L.FACES.map(function (f, i) { return '<button type="button" class="btn ghost" data-star="' + (i + 1) + '" aria-pressed="false">' + f + "</button>"; }).join("") + "</div>" +
       '<label>' + esc(VSP.t("fb.rate_comment")) + '<textarea id="fb-rate-c" rows="2" maxlength="500"></textarea></label>' +
+      '<label>' + esc(VSP.t("fb.name")) + '<input id="fb-rate-n" maxlength="' + L.MAX_NAME + '" value="' + esc(L.defaultName()) + '"></label>' +
+      '<label class="check"><input type="checkbox" id="fb-rate-anon"> ' + esc(VSP.t("fb.anon")) + "</label>" +
       '<p class="meta">' + esc(VSP.t("fb.rate_note")) + '</p><div class="err" id="fb-rate-err" role="alert"></div>' +
       '<div class="row"><button type="button" class="btn primary small" id="fb-rate-send" disabled>' + esc(VSP.t("common.send")) + '</button>' +
       '<button type="button" class="btn ghost small" id="fb-rate-later">' + esc(VSP.t("fb.rate_later")) + "</button></div>";
@@ -232,8 +256,11 @@
       VSP.store("fb_rate", String(state === 0 ? 1 : 2)); VSP.store("fb_rate_at", String(Date.now())); box.remove();
     };
     $("fb-rate-send").onclick = function () {
+      var anon = $("fb-rate-anon").checked, nom = anon ? "" : $("fb-rate-n").value.trim();
+      if (!anon && !nom) { $("fb-rate-err").textContent = VSP.t("fb.err_name"); return; }
+      if (!anon) VSP.store("fb_name", nom.slice(0, L.MAX_NAME));
       var btn = this; btn.disabled = true;
-      var data = L.doc(L.rateText(stars, $("fb-rate-c").value), "", null, VSP.WEB_VERSION, navigator.userAgent, Date.now());
+      var data = L.doc(L.rateText(stars, $("fb-rate-c").value), nom, null, VSP.WEB_VERSION, navigator.userAgent, Date.now());
       VSP.token().then(function () { return L.send(VSP.fs.set, VSP.uid(), data); }).then(function () { return true; }, function (e) {
         if (e && e.full) return true;   // the 5 comments of this browser are used: nothing more to ask
         throw e;
