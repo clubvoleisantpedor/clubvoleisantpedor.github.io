@@ -422,3 +422,7 @@ details.fold .step { font-weight:700; margin:12px 14px 4px; }
 /* 🔗 vsp-v73 «Els meus dispositius» belongs to «El meu equip» */
 .linkrow.sub { padding-left:22px; border-top-style:dashed; }
 .linkrow.sub b { font-size:calc(15px * var(--fs)); }
+
+/* 🧭 vsp-v74 «On és cada cosa» */
+.tour { border-color:var(--accent, #1e8c34); }
+.tour ul { margin:0 0 12px; padding-left:18px; } .tour li { margin:4px 0; }

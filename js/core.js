@@ -15,7 +15,7 @@
   VSP.CLUB_ID = 206572812;
   VSP.SEASON = "2627";
   /** Web version = the service worker cache name: keep it in sync by hand with CACHE in sw.js. */
-  VSP.WEB_VERSION = "vsp-v73";
+  VSP.WEB_VERSION = "vsp-v74";
 
   // ---------- teams (ClubConfig.ALL_TEAMS, same order and names as the app)
   VSP.TEAMS = [
@@ -366,7 +366,7 @@
   VSP.statsSectionOf = function (name) {
     if (VSP.STATS_SECTIONS.indexOf(name) >= 0) return name;
     return { equip: "equips", partit: "agenda", galeria: "galeria", album: "galeria", proposa: "galeria", benvinguda: "inici" }[name] ||
-      (VSP.pages[name] ? "club" : null);
+      (VSP.pages[name] || VSP.LAZY[name] ? "club" : null);
   };
 
   // ---------- tabs and pages (hash router: #equips, #inici, #agenda, #club, #<page>/<arg>)
@@ -381,10 +381,26 @@
     });
     VSP.currentTab = tab; VSP.store("tab", tab);
   }
+  // ⚡ vsp-v74: pages opened seldom load their script only when they are opened (faster first load)
+  VSP.LAZY = { perduts: "js/perduts.js", "esborra-dades": "js/dades.js" };
+  var lazyLoading = {};
+  /** Loads [src] once; resolves when it has run. */
+  VSP.need = function (src) {
+    if (!lazyLoading[src]) lazyLoading[src] = new Promise(function (ok, ko) {
+      var s = document.createElement("script"); s.src = src; s.onload = function () { ok(); };
+      s.onerror = function () { delete lazyLoading[src]; ko(new Error("load " + src)); };
+      document.body.appendChild(s);
+    });
+    return lazyLoading[src];
+  };
   VSP.route = function () {
     var h = decodeURIComponent((location.hash || "").replace(/^#/, ""));
     var page = $("page");
     var name = h.split("/")[0], arg = h.slice(name.length + 1);
+    if (!VSP.pages[name] && VSP.LAZY[name]) {
+      VSP.need(VSP.LAZY[name]).then(function () { if (VSP.pages[name]) VSP.route(); }, function () { VSP.toast && VSP.toast(VSP.t("common.offline")); });
+      return;
+    }
     if (VSP.pages[name]) {
       VSP.statsTouch(VSP.statsSectionOf(name));
       VSP.each("[data-tab]", function (el) { el.hidden = true; });

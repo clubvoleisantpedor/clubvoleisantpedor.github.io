@@ -105,6 +105,7 @@
     }
     function finish() {
       VSP.store("welcomed", "1");
+      if (VSP.showTour) setTimeout(VSP.showTour, 0);
       // ask the browser not to clear this site's data on its own (where it is supported)
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}
       if (VSP.statsAnswer && (statsOn || VSP.store("stats") !== "0")) VSP.statsAnswer(statsOn);   // 📊 js/stats.js (seen here: not asked again on Inici)
@@ -133,6 +134,19 @@
   } };
 
   /** First visit (no tab or page in the address): the welcome, once. */
+  // 🧭 vsp-v74: «On és cada cosa», on Inici after the welcome, until «Entesos»
+  VSP.showTour = function () {
+    var box = $("tour-sec");
+    if (!box || VSP.store("welcomed") !== "1" || VSP.store("tour") === "1") { if (box) box.hidden = true; return; }
+    box.innerHTML = "<h2>" + esc(T("tour.h")) + "</h2><ul>" + ["tour.inici", "tour.equips", "tour.agenda", "tour.club", "tour.live"].map(function (k) {
+      return "<li>" + esc(T(k)) + "</li>";
+    }).join("") + '</ul><button class="btn primary" id="tour-ok">' + esc(T("tour.ok")) + "</button>";
+    box.hidden = false;
+    $("tour-ok").onclick = function () { VSP.store("tour", "1"); box.hidden = true; };
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { VSP.showTour(); });
+  else setTimeout(VSP.showTour, 0);
+
   VSP.maybeWelcome = function () {
     if (VSP.store("welcomed") === "1") return;
     var h = (location.hash || "").replace(/^#/, "");
