@@ -17,7 +17,7 @@
     return { id: String(p.id), team: t, date: f.slice(0, 10), time: time && time !== "00:00" ? time : null,
       home: String(p.l || "").trim(), away: String(p.v || "").trim(), homeIsClub: lid !== 0 && lid === t,
       played: /finali[tz]/i.test(st) || gl + gv > 0, hs: gl, as: gv, venue: String(p.c || "").trim(), address: String(p.d || "").trim(),
-      lat: isFinite(la) ? la : null, lon: isFinite(lo) ? lo : null, comp: p.co || "", round: Number(p.j || 0), friendly: false };
+      lat: isFinite(la) ? la : null, lon: isFinite(lo) ? lo : null, comp: p.co || "", round: Number(p.j || 0), friendly: false, rid: Number(p.rid || 0) };
   }
   /** Same id as the app (ClubContent.parseFriendlies): negative, from the Java hash of the document id. */
   function friendlyId(o) {
@@ -56,7 +56,10 @@
   };
   VSP.setupMatches = function (agendaDocs, friendlies, convs) {
     var list = [], latest = "";
+    VSP.rivalSeasons = {}; VSP.leagues = {};
     agendaDocs.forEach(function (d) {
+      if (d.rival) VSP.rivalSeasons[d.equip || Number(d.id)] = d.rival;   // 📊 app 01.65.02
+      if (d.torneig) VSP.leagues[d.equip || Number(d.id)] = Number(d.torneig);
       (d.partits || []).forEach(function (p) { if (p && p.f) list.push(fromAgenda(p, d.equip || Number(d.id))); });
       if ((d.actualitzat || "") > latest) latest = d.actualitzat;
     });
@@ -309,18 +312,37 @@
   };
 
   // ---------- 🛡️ the rival's card (app 01.64.08, agenda/RivalCard.kt)
-  /** The hall without the court: "ATENEU LES BASES - PISTA 2" → "ATENEU LES BASES". Pure. */
-  VSP.hallName = function (v) { v = String(v || "").trim(); return v.replace(/\s*[-–,·]?\s*(pista|camp)\s*\w{0,8}\s*$/i, "") || v; };
   /** Our team of match [x] against that very team (app 01.65.01). Pure: tested. */
   VSP.rivalInfo = function (x, list, today) {
     var name = VSP.crests.norm(VSP.rival(x));
     var mine = list.filter(function (m) { return !m.tournament && m.team === x.team && VSP.crests.norm(VSP.rival(m)) === name; });
     function won(m) { return m.homeIsClub ? m.hs > m.as : m.as > m.hs; }
-    var past = VSP.sortMatches(mine.filter(function (m) { return m.played; }), true), halls = {};
+    var past = VSP.sortMatches(mine.filter(function (m) { return m.played; }), true);
     var next = VSP.sortMatches(mine.filter(function (m) { return !m.played && m.date >= today; }));
-    past.concat(next).forEach(function (m) { if (!m.homeIsClub && m.venue) halls[VSP.hallName(m.venue).toLowerCase()] = halls[VSP.hallName(m.venue).toLowerCase()] || m; });
     var w = past.filter(won).length;
-    return { past: past, next: next, wins: w, losses: past.length - w, won: won, halls: Object.keys(halls).map(function (k) { return halls[k]; }) };
+    return { past: past, next: next, wins: w, losses: past.length - w, won: won };
+  };
+  /** The season of the rival of [m] as published (the app's RivalSeason: f date, c at home, o other team, g-p sets, s points), or null. Pure: tested. */
+  VSP.rivalSeason = function (m, seasons) {
+    var r = (seasons || {})[m.team];
+    if (!r || m.friendly || m.tournament || VSP.crests.norm(r.n) !== VSP.crests.norm(VSP.rival(m))) return null;
+    var l = (r.m || []).slice().sort(function (a, b) { return String(b.f).localeCompare(String(a.f)); });
+    var o = { list: l, wins: 0, losses: 0, home: [0, 0], away: [0, 0], sw: 0, sl: 0, avg: null }, f = 0, a = 0, n = 0;
+    l.forEach(function (x) {
+      var w = Number(x.g) > Number(x.p);
+      if (w) o.wins++; else o.losses++;
+      (Number(x.c) === 1 ? o.home : o.away)[w ? 0 : 1]++;
+      o.sw += Number(x.g) || 0; o.sl += Number(x.p) || 0;
+      String(x.s || "").split(" ").forEach(function (t) { var q = /^(\d+)-(\d+)$/.exec(t); if (q) { f += Number(q[1]); a += Number(q[2]); n++; } });
+    });
+    if (n) o.avg = [f / n, a / n];
+    o.form = l.slice(0, 5).reverse().map(function (x) { return Number(x.g) > Number(x.p); });
+    return o;
+  };
+  /** The rival's page of the official web, or null. */
+  VSP.rivalUrl = function (m) {
+    var id = VSP.leagues && VSP.leagues[m.team];
+    return m.rid && id ? "https://resultadosvoleibol.isquad.es/maqueta/#v=equipo&t=17&am=0&s=1&se=0&temp=" + VSP.SEASON + "&id=" + id + "&team=" + m.rid : null;
   };
   VSP.pages.rival = { tab: "agenda", render: function (id, el, title) {
     var m = VSP.matchById[id];
@@ -330,17 +352,26 @@
     function row(x, extra) {
       return '<div class="rvrow"><span><b>' + esc(VSP.fmtDate(x.date)) + "</b> · " + esc(VSP.t(x.homeIsClub ? "ag.home" : "ag.away")) + "</span>" + extra + "</div>";
     }
+    var x0 = m.played ? i.next[0] : m, se = VSP.rivalSeason(m, VSP.rivalSeasons), url = VSP.rivalUrl(m);
+    function num(v) { return v.toFixed(1).replace(".", VSP.lang === "en" ? "." : ","); }
+    // this match (or the next one): where it is really played
+    var dir = x0 && x0.venue ? VSP.directionsUrl(VSP.mapsQuery(x0)) : null;
     el.innerHTML = '<section><div class="rvhead">' + VSP.crest(name) + "<h2>" + esc(VSP.niceTeam(name)) + "</h2></div>" +
+      (x0 ? "<p><b>" + esc(VSP.fmtDate(x0.date)) + "</b> · " + esc((x0.time || VSP.t("ag.tbc")) + " · " + VSP.t(x0.homeIsClub ? "ag.home" : "ag.away")) + "</p>" +
+        (x0.venue ? '<div class="rvrow"><span>📍 ' + esc(VSP.niceVenue(x0.venue)) + "</span>" + (dir ? '<a class="btn ghost small" href="' + esc(dir) + '" target="_blank" rel="noopener">' + esc(VSP.t("common.directions")) + "</a>" : "") + "</div>" : "") : "") + "</section>" +
+      "<section><h2>" + esc(VSP.t("rv.season")) + "</h2>" + (se && se.list.length ?
+        "<p><b>" + esc(VSP.t("rv.played", se.list.length, se.wins, se.losses)) + "</b><br>" + esc(VSP.t("rv.home_away", se.home[0], se.home[1], se.away[0], se.away[1])) + "<br>" +
+        esc(VSP.t("rv.sets", se.sw, se.sl)) + (se.avg ? "<br>" + esc(VSP.t("rv.points", num(se.avg[0]), num(se.avg[1]))) : "") + "<br>" +
+        esc(VSP.t("rv.form")) + " " + se.form.map(function (w) { return w ? "🟢" : "🔴"; }).join(" ") + "</p><h3>" + esc(VSP.t("rv.last")) + "</h3>" +
+        se.list.slice(0, 5).map(function (x) {
+          return '<div class="rvrow"><span>' + (Number(x.g) > Number(x.p) ? "🟢 " : "🔴 ") + esc(VSP.niceTeam(x.o)) + '<br><span class="muted">' + esc(VSP.fmtDate(String(x.f).slice(0, 10)) + " · " + VSP.t(Number(x.c) === 1 ? "ag.home" : "ag.away") + (x.s ? " · " + x.s : "")) +
+            '</span></span><span class="score">' + esc(Number(x.g) + "-" + Number(x.p)) + "</span></div>";
+        }).join("") : "<p>" + esc(VSP.t(se ? "rv.none" : "rv.later")) + "</p>") +
+        (url ? '<p><a class="btn ghost small" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(VSP.t("rv.official")) + "</a></p>" : "") + "</section>" +
+      "<section><h2>" + esc(VSP.t("rv.us", VSP.teamName(m.team))) + "</h2>" +
       (i.past.length ? "<p><b>" + esc(VSP.t("rv.summary", i.wins, i.losses)) + "</b></p>" + i.past.map(function (x) {
         return row(x, '<span class="rvv" data-v="' + esc(x.id) + '"></span><span class="score ' + (i.won(x) ? "win" : "loss") + '">' + esc(x.homeIsClub ? x.hs + "-" + x.as : x.as + "-" + x.hs) + "</span>");
-      }).join("") : "<p>" + esc(VSP.t("rv.first")) + "</p>") + "</section>" +
-      (i.next.length ? "<section><h2>" + esc(VSP.t("rv.next")) + "</h2>" + i.next.map(function (x) {
-        return row(x, '<span class="muted">' + esc(x.time || VSP.t("ag.tbc")) + "</span>");
-      }).join("") + "</section>" : "") +
-      (i.halls.length ? "<section><h2>" + esc(VSP.t("rv.halls")) + "</h2>" + i.halls.map(function (x) {
-        var d = VSP.directionsUrl(VSP.mapsQuery(x));
-        return '<div class="rvrow"><span>📍 ' + esc(VSP.niceVenue(VSP.hallName(x.venue))) + "</span>" + (d ? '<a class="btn ghost small" href="' + esc(d) + '" target="_blank" rel="noopener">' + esc(VSP.t("common.directions")) + "</a>" : "") + "</div>";
-      }).join("") + "</section>" : "") + '<p class="meta">' + esc(VSP.t("rv.note", VSP.teamName(m.team))) + "</p>";
+      }).join("") : "<p>" + esc(VSP.t("rv.first")) + "</p>") + '</section><p class="meta">' + esc(VSP.t("rv.note")) + "</p>";
     // ▶️ the recordings of the last matches (only when this page is opened)
     var same = function (a, b) { return VSP.crests.norm(a) === VSP.crests.norm(b); }, days = {};
     i.past.slice(0, 4).forEach(function (x) { (days[x.date] = days[x.date] || []).push(x); });
