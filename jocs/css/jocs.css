@@ -67,6 +67,8 @@ select.jg-input option { color:#000; }
 .jg-daily { background:rgba(185,246,192,.22); border-radius:16px; padding:16px; margin-top:8px; }
 .jg-daily h2 { margin:0 0 4px; font-size:18px; font-weight:900; }
 .jg-daily p { margin:0; }
+.jg-week { background:rgba(255,255,255,.12); margin-top:10px; }
+.jg-week .jg-row { margin-top:8px; }
 
 /* stage cards and tiles */
 .jg-card, .jg-tile { display:flex; align-items:center; gap:10px; width:100%; text-align:left; margin-top:10px; padding:14px; border:0; border-radius:16px;

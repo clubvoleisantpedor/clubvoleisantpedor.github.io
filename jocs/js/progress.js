@@ -248,7 +248,9 @@
     SEASON_PRIZES: "temporada", PET_FED: "pili_menjar", PET_TICKLES: "pili_pessigolles",
     // the secret room (7 taps on the crest, secret.js / SecretRoom.kt)
     SECRET_DOOR: "escut_secret", CLUB_CODES: "codis_club", WEEKLY: "repte_secret",
-    SECRET_PATH: "cami_secret", SECRET_GOLD: "cami_secret_or"
+    SECRET_PATH: "cami_secret", SECRET_GOLD: "cami_secret_or",
+    // 🙌 Recepció (01.65.04): decoys let go by, games of 100 without losing a life, week of the last challenge done
+    DODGED: "rec_esquivats", FLAWLESS: "rec_net100", CHALLENGE: "repte_recepcio"
   };
   /** Secret codes of the app's "follow a live match" dialog (LiveEggs): only the app gives them. */
   P.SECRET_CODES = ["codi_santpedor", "codi_ace", "codi_bloc", "codi_2014"];
@@ -277,6 +279,8 @@
     { id: "TEAM", emoji: "🤝", secret: false },
     { id: "FAN", emoji: "📡", secret: false },
     { id: "FESTIVE", emoji: "🎉", secret: false },
+    { id: "DODGER", emoji: "🙅", secret: false },
+    { id: "FLAWLESS", emoji: "💎", secret: false },
     { id: "OWL", emoji: "🦉", secret: true },
     { id: "MIRROR", emoji: "🪞", secret: true },
     { id: "TURBO", emoji: "⚡", secret: true },
@@ -319,6 +323,8 @@
       case "TEAM": return s.team !== null && s.team !== undefined;
       case "FAN": return count(C.LIVES_FOLLOWED) >= 10;
       case "FESTIVE": return count(C.SEASON_PRIZES) >= 1;
+      case "DODGER": return count(C.DODGED) >= P.challenge.DODGE_MEDAL;
+      case "FLAWLESS": return count(C.FLAWLESS) >= 1;
       case "OWL": return count(C.NIGHT_GAMES) >= 1;
       case "MIRROR": return count(C.VARIANT_MIRALL) >= 1;
       case "TURBO": return count(C.VARIANT_TURBO) >= 5;
@@ -698,6 +704,29 @@
   P.counters = function () { return intMap(get("counters", {})); };
   P.count = function (k) { return P.counters()[k] || 0; };
   P.inc = function (k, by) { var c = P.counters(); c[k] = (c[k] || 0) + (by == null ? 1 : by); set("counters", c); };
+  /** The counter goes up to [v] if it is lower (weeks: the max wins, as in the sync). */
+  P.raise = function (k, v) { var c = P.counters(); if ((c[k] || 0) < v) { c[k] = v; set("counters", c); } };
+
+  // ---------------------------------------------------------------- 🏅 weekly Recepció challenge (ReceptionChallenge, app 01.65.04)
+  // The same target for everybody from Monday to Sunday. The app gives the Pili 30 🪙 (also when it was done
+  // here and came with the progress code); the web has no coins. No ranking, no names.
+  P.challenge = {
+    COINS: 30, FLAWLESS_AT: 100, DODGE_MEDAL: 20, TARGETS: [30, 40, 25, 50, 35, 60, 45],
+    /** Weeks since Monday 29 December 1969. */
+    week: function (iso) { return Math.floor((P.epochDay(iso) + 3) / 7); },
+    target: function (iso) { var n = P.challenge.TARGETS.length, k = P.challenge.week(iso); return P.challenge.TARGETS[((k % n) + n) % n]; },
+    /** Days left counting today (7 on Monday, 1 on Sunday). */
+    daysLeft: function (iso) { var dow = (P.epochDay(iso) + 4) % 7; dow = ((dow % 7) + 7) % 7; return 8 - (dow === 0 ? 7 : dow); },
+    done: function (iso) { return P.count(C.CHALLENGE) === P.challenge.week(iso); },
+    /** After a Recepció game (before P.finish, which shows it and syncs it). */
+    record: function (score, iso) {
+      iso = iso || P.today();
+      if (score < P.challenge.target(iso)) return;
+      if (!P.challenge.done(iso)) P.challenge.justDone = true;
+      P.raise(C.CHALLENGE, P.challenge.week(iso));
+    },
+    justDone: false
+  };
   /** +by to a counter and checks the medals it may give (ProgressStore.bump). */
   P.bump = function (k, by) { P.inc(k, by); return P.checkMedals(); };
 
@@ -940,7 +969,9 @@
     var medals = P.checkMedals();
     if (newStars > 0 || cromos.length) P.markPending();
     var r = { game: g, score: score, record: record, newStars: newStars, stars: P.stars(g, after), medals: medals,
-      cromos: cromos, opened: P.newlyOpened(before, after), dailyBest: dailyBest, petItem: petItem };
+      cromos: cromos, opened: P.newlyOpened(before, after), dailyBest: dailyBest, petItem: petItem,
+      challenge: !!P.challenge.justDone };
+    P.challenge.justDone = false;
     P.last = r;
     P.sync.pushAsync();   // with a saved code: keep it up to date
     VSPG.emit("progress");
@@ -961,6 +992,7 @@
     (r.medals || []).forEach(function (m) { var x = P.medal(m); if (x) out.push(t("rew.medal", x.emoji + " " + x.title)); });
     (r.cromos || []).forEach(function (c) { out.push(t("rew.cromo", c.emoji + " " + c.title)); });
     if (r.dailyBest) out.push(t("rew.daily"));
+    if (r.challenge) out.push(t("rew.challenge"));
     return out;
   };
 

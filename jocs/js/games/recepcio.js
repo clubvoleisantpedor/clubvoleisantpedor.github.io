@@ -138,7 +138,8 @@
   /** Seconds between serves: shorter with the score, 0.7 s at 38 points and 0.5 s at 138. */
   L.serveInterval = function (score) { return Math.max(0.7, 2.2 - score * 0.04) - clamp(score - 38, 0, 100) * 0.002; };
 
-  L.state = function (p) { return ext({ balls: [], paddleX: 0, score: 0, lives: L.LIVES, nextServe: 0.6 }, p || {}); };
+  // dodged: decoys let go by; clean: score reached without losing a life (app 01.65.04)
+  L.state = function (p) { return ext({ balls: [], paddleX: 0, score: 0, lives: L.LIVES, nextServe: 0.6, dodged: 0, clean: 0 }, p || {}); };
   L.over = function (s) { return s.lives <= 0; };
   L.start = function (w) { return L.state({ paddleX: w / 2 }); };
   L.ball = function (x, y, vx, vy) { return { x: x, y: y, vx: vx, vy: vy, received: false, age: 0 }; };
@@ -170,7 +171,7 @@
   L.step = function (s, dt, w, h, rnd, noDecoys) {
     if (L.over(s)) return s;
     var r = L.radius(w);
-    var score = s.score, lives = s.lives, balls = [], i;
+    var score = s.score, lives = s.lives, dodged = s.dodged || 0, balls = [], i;
     for (i = 0; i < s.balls.length; i++) {
       var b = s.balls[i];
       if (b.received) {
@@ -187,7 +188,7 @@
         if (moved.decoy) lives--; else score++;
         var side = clamp((moved.x - s.paddleX) / (L.paddleWidth(w, s.score) / 2), -1, 1);
         balls.push(ext(moved, { vx: side * w * 0.8, vy: -h * 1.1, received: true, age: 0 }));
-      } else if (moved.y - r > h) { if (!moved.decoy) lives--; }
+      } else if (moved.y - r > h) { if (!moved.decoy) lives--; else dodged++; }
       else balls.push(moved);
     }
     var next = s.nextServe - dt;
@@ -198,7 +199,8 @@
       balls.push(ball);
       next = L.serveInterval(score);
     }
-    return ext(s, { balls: balls, score: score, lives: Math.max(0, lives), nextServe: next });
+    return ext(s, { balls: balls, score: score, lives: Math.max(0, lives), nextServe: next,
+      dodged: dodged, clean: lives >= L.LIVES ? score : (s.clean || 0) });
   };
   // ------------------------------------------------------------------ secret version «Recepció a cegues» (SecretVersionsA.kt CeguesLogic)
   /** Past the net (NET of the height) the ball fades out in FADE_RADII radii; only its shadow is left. */
@@ -298,6 +300,13 @@
       if (L.over(next)) {
         playing = false;
         stopLoop();
+        // 🙅💎🏅 (not in «Recepció a cegues»)
+        var P = VSPG.progress;
+        if (!blind && P && P.COUNTER.DODGED) {
+          if (next.dodged > 0) P.inc(P.COUNTER.DODGED, next.dodged);
+          if (next.clean >= P.challenge.FLAWLESS_AT) P.inc(P.COUNTER.FLAWLESS);
+          P.challenge.record(next.score);
+        }
         api.end(next.score);
       }
     }

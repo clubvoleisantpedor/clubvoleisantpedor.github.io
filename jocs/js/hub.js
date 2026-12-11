@@ -109,6 +109,17 @@
       '</span><b class="grow">' + esc(title) + '</b><span class="jg-tsub">' + esc(sub) + "</span></button>";
   }
 
+  /** 🏅 The weekly Recepció challenge (app 01.65.04): target, days left, done. */
+  function weekCard(today, bests) {
+    var ch = P.challenge, left = ch.daysLeft(today), body;
+    if (ch.done(today)) body = '<p class="jg-acc"><b>' + esc(t("hub.week_done")) + "</b></p>";
+    else if (!P.unlocked("recepcio", bests)) body = "<p>" + esc(t("hub.week_locked")) + "</p>";
+    else body = '<div class="jg-row between"><span class="jg-acc">' + esc(left <= 1 ? t("hub.week_last") : t("hub.week_left", left)) + "</span>" +
+      '<button type="button" class="jg-btn primary" id="jg-week-play">' + esc(t("fr.play")) + "</button></div>";
+    return '<section class="jg-daily jg-week"><h2>🏅 ' + esc(t("hub.week_title")) + "</h2>" +
+      "<p>" + esc(t("hub.week_desc", ch.target(today), ch.COINS)) + "</p>" + body + "</section>";
+  }
+
   function renderHub() {
     document.title = t("hub.site_title");
     var bests = P.bests(), today = P.today(), fest = P.festivityOn(today);
@@ -126,6 +137,7 @@
       (streak > 0 ? "<b>" + esc(streak === 1 ? t("hub.streak1") : t("hub.streak", streak)) + "</b>" : "") + "</div>" +
       '<div class="jg-row"><button type="button" class="jg-btn primary" id="jg-daily-play">' + esc(t("fr.play")) + "</button>" +
       '<button type="button" class="jg-btn outline" data-go="ranking=avui">' + esc(t("hub.daily_rank")) + "</button></div></section>" +
+      weekCard(today, bests) +
       // the path
       '<h2 class="jg-sec">' + esc(t("hub.path")) + "</h2>" +
       '<p class="jg-intro">' + esc(t("hub.path_intro")) + "</p>" +
@@ -152,6 +164,7 @@
     VSP.each(".jg-card[data-game]", function (b) { b.onclick = function () { openGame(b.getAttribute("data-game")); }; }, root);
     VSP.each("[data-go]", function (b) { b.onclick = function () { hub.go(b.getAttribute("data-go")); }; }, root);
     VSP.$("jg-daily-play").onclick = function () { hub.go("joc=" + dGame + "&diari=1"); };
+    if (VSP.$("jg-week-play")) VSP.$("jg-week-play").onclick = function () { openGame("recepcio"); };
     VSP.$("jg-nick-edit").onclick = function () { nicknameDialog(renderHub); };
     VSP.$("jg-crest").onclick = crestTap;
     bindSaveBox();
