@@ -26,6 +26,9 @@
   body { margin:0; background:var(--bg); color:#fff; font-family:system-ui,-apple-system,Roboto,sans-serif; -webkit-tap-highlight-color:transparent; }
   main { max-width:720px; margin:0 auto; padding:max(12px, env(safe-area-inset-top,0px)) max(14px, env(safe-area-inset-right,0px)) 120px max(14px, env(safe-area-inset-left,0px)); }
   header { display:flex; align-items:center; gap:12px; }
+  .backb { flex:none; width:44px; height:44px; border-radius:50%; background:var(--card); color:#fff; display:flex; align-items:center; justify-content:center; font-size:22px; text-decoration:none; }
+  body.tv .backb, body.tv #after { display:none; }
+  .after { display:flex; margin-top:10px; }
   header img { width:48px; height:48px; border-radius:50%; background:#fff; flex:none; }
   header .t { flex:1; min-width:0; }
   header h1 { font-size:17px; margin:0; }
@@ -140,6 +143,7 @@
 <body>
 <main>
   <header>
+    <a class="backb" href="../#inici" aria-label="Torna a l'inici del web">←</a>
     <img src="logo.jpg" alt="">
     <div class="t">
       <h1><span class="dot" id="dot"></span><span id="state">En directe</span></h1>
@@ -167,6 +171,7 @@
         <span class="label" id="la" hidden></span><div class="pts"><span id="ap">0</span></div><div class="serve" id="sva"></div><div id="ca"></div><div class="counts" id="ka"></div></div>
     </div>
     <div class="final" id="final" hidden></div>
+    <div id="after" hidden><div class="after"><a class="btn" href="../#inici">🏠 Torna a l'inici</a></div></div>
   </section>
 
   <p class="note" id="wait">Esperant el marcador… Si no arriba res, potser la retransmissió encara no ha començat o ja fa més de 12 hores que va acabar.</p>
@@ -428,6 +433,7 @@
     else fin.hidden = true;
     if (!live && !matchOver) { matchOver = true; clearInterval(videoTimer); videoTimer = null; setTimeout(checkVideo, 90000); }
     $("dot").className = "dot" + (live ? " live" : "");
+    $("after").hidden = !(s.done || d.end);   // over or stopped: the way out, next to the result
     $("state").textContent = s.done || d.end === 1 ? "Partit finalitzat" : d.end === 2 ? "Retransmissió aturada" : "En directe · Set " + s.n;
     document.title = d.h + " " + s.sh + "-" + s.sa + " " + d.a + " · Vòlei Santpedor";
     $("status").textContent = "Actualitzat fa un moment";
