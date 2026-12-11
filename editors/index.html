@@ -2632,12 +2632,15 @@
   };
 
   // ---- activity log
-  var logRows = [];
+  var logRows = [], logNext = null;   // 50 at a time: each entry is a Firestore read
   var ACC = { create: "crea", update: "modifica", "delete": "esborra" };
-  function loadLog() {
-    $("r-list").innerHTML = '<div class="empty">Carregant…</div>';
-    api("GET", "registre", null, "orderBy=" + encodeURIComponent("created desc") + "&pageSize=300").then(function (r) {
-      logRows = (r.documents || []).map(H.doc).map(function (x) { return x.d; });
+  function loadLog(more) {
+    var after = more === true ? logNext : null;
+    if (after) { if ($("r-more")) $("r-more").disabled = true; } else $("r-list").innerHTML = '<div class="empty">Carregant…</div>';
+    api("GET", "registre", null, "orderBy=" + encodeURIComponent("created desc") + "&pageSize=50" + (after ? "&pageToken=" + encodeURIComponent(after) : "")).then(function (r) {
+      var rows = (r.documents || []).map(H.doc).map(function (x) { return x.d; });
+      logRows = after ? logRows.concat(rows) : rows;
+      logNext = r.nextPageToken || null;
       renderLog();
     }).catch(function (e) { $("r-list").innerHTML = '<div class="msg err">' + esc(errOf(e)) + "</div>"; });
   }
@@ -2646,11 +2649,15 @@
     var rows = logRows.filter(function (e) {
       return !q || H.normName([e.nom, e.accio, ACC[e.accio], e.col, e.cami, e.titol].join(" ")).indexOf(q) >= 0;
     });
-    $("r-count").textContent = rows.length + " de " + logRows.length + " entrades (les 300 més recents)";
+    $("r-count").textContent = rows.length + " de " + logRows.length + " entrades carregades";
     $("r-list").innerHTML = rows.length ? "<table><thead><tr><th>Quan</th><th>Qui</th><th>Què</th></tr></thead><tbody>" + rows.map(function (e) {
       return "<tr><td>" + esc(fmtStamp(e.created)) + "</td><td>" + esc(e.nom) + "</td><td><b>" + esc(ACC[e.accio] || e.accio) + "</b> " + esc(e.titol || "") +
         '<div class="meta">' + esc(e.cami) + "</div></td></tr>";
     }).join("") + "</tbody></table>" : '<div class="empty">Cap entrada.</div>';
+    if (logNext) {
+      $("r-list").insertAdjacentHTML("beforeend", '<p><button type="button" class="btn ghost" id="r-more">Mostra\'n més</button></p><p class="meta">El cercador només mira les entrades ja carregades.</p>');
+      $("r-more").onclick = function () { loadLog(true); };
+    }
   }
   $("r-filter").oninput = renderLog;
   $("r-reload").onclick = loadLog;
