@@ -308,6 +308,55 @@
     return lines.join("\r\n") + "\r\n";
   };
 
+  // ---------- 🛡️ the rival's card (app 01.64.08, agenda/RivalCard.kt)
+  /** The hall without the court: "ATENEU LES BASES - PISTA 2" → "ATENEU LES BASES". Pure. */
+  VSP.hallName = function (v) { v = String(v || "").trim(); return v.replace(/\s*[-–,·]?\s*(pista|camp)\s*\w{0,8}\s*$/i, "") || v; };
+  /** Every match of any of our teams against any team of that club. Pure: tested. */
+  VSP.rivalInfo = function (name, list, clubs, today) {
+    var mine = list.filter(function (m) { return !m.tournament && VSP.crests.sameClub(VSP.rival(m), name, clubs); });
+    function won(m) { return m.homeIsClub ? m.hs > m.as : m.as > m.hs; }
+    var past = VSP.sortMatches(mine.filter(function (m) { return m.played; }), true), halls = {};
+    var next = VSP.sortMatches(mine.filter(function (m) { return !m.played && m.date >= today; }));
+    past.concat(next).forEach(function (m) { if (!m.homeIsClub && m.venue) halls[VSP.hallName(m.venue).toLowerCase()] = halls[VSP.hallName(m.venue).toLowerCase()] || m; });
+    var w = past.filter(won).length;
+    return { past: past, next: next, wins: w, losses: past.length - w, won: won, halls: Object.keys(halls).map(function (k) { return halls[k]; }) };
+  };
+  VSP.pages.rival = { tab: "agenda", render: function (id, el, title) {
+    var m = VSP.matchById[id];
+    if (!m) { title(VSP.t("ag.match")); el.innerHTML = '<div class="empty">' + esc(VSP.t("ag.match_missing")) + "</div>"; return; }
+    var name = VSP.rival(m), i = VSP.rivalInfo(name, VSP.matches, VSP.crestList(), VSP.today());
+    title(VSP.niceTeam(name));
+    function row(x, extra) {
+      return '<div class="rvrow"><span><b>' + esc(VSP.fmtDate(x.date)) + "</b> · " + esc(VSP.teamName(x.team)) + '<br><span class="muted">' + esc(VSP.niceTeam(VSP.rival(x))) + "</span></span>" + extra + "</div>";
+    }
+    el.innerHTML = '<section><div class="rvhead">' + VSP.crest(name) + "<h2>" + esc(VSP.niceTeam(name)) + "</h2></div>" +
+      (i.past.length ? "<p><b>" + esc(VSP.t("rv.summary", i.past.length, i.wins, i.losses)) + "</b></p>" + i.past.map(function (x) {
+        return row(x, '<span class="rvv" data-v="' + esc(x.id) + '"></span><span class="score ' + (i.won(x) ? "win" : "loss") + '">' + esc(x.homeIsClub ? x.hs + "-" + x.as : x.as + "-" + x.hs) + "</span>");
+      }).join("") : "<p>" + esc(VSP.t("rv.first")) + "</p>") + "</section>" +
+      (i.next.length ? "<section><h2>" + esc(VSP.t("rv.next")) + "</h2>" + i.next.map(function (x) {
+        return row(x, '<span class="muted">' + esc((x.time || VSP.t("ag.tbc")) + " · " + VSP.t(x.homeIsClub ? "ag.home" : "ag.away")) + "</span>");
+      }).join("") + "</section>" : "") +
+      (i.halls.length ? "<section><h2>" + esc(VSP.t("rv.halls")) + "</h2>" + i.halls.map(function (x) {
+        var d = VSP.directionsUrl(VSP.mapsQuery(x));
+        return '<div class="rvrow"><span>📍 ' + esc(VSP.niceVenue(VSP.hallName(x.venue))) + "</span>" + (d ? '<a class="btn ghost small" href="' + esc(d) + '" target="_blank" rel="noopener">' + esc(VSP.t("common.directions")) + "</a>" : "") + "</div>";
+      }).join("") + "</section>" : "") + '<p class="meta">' + esc(VSP.t("rv.note")) + "</p>";
+    // ▶️ the recordings of the last matches (only when this page is opened)
+    var same = function (a, b) { return VSP.crests.norm(a) === VSP.crests.norm(b); }, days = {};
+    i.past.slice(0, 4).forEach(function (x) { (days[x.date] = days[x.date] || []).push(x); });
+    Object.keys(days).forEach(function (day) {
+      VSP.fs.query({ from: [{ collectionId: "resultats" }], where: { fieldFilter: { field: { fieldPath: "data" }, op: "EQUAL", value: { stringValue: day } } }, limit: 30 }).then(function (rows) {
+        days[day].forEach(function (x) {
+          var r = rows.filter(function (o) { return (same(o.local, x.home) && same(o.visitant, x.away)) || (same(o.local, x.away) && same(o.visitant, x.home)); })[0];
+          if (r) VSP.fs.get("videos/" + r.id).then(function (d) {
+            var box = el.querySelector('.rvv[data-v="' + x.id + '"]');
+            if (box && d && d.fi === true && /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(d.url || ""))
+              box.innerHTML = '<a href="' + esc(d.url) + '" target="_blank" rel="noopener">▶️ ' + esc(VSP.t("rv.video")) + "</a>";
+          }, function () {});
+        });
+      }, function () {});
+    });
+  } };
+
   // ---------- match page
   VSP.pages.partit = { tab: "agenda", render: function (id, el, title) {
     var m = VSP.matchById[id];
@@ -326,6 +375,7 @@
       (!m.played ? '<button class="btn ghost small" id="m-ics">' + esc(VSP.t("ag.btn_calendar")) + "</button>" : "") +
       (maps ? '<a class="btn ghost small" href="' + esc(maps) + '" target="_blank" rel="noopener">' + esc(VSP.t("common.directions")) + "</a>" : "") +
       (m.venue && VSP.featureOn("consells") ? '<a class="btn ghost small" href="#pavello/' + esc(VSP.venueKey(m.venue)) + '" data-href="#pavello/' + esc(VSP.venueKey(m.venue)) + '">' + esc(VSP.t("ag.btn_hall")) + "</a>" : "") +
+      (m.tournament ? "" : '<a class="btn ghost small" href="#rival/' + esc(m.id) + '" data-href="#rival/' + esc(m.id) + '">🛡️ ' + esc(VSP.t("rv.btn")) + "</a>") +
       '<a class="btn ghost small" href="#equip/' + m.team + '" data-href="#equip/' + m.team + '">' + esc(VSP.t("ag.btn_team")) + "</a>" +
       (VSP.scorerFor && VSP.scorerFor(m) ? '<a class="btn ghost small" href="#marcador/' + esc(m.id) + '" data-href="#marcador/' + esc(m.id) + '">' + esc(VSP.t("sc.match_btn")) + "</a>" : "") +
       (m.tournament ? '<a class="btn ghost small" href="#torneig/' + esc(m.tournament) + '" data-href="#torneig/' + esc(m.tournament) + '">🏆 ' + esc(VSP.t("tor.open")) + "</a>" : "") +

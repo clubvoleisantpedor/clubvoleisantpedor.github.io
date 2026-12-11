@@ -4,6 +4,8 @@
   "use strict";
   var VSP = window.VSP = window.VSP || {}, DAY = 24 * 3600000, KEY = "vsp_escuts", mem = null, busy = null;
 
+  var GENERIC = " AE AEE CE CV C V VC CLUB VOLEI VOLEIBOL ESPORTIU ASSOCIACIO ESPORTIVA BLANC BLAU NEGRE VERMELL TARONJA LILA ROSA GROC VERD GRIS A B D N AB " +
+    "SENIOR JUVENIL CADET INFANTIL ALEVI FEMENI MASCULI PREFERENT PREFERENTE SF JFB CFB 1 2 3 4 ";
   var C = VSP.crests = {
     /** "Vòlei Sant Martí" → "VOLEI SANT MARTI". Pure. */
     norm: function (s) {
@@ -18,6 +20,17 @@
         if (w && c.i && n.indexOf(" " + w + " ") >= 0 && (!best || w.length > C.norm(best.k).length)) best = c;
       });
       return best;
+    },
+    /** What identifies the club in a team name (CrestLogic.suggest): without «club», «vòlei», colours and categories. Pure. */
+    suggest: function (name) {
+      var w = C.norm(name).split(" "), x = w.filter(function (y) { return GENERIC.indexOf(" " + y + " ") < 0; });
+      return (x.length ? x : w).join(" ");
+    },
+    /** Two teams of the same rival club? Same crest, or the same words without one (agenda/RivalCard.kt). Pure. */
+    sameClub: function (a, b, clubs) {
+      if (C.own(a) || C.own(b)) return false;
+      function key(n) { var c = C.find(n, clubs); return c ? c.i : "?" + C.suggest(n); }
+      return key(a) === key(b);
     },
     /** The document → [{k, i}]; anything that is not a base64 picture is dropped. Pure. */
     parse: function (doc) {
@@ -41,6 +54,8 @@
   }
   function img(u) { return '<img class="crest" alt="" src="' + u + '">'; }
 
+  VSP.crestSrc = src;
+  VSP.crestList = function () { return kept().l || []; };
   /** HTML for the crest of a team: the picture, or an empty mark that is filled when the list arrives. */
   VSP.crest = function (name) {
     var u = src(name);

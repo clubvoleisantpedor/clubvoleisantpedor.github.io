@@ -190,6 +190,21 @@
     });
     return VSP.sortMatches(Object.keys(best).map(function (k) { return best[k]; })).slice(0, 3);
   };
+  /** 📣 «Dia de partit»: crests, time, hall, directions and the rival of a ★ team's match of today. */
+  function matchDay(m) {
+    var maps = VSP.directionsUrl(VSP.mapsQuery(m)), left = "";
+    if (m.time) {
+      var min = Math.round((new Date(m.date + "T" + m.time + ":00") - Date.now()) / 60000);
+      left = min > 60 ? VSP.t("md.in_h", Math.floor(min / 60), min % 60) : min > 0 ? VSP.t("md.in_m", min) : min > -150 ? VSP.t("md.now") : "";
+    }
+    function side(n) { return '<span class="side">' + VSP.crest(n) + "<b>" + esc(VSP.niceTeam(n)) + "</b></span>"; }
+    return '<div class="mday"><div class="mt">🏐 ' + esc(VSP.t("md.title")) + " · " + esc(VSP.teamName(m.team)) + "</div>" +
+      '<div class="mv">' + side(m.home) + '<span class="mh"><b>' + esc(m.time || VSP.t("ag.tbc")) + "</b><small>" + esc(left) + "</small></span>" + side(m.away) + "</div>" +
+      '<div class="mi">' + esc(VSP.t(m.homeIsClub ? "ag.home" : "ag.away")) + (m.venue ? " · 📍 " + esc(VSP.niceVenue(m.venue)) : "") + "</div>" +
+      '<div class="row">' + (maps ? '<a class="btn small" href="' + esc(maps) + '" target="_blank" rel="noopener">' + esc(VSP.t("common.directions")) + "</a>" : "") +
+      '<a class="btn small" href="#rival/' + esc(m.id) + '" data-href="#rival/' + esc(m.id) + '">🛡️ ' + esc(VSP.t("rv.btn")) + "</a>" +
+      '<a class="btn small" href="#partit/' + esc(m.id) + '" data-href="#partit/' + esc(m.id) + '">' + esc(VSP.t(VSP.convocations[m.id] ? "ag.conv" : "home.see_match")) + "</a></div></div>";
+  }
   /** 📅 El teu proper partit, at the top of Inici: the ★ teams' next match, or how to choose them. */
   VSP.renderNext = function () {
     var favs = VSP.favs(), t = VSP.today(), sec = $("next-sec");
@@ -201,10 +216,11 @@
     }
     var list = VSP.nextOfTeams(VSP.matches, favs, t);
     $("next").innerHTML = list.length ? list.map(function (m) {
+      if (m.date === t) return matchDay(m);   // 📣 app 01.64.08
       var rel = VSP.relDay(m.date, t), conv = VSP.convocations[m.id];
       var when = (rel ? rel + " · " : "") + VSP.fmtDate(m.date) + " · " + (m.time || VSP.t("ag.tbc_long"));
       return '<a class="nextm" href="#partit/' + esc(m.id) + '" data-href="#partit/' + esc(m.id) + '"><span class="when">' + esc(when) + "</span>" +
-        '<span class="vs">' + esc(VSP.t(m.homeIsClub ? "home.next_vs" : "home.next_at", VSP.niceTeam(VSP.rival(m)))) + "</span>" +
+        '<span class="vs">' + VSP.crest(VSP.rival(m)) + esc(VSP.t(m.homeIsClub ? "home.next_vs" : "home.next_at", VSP.niceTeam(VSP.rival(m)))) + "</span>" +
         '<span class="btn primary small">' + esc(conv ? VSP.t("ag.conv") : VSP.t("home.see_match")) + "</span>" +
         '<span class="info">★ ' + esc(VSP.teamName(m.team)) + " · " + esc(VSP.t(m.homeIsClub ? "ag.home" : "ag.away")) + (m.venue ? " · " + esc(VSP.niceVenue(m.venue)) : "") + "</span></a>";
     }).join("") : '<div class="empty">' + esc(VSP.t("home.next_none")) + "</div>";

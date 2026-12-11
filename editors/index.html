@@ -580,6 +580,22 @@
         <div id="o-sum-list"></div>
       </section>
       <section>
+        <h2>🛡️ Escuts dels rivals</h2>
+        <p class="muted small">Posa l'escut de cada club una sola vegada: serveix per a tots els seus equips, a l'app i al web.</p>
+        <div id="cr-list"><div class="empty">Carregant…</div></div>
+        <div class="row" style="margin-top:10px"><button class="btn ghost small" type="button" id="cr-add">＋ Afegeix un altre club</button></div>
+        <form id="cr-form" class="box" novalidate hidden>
+          <div id="cr-prev" style="min-height:76px"></div>
+          <label class="btn ghost small" style="display:inline-block">Tria la imatge<input id="cr-file" type="file" accept="image/*" style="display:none"></label>
+          <label class="f" for="cr-word">Paraula del nom que identifica el club</label>
+          <input id="cr-word" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+          <p class="muted small" id="cr-cover"></p>
+          <div class="msg" id="cr-msg" role="status"></div>
+          <div class="row"><button class="btn primary small" type="submit" id="cr-save">Desa</button><button class="btn ghost small" type="button" id="cr-cancel">Cancel·la</button>
+            <button class="btn danger small" type="button" id="cr-del" hidden>Treu-lo</button></div>
+        </form>
+      </section>
+      <section>
         <h2>🛍️ Comandes d'equipació <span class="spacer"></span><button class="btn primary small" type="button" id="o-new">＋ Nova comanda</button></h2>
         <p class="muted small">Obre una comanda (samarretes, xandalls…) i les famílies la veuran a la pestanya Club fins al dia de tancament.</p>
         <div id="o-list"><div class="empty">Carregant…</div></div>
@@ -670,6 +686,7 @@
 <div id="inv-print"></div>
 
 <script src="torpaste.js"></script>
+<script src="../js/escuts.js"></script>
 <script>
 (function () {
   "use strict";
@@ -2407,7 +2424,7 @@
   // 4. ADMINISTRACIÓ (admin only)
   var requests = [], editorsList = [], edState = {};
   function loadAdmin() { loadConfig(); loadLog(); loadErrors(); loadGhStatus(); }
-  function loadJunta() { loadPeople(); loadOrders(); loadUsage(); loadInvitations(); loadFeedback(); }
+  function loadJunta() { loadPeople(); loadCrests(); loadOrders(); loadUsage(); loadInvitations(); loadFeedback(); }
   function loadPeople() {
     $("a-req").innerHTML = $("a-ed").innerHTML = '<div class="empty">Carregant…</div>';
     Promise.all([fsList("requests"), fsList("editors")]).then(function (r) {
@@ -2630,6 +2647,80 @@
     fsReplace("config/app", data, null, configExists).then(function () { configExists = true; setMsg(out, "Desat. Els mòbils ho aplicaran en obrir l'app.", "ok"); })
       .catch(function (e) { setMsg(out, errOf(e), "err"); }).then(function () { $("c-save").disabled = false; });
   };
+
+  // ---- 🛡️ rivals' crests (app: admin/CrestsScreen.kt; one document, escuts/llista)
+  var CR = window.VSP.crests, cr = { doc: {}, names: [], edit: null };
+  function crClubs() { return Object.keys(cr.doc).filter(function (k) { return k.indexOf("c_") === 0 && cr.doc[k] && cr.doc[k].k && cr.doc[k].i; })
+    .map(function (k) { return { id: k, k: cr.doc[k].k, i: cr.doc[k].i }; }).sort(function (a, b) { return a.k < b.k ? -1 : 1; }); }
+  function crCovered(w) { var n = " " + CR.norm(w) + " "; return CR.norm(w) ? cr.names.filter(function (x) { return !CR.own(x) && (" " + CR.norm(x) + " ").indexOf(n) >= 0; }) : []; }
+  function crImg(b, s) { return /^[A-Za-z0-9+/=]+$/.test(b || "") ? '<img alt="" style="width:' + s + "px;height:" + s + 'px;object-fit:contain;background:#fff;border-radius:50%;vertical-align:middle;margin-right:8px" src="data:image/webp;base64,' + b + '">' : ""; }
+  function loadCrests() {
+    Promise.all([api("GET", "escuts/llista").then(function (d) { return H.doc(d).d; }, function (e) { if (/not found|NOT_FOUND|404/i.test(String(e && (e.code || e.message)))) return {}; throw e; }), fsList("agenda")]).then(function (r) {
+      cr.doc = r[0] || {}; var n = {};
+      r[1].forEach(function (a) {
+        var p = a.d.partits; if (typeof p === "string") { try { p = JSON.parse(p); } catch (e) { p = []; } }
+        (p || []).forEach(function (m) { if (m.l) n[String(m.l).trim()] = 1; if (m.v) n[String(m.v).trim()] = 1; });
+      });
+      cr.names = Object.keys(n).sort(); renderCrests();
+    }).catch(function (e) { $("cr-list").innerHTML = '<div class="msg err">' + esc(errOf(e)) + "</div>"; });
+  }
+  function renderCrests() {
+    var clubs = crClubs(), miss = {};
+    cr.names.forEach(function (x) { if (!CR.own(x) && !CR.find(x, clubs)) { var s = CR.suggest(x); (miss[s] = miss[s] || []).push(x); } });
+    var mk = Object.keys(miss).sort();
+    $("cr-list").innerHTML = "<p><b>" + (mk.length ? "Falten (" + mk.length + ")" : "✅ Tots els rivals de l'agenda tenen escut") + "</b></p>" + mk.map(function (k) {
+      return '<button class="btn ghost small" type="button" data-crn="' + esc(k) + '" title="' + esc(miss[k].join(", ")) + '">＋ ' + esc(k) + "</button> ";
+    }).join("") + '<details><summary>Posats (' + clubs.length + ")</summary>" + clubs.map(function (c) {
+      return '<button class="btn ghost small" type="button" style="margin:4px 4px 0 0" data-cre="' + esc(c.id) + '">' + crImg(c.i, 28) + esc(c.k) + "</button>";
+    }).join("") + "</details>";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-crn]"), function (b) { b.onclick = function () { crOpen({ id: "", k: b.getAttribute("data-crn"), i: "" }); }; });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-cre]"), function (b) { b.onclick = function () { crOpen(crClubs().filter(function (c) { return c.id === b.getAttribute("data-cre"); })[0]); }; });
+  }
+  function crDraw() {
+    $("cr-prev").innerHTML = crImg(cr.edit.i, 72); $("cr-save").disabled = !cr.edit.i;
+    var c = crCovered($("cr-word").value); $("cr-cover").textContent = c.length ? "S'aplicarà a: " + c.join(", ") : "Ara no hi ha cap equip de l'agenda amb aquesta paraula.";
+  }
+  function crOpen(c) { cr.edit = { id: c.id, i: c.i }; $("cr-word").value = c.k; $("cr-del").hidden = !c.id; setMsg($("cr-msg"), ""); $("cr-form").hidden = false; crDraw(); $("cr-form").scrollIntoView({ block: "nearest" }); }
+  $("cr-add").onclick = function () { crOpen({ id: "", k: "", i: "" }); };
+  $("cr-cancel").onclick = function () { $("cr-form").hidden = true; };
+  $("cr-word").oninput = crDraw;
+  /** Small picture (128 px): WebP, or PNG / JPEG where the browser cannot write WebP (Safari). Base64 ≤ 14,000, as the app. */
+  function crEncode(file) {
+    return decodeImage(file).then(function (src) {
+      var w = src.width || src.naturalWidth, h = src.height || src.naturalHeight, out = null;
+      [128, 96].forEach(function (side) {
+        if (out) return;
+        var k = side / Math.max(w, h), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        var g = c.getContext("2d"); g.drawImage(src, 0, 0, c.width, c.height);
+        var tries = [["image/webp", 0.85], ["image/webp", 0.6], ["image/png", 1]], j = document.createElement("canvas"); j.width = c.width; j.height = c.height;
+        var gj = j.getContext("2d"); gj.fillStyle = "#fff"; gj.fillRect(0, 0, j.width, j.height); gj.drawImage(c, 0, 0);
+        tries.concat([["image/jpeg", 0.85], ["image/jpeg", 0.6]]).forEach(function (t) {
+          if (out) return;
+          var u = (t[0] === "image/jpeg" ? j : c).toDataURL(t[0], t[1]);
+          if (u.indexOf("data:" + t[0]) === 0 && u.split(",")[1].length <= 14000) out = u.split(",")[1];
+        });
+      });
+      return out;
+    });
+  }
+  $("cr-file").onchange = function () {
+    var f = this.files && this.files[0]; this.value = ""; if (!f) return;
+    crEncode(f).then(function (b) { if (!b) throw new Error("img"); cr.edit.i = b; setMsg($("cr-msg"), ""); crDraw(); }).catch(function () { setMsg($("cr-msg"), "No s'ha pogut fer servir aquesta imatge.", "err"); });
+  };
+  function crSave(image) {
+    var k = CR.norm($("cr-word").value).slice(0, 40);
+    if (image && k.length < 3) { setMsg($("cr-msg"), "Escriu almenys 3 lletres del nom del club.", "err"); return; }
+    if (!cr.edit.id && crClubs().length >= 60) { setMsg($("cr-msg"), "Ja hi ha el màxim d'escuts.", "err"); return; }
+    var id = cr.edit.id || "c_" + k.toLowerCase().replace(/ /g, "_").slice(0, 50), data = { vers: nowIso(), autor: S.uid };
+    data[id] = { k: k || cr.doc[id].k, i: image };
+    $("cr-save").disabled = $("cr-del").disabled = true; setMsg($("cr-msg"), "Desant…");
+    api("PATCH", "escuts/llista", { fields: H.encFields(data) }, Object.keys(data).map(function (x) { return "updateMask.fieldPaths=" + encodeURIComponent(x); }).join("&")).then(function () {
+      logWrite("update", "escuts/llista", { titol: data[id].k });
+      cr.doc[id] = data[id]; $("cr-form").hidden = true; renderCrests();
+    }).catch(function (e) { setMsg($("cr-msg"), errOf(e), "err"); }).then(function () { $("cr-save").disabled = $("cr-del").disabled = false; });
+  }
+  $("cr-form").onsubmit = function (e) { e.preventDefault(); if (cr.edit.i) crSave(cr.edit.i); };
+  $("cr-del").onclick = function () { if (confirm("Vols treure aquest escut?")) crSave(""); };
 
   // ---- activity log
   var logRows = [], logNext = null;   // 50 at a time: each entry is a Firestore read

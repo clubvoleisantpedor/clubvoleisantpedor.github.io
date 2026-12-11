@@ -46,7 +46,7 @@
     c.save(); c.globalAlpha = 0.07; c.fillStyle = WHITE;
     for (var x = -H; x < W; x += 120) { c.beginPath(); c.moveTo(x, H); c.lineTo(x + 60, H); c.lineTo(x + 60 + H, 0); c.lineTo(x + H, 0); c.closePath(); c.fill(); }
     c.restore();
-    return Promise.all([loadImg("live/logo.jpg"), piliImg()]).then(function (imgs) {
+    return Promise.all([loadImg("live/logo.jpg"), piliImg(), VSP.crestSrc && VSP.crestSrc(VSP.rival(m)) ? loadImg(VSP.crestSrc(VSP.rival(m))) : null]).then(function (imgs) {
       var logo = imgs[0], pili = imgs[1], y = story ? 150 : 90;
       if (logo) {
         c.save(); c.beginPath(); c.arc(W / 2, y + 80, 86, 0, Math.PI * 2); c.fillStyle = WHITE; c.fill();
@@ -68,6 +68,12 @@
       var rival = VSP.niceTeam(VSP.rival(m));
       c.font = "800 64px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
       wrap(c, rival, W - 160).forEach(function (l) { fit(c, l, 64, 40, W - 160, "800"); c.fillText(l, W / 2, y); y += 76; });
+      var cr = imgs[2];
+      if (cr) {   // 🛡️ the rival's crest, under its name
+        var R = story ? 90 : 70, k = R * 1.4 / Math.max(cr.width, cr.height);
+        c.fillStyle = WHITE; c.beginPath(); c.arc(W / 2, y + R - 30, R, 0, Math.PI * 2); c.fill();
+        c.drawImage(cr, W / 2 - cr.width * k / 2, y + R - 30 - cr.height * k / 2, cr.width * k, cr.height * k); y += R * 2 - 10;
+      }
       y += 30;
       if (m.played) {
         c.font = "900 150px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"; c.fillStyle = MINT;
@@ -85,7 +91,7 @@
         fit(c, v, 42, 28, W - 140, "600"); c.fillText(v, W / 2, y); y += 60;
       }
       // the Pili, bottom right, and the club at the bottom
-      if (pili) { var ps = story ? 420 : 300; c.drawImage(pili, W - ps - 40, H - ps - 150, ps, ps); }
+      if (pili) { var ps = story ? 420 : cr ? 230 : 300; c.drawImage(pili, W - ps - 40, H - ps - (cr && !story ? 40 : 150), ps, ps); }
       c.fillStyle = MINT; c.textAlign = "left";
       c.font = "800 40px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
       c.fillText("💚🖤 Club Vòlei Santpedor", 60, H - 70);
