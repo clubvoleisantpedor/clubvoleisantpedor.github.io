@@ -132,7 +132,7 @@
       res = '<span class="score ' + (won ? "win" : "loss") + '">' + esc(m.hs) + "-" + esc(m.as) + "</span>";
     }
     var h = esc(VSP.niceTeam(m.home)), a = esc(VSP.niceTeam(m.away));
-    var teams = (m.homeIsClub ? "<b>" + h + "</b>" : h) + " – " + (m.homeIsClub ? a : "<b>" + a + "</b>");
+    var teams = VSP.crest(m.home) + (m.homeIsClub ? "<b>" + h + "</b>" : h) + " – " + VSP.crest(m.away) + (m.homeIsClub ? a : "<b>" + a + "</b>");
     var conv = VSP.convocations[m.id];
     var go = m.tournament ? "#torneig/" + m.tournament : "#partit/" + m.id;
     return '<a class="match" href="' + esc(go) + '" data-href="' + esc(go) + '">' +
@@ -319,7 +319,7 @@
     var carpool = !m.played && !m.homeIsClub && VSP.featureOn("cotxes");
     el.innerHTML =
       '<section><div class="meta">' + esc(VSP.pretty(VSP.fmtDate(m.date, true))) + " · " + esc(m.time || VSP.t("ag.time_tbc")) + "</div>" +
-      '<h3 class="vs">' + (m.homeIsClub ? "<b>" + esc(VSP.niceTeam(m.home)) + "</b>" : esc(VSP.niceTeam(m.home))) + "<span>–</span>" + (m.homeIsClub ? esc(VSP.niceTeam(m.away)) : "<b>" + esc(VSP.niceTeam(m.away)) + "</b>") + "</h3>" + res +
+      '<h3 class="vs">' + VSP.crest(m.home) + (m.homeIsClub ? "<b>" + esc(VSP.niceTeam(m.home)) + "</b>" : esc(VSP.niceTeam(m.home))) + "<span>–</span>" + VSP.crest(m.away) + (m.homeIsClub ? esc(VSP.niceTeam(m.away)) : "<b>" + esc(VSP.niceTeam(m.away)) + "</b>") + "</h3>" + res +
       '<div class="meta">' + esc(VSP.t(m.homeIsClub ? "ag.home" : "ag.away")) + (m.round ? " · " + esc(VSP.t("ag.round", m.round)) : "") + (m.comp ? " · " + esc(m.comp) : "") + "</div>" +
       (m.venue ? '<p>📍 ' + esc(VSP.niceVenue(m.venue)) + (m.address ? '<br><span class="muted">' + esc(VSP.niceVenue(m.address)) + "</span>" : "") + "</p>" : "") +
       '<div class="row">' +

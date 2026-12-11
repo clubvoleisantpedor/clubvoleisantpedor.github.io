@@ -158,9 +158,9 @@
     $("res-sec").hidden = !list.length;
     $("resultats").innerHTML = list.map(function (o) {
       var hw = o.sets_local > o.sets_visitant;
-      return '<div class="res"><span class="h' + (hw ? " win" : "") + '">' + esc(VSP.niceTeam(o.local)) + "</span>" +
+      return '<div class="res"><span class="h' + (hw ? " win" : "") + '">' + VSP.crest(o.local) + esc(VSP.niceTeam(o.local)) + "</span>" +
         '<span class="score">' + esc(o.sets_local) + " – " + esc(o.sets_visitant) + "</span>" +
-        '<span class="a' + (hw ? "" : " win") + '">' + esc(VSP.niceTeam(o.visitant)) + "</span>" +
+        '<span class="a' + (hw ? "" : " win") + '">' + VSP.crest(o.visitant) + esc(VSP.niceTeam(o.visitant)) + "</span>" +
         '<div class="meta">' + esc(VSP.fmtDate(o.data)) + (o.parcials ? " · " + esc(o.parcials) : "") +
         (o.competicio ? " · " + esc(o.competicio) : "") + '<span class="rv" data-topic="' + esc(o.id || "") + '"></span></div></div>';
     }).join("");
@@ -341,7 +341,7 @@
       var html = live.map(function (x) {
         var h = x.d ? x.d.h : x.a.h, aw = x.d ? x.d.a : x.a.a, c = (x.d && x.d.c) || x.a.c;
         var sc = x.s ? '<span class="lscore">' + x.s.sh + "-" + x.s.sa + '</span><span class="muted">' + esc(VSP.t("home.set_score", x.s.n, x.s.h + "-" + x.s.a)) + "</span>" : "";
-        return '<a class="live" href="live/#' + esc(x.a.topic) + '"><span><b>' + (x.video ? '<span title="' + esc(VSP.t("home.has_video")) + '">🔴📺 </span>' : "") + esc(h) + " – " + esc(aw) + "</b>" +
+        return '<a class="live" href="live/#' + esc(x.a.topic) + '"><span><b>' + (x.video ? '<span title="' + esc(VSP.t("home.has_video")) + '">🔴📺 </span>' : "") + VSP.crest(h) + esc(h) + " – " + VSP.crest(aw) + esc(aw) + "</b>" +
           (c ? '<span class="muted">' + esc(c) + "</span>" : "") + sc + "</span><span>" + esc(VSP.t("home.follow")) + "</span></a>";
       }).join("");
       $("live").innerHTML = html;

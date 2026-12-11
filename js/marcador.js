@@ -450,7 +450,7 @@
       var H = k === "H", serving = !s.done && s.server === k;
       var tag = s.matchPoint(k) ? T("sc.match_point") : s.setPoint(k) ? T("sc.set_point") : "";
       return '<button class="sc-team' + (serving ? " serving" : "") + '" data-p="' + (H ? "h" : "a") + '"' + (s.done ? " disabled" : "") + ">" +
-        '<span class="sc-name">' + esc(H ? m.h : m.a) + "</span>" +
+        '<span class="sc-name">' + VSP.crest(H ? m.h : m.a) + esc(H ? m.h : m.a) + "</span>" +
         '<span class="sc-sets">' + esc(T("sc.sets")) + " " + (H ? s.sh : s.sa) + "</span>" +
         '<span class="sc-pts">' + (H ? s.h : s.a) + "</span>" +
         '<span class="sc-srv">' + (serving ? "🏐 " + esc(T("sc.serving")) : "&nbsp;") + "</span>" +

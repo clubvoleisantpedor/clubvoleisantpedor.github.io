@@ -109,6 +109,7 @@
 
   VSP.initAgenda();
   VSP.initLive();
+  setTimeout(VSP.loadCrests, 2500);   // 🛡️ once a day
   if (VSP.initPush) VSP.initPush();
 
   // 🏠 just arrived from the old address (js/mudanca.js): say so once, and what must be done again here
