@@ -126,13 +126,17 @@
   // Units: px, seconds. A serve is { x, y, vx, vy, received, age }; received balls fly up and fade for FADE s.
   var L = { LIVES: 3, FADE: 0.7 };
   L.radius = function (w) { return w * 0.06; };
-  L.paddleWidth = function (w) { return w * 0.28; };
+  /** The arms: from 25 points on they get narrower, down to 3/4. */
+  L.paddleWidth = function (w, score) { return w * (0.28 - clamp((score || 0) - 25, 0, 70) * 0.001); };
+  /** Things that are not balls (app 01.65.01): receiving one costs a life, letting it fall is right. */
+  L.DECOYS = ["👟", "🍎", "🎒", "⏰", "🍌"]; L.DECOYS_FROM = 10;
+  L.decoyChance = function (score) { return score < L.DECOYS_FROM ? 0 : Math.min(0.35, 0.15 + (score - L.DECOYS_FROM) * 0.003); };
   /** Top of the forearms (the contact line). */
   L.paddleY = function (h) { return h * 0.9; };
-  /** Falling speed (px/s): faster with every reception, capped. */
-  L.fallSpeed = function (h, score) { return h * (0.32 + Math.min(score, 60) * 0.012); };
-  /** Seconds between serves: shorter with the score, never below 0.7 s. */
-  L.serveInterval = function (score) { return Math.max(0.7, 2.2 - score * 0.04); };
+  /** Falling speed (px/s): faster with every reception; from 60 on more slowly, until 160 points. */
+  L.fallSpeed = function (h, score) { return h * (0.32 + Math.min(score, 60) * 0.012 + clamp(score - 60, 0, 100) * 0.004); };
+  /** Seconds between serves: shorter with the score, 0.7 s at 38 points and 0.5 s at 138. */
+  L.serveInterval = function (score) { return Math.max(0.7, 2.2 - score * 0.04) - clamp(score - 38, 0, 100) * 0.002; };
 
   L.state = function (p) { return ext({ balls: [], paddleX: 0, score: 0, lives: L.LIVES, nextServe: 0.6 }, p || {}); };
   L.over = function (s) { return s.lives <= 0; };
@@ -150,20 +154,20 @@
   };
 
   L.movePaddle = function (s, x, w) {
-    var half = L.paddleWidth(w) / 2;
+    var half = L.paddleWidth(w, s.score) / 2;
     return ext(s, { paddleX: clamp(x, half, w - half) });
   };
 
   /** True if the falling ball touches the forearms this frame. */
-  L.catches = function (b, paddleX, w, h) {
+  L.catches = function (b, paddleX, w, h, score) {
     var r = L.radius(w);
     var top = L.paddleY(h);
     return !b.received && b.vy > 0 && b.y + r >= top && b.y - r <= top + r &&
-      Math.abs(b.x - paddleX) <= L.paddleWidth(w) / 2 + r * 0.5;
+      Math.abs(b.x - paddleX) <= L.paddleWidth(w, score) / 2 + r * 0.5;
   };
 
-  /** Advances [dt] s: moves the balls, receptions (+1), misses (-1 life) and new serves. */
-  L.step = function (s, dt, w, h, rnd) {
+  /** Advances [dt] s: moves the balls, receptions (+1), misses and touched decoys (-1 life) and new serves. */
+  L.step = function (s, dt, w, h, rnd, noDecoys) {
     if (L.over(s)) return s;
     var r = L.radius(w);
     var score = s.score, lives = s.lives, balls = [], i;
@@ -179,16 +183,19 @@
       if (x < r) { x = r; vx = -vx; }
       if (x > w - r) { x = w - r; vx = -vx; }
       var moved = ext(b, { x: x, y: b.y + b.vy * dt, vx: vx });
-      if (L.catches(moved, s.paddleX, w, h)) {
-        score++;
-        var side = clamp((moved.x - s.paddleX) / (L.paddleWidth(w) / 2), -1, 1);
+      if (L.catches(moved, s.paddleX, w, h, s.score)) {
+        if (moved.decoy) lives--; else score++;
+        var side = clamp((moved.x - s.paddleX) / (L.paddleWidth(w, s.score) / 2), -1, 1);
         balls.push(ext(moved, { vx: side * w * 0.8, vy: -h * 1.1, received: true, age: 0 }));
-      } else if (moved.y - r > h) lives--;
+      } else if (moved.y - r > h) { if (!moved.decoy) lives--; }
       else balls.push(moved);
     }
     var next = s.nextServe - dt;
     if (next <= 0 && lives > 0) {
-      balls.push(L.serve(w, h, score, rnd));
+      var ball = L.serve(w, h, score, rnd), falling = balls.filter(function (o) { return !o.received; }).pop();
+      // never two decoys in a row
+      if (!noDecoys && score >= L.DECOYS_FROM && !(falling && falling.decoy) && rnd() < L.decoyChance(score)) ball.decoy = L.DECOYS[Math.floor(rnd() * L.DECOYS.length)];
+      balls.push(ball);
       next = L.serveInterval(score);
     }
     return ext(s, { balls: balls, score: score, lives: Math.max(0, lives), nextServe: next });
@@ -254,7 +261,12 @@
         var b = state.balls[i];
         var alpha = blind ? CG.ballAlpha(b, w, h) : 1;
         if (alpha <= 0) continue;
-        if (alpha < 1) {
+        if (b.decoy) {
+          // not a ball: touched, it flies away inside a red ring
+          var dk = b.received ? clamp(b.age / L.FADE, 0, 1) : 0;
+          if (b.received) gk.circle(c, b.x, b.y, r * (1 + dk * 1.8), gk.rgba(C.bad, 1 - dk), r * 0.25);
+          c.save(); c.globalAlpha = 1 - dk; gk.text(c, api, w, b.decoy, b.x, b.y, r * 1.9, "#fff"); c.restore();
+        } else if (alpha < 1) {
           // fading out just past the net
           c.save(); c.globalAlpha = alpha; gk.pili(c, b.x, b.y, r, "focus", "green"); c.restore();
         } else if (b.received) {
@@ -264,7 +276,7 @@
         } else gk.pili(c, b.x, b.y, r, "focus", "green");
       }
       // the forearms: two arms joined (platform) with dark sleeves at the ends
-      var pw = L.paddleWidth(w), top = L.paddleY(h), armH = r * 0.75, left = state.paddleX - pw / 2;
+      var pw = L.paddleWidth(w, state.score), top = L.paddleY(h), armH = r * 0.75, left = state.paddleX - pw / 2;
       c.fillStyle = C.skin; gk.rr(c, left, top, pw, armH, armH / 2); c.fill();
       gk.line(c, state.paddleX, top + armH * 0.15, state.paddleX, top + armH * 0.85, "#B98660", gk.px(2));
       c.fillStyle = C.dark;
@@ -277,7 +289,7 @@
       if (!playing) return;
       var s = state;
       var moved = L.movePaddle(s, paddleX, S.w);
-      var next = L.step(moved, dt, S.w, S.h, rnd);
+      var next = L.step(moved, dt, S.w, S.h, rnd, blind);
       if (next.score > s.score || next.lives < s.lives) api.haptic(10);
       if (next.score !== s.score) api.setScore(next.score);
       if (next.lives !== s.lives) api.setLives(next.lives);

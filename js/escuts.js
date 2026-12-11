@@ -26,12 +26,6 @@
       var w = C.norm(name).split(" "), x = w.filter(function (y) { return GENERIC.indexOf(" " + y + " ") < 0; });
       return (x.length ? x : w).join(" ");
     },
-    /** Two teams of the same rival club? Same crest, or the same words without one (agenda/RivalCard.kt). Pure. */
-    sameClub: function (a, b, clubs) {
-      if (C.own(a) || C.own(b)) return false;
-      function key(n) { var c = C.find(n, clubs); return c ? c.i : "?" + C.suggest(n); }
-      return key(a) === key(b);
-    },
     /** The document → [{k, i}]; anything that is not a base64 picture is dropped. Pure. */
     parse: function (doc) {
       return Object.keys(doc || {}).filter(function (id) { return id.indexOf("c_") === 0; }).map(function (id) { return doc[id]; })

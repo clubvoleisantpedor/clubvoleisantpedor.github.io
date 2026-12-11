@@ -71,7 +71,8 @@
     temporada: [5, 10, 20, 35, 50]
   };
   P.MAX_STARS_PER_GAME = 5;
-  P.OPEN_STARS = 2;
+  P.OPEN_STARS = 3;   // 2 until app 01.65.00
+  P.DONE_STARS = 2;
   P.MIRROR_STARS = 30;
   P.NIGHT_STARS = 3;
   P.MAX_SCORE = 9999;
@@ -182,15 +183,17 @@
   P.totalStars = function (bests) { return P.IDS.reduce(function (s, g) { return s + P.stars(g, bests || {}); }, 0); };
   P.maxStars = function () { return P.IDS.length * P.MAX_STARS_PER_GAME; };
   P.stageIndex = function (g) { for (var i = 0; i < P.STAGES.length; i++) if (P.STAGES[i].game === g) return i; return -1; };
-  P.stageOpen = function (i, bests) { return i <= 0 || P.stars(P.STAGES[i - 1].game, bests) >= P.OPEN_STARS; };
-  /** The path stage is open; the referee card needs 2 ⭐ in the quiz; quiz, memory and the seasonal game: always (the seasonal one also depends on the date). */
+  /** [from] opens [to] with OPEN_STARS, or with the old DONE_STARS if [to] had been played already. */
+  function opens(from, to, bests) { var n = P.stars(from, bests); return n >= P.OPEN_STARS || (n >= P.DONE_STARS && Number((bests || {})[to]) > 0); }
+  P.stageOpen = function (i, bests) { return i <= 0 || opens(P.STAGES[i - 1].game, P.STAGES[i].game, bests); };
+  /** The path stage is open; the referee card needs 3 ⭐ in the quiz; quiz, memory and the seasonal game: always (the seasonal one also depends on the date). */
   P.unlocked = function (g, bests) {
     var i = P.stageIndex(g);
     if (i >= 0) return P.stageOpen(i, bests);
-    if (g === "arbitre") return P.stars("quiz", bests) >= P.OPEN_STARS;
+    if (g === "arbitre") return opens("quiz", g, bests);
     return true;
   };
-  /** The game that needs 2 ⭐ to open [g], or null. */
+  /** The game that needs 3 ⭐ to open [g], or null. */
   P.requirement = function (g) {
     var i = P.stageIndex(g);
     if (i > 0) return P.STAGES[i - 1].game;
@@ -300,7 +303,7 @@
       case "STARS_10": return stars >= 10;
       case "STARS_25": return stars >= 25;
       case "STARS_50": return stars >= 50;
-      case "PATH_DONE": return P.STAGES.every(function (st) { return P.stars(st.game, bests) >= P.OPEN_STARS; });
+      case "PATH_DONE": return P.STAGES.every(function (st) { return P.stars(st.game, bests) >= P.DONE_STARS; });
       case "PATH_GOLD": return P.STAGES.every(function (st) { return P.stars(st.game, bests) >= P.MAX_STARS_PER_GAME; });
       case "DAILY_FIRST": return count(C.DAILY) >= 1;
       case "STREAK_3": return (s.streak || 0) >= 3;

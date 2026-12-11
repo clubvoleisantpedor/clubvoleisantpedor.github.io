@@ -104,7 +104,8 @@
     sg("forat", 3629, "🧠", [5, 10, 18, 28, 40], 500, "sg_forat"),
     sg("llegenda", -3, "👑", [1, 2, 3, 4, 5], 60, "platja", "platja")
   ];
-  S.OPEN_STARS = 2;
+  S.OPEN_STARS = 3;   // 2 until app 01.65.00
+  S.DONE_STARS = 2;
   S.MAX_STARS = 5;
   S.FIELDS = S.GAMES.map(function (g) { return g.field; });
   S.game = function (field) { for (var i = 0; i < S.GAMES.length; i++) if (S.GAMES[i].field === field) return S.GAMES[i]; return null; };
@@ -118,12 +119,14 @@
   S.open = function (g, bests) {
     g = sgOf(g);
     var i = S.GAMES.indexOf(g);
-    return i === 0 || (i > 0 && S.stars(S.GAMES[i - 1], bestOf(bests, S.GAMES[i - 1])) >= S.OPEN_STARS);
+    if (i <= 0) return i === 0;
+    var n = S.stars(S.GAMES[i - 1], bestOf(bests, S.GAMES[i - 1]));
+    return n >= S.OPEN_STARS || (n >= S.DONE_STARS && bestOf(bests, g) > 0);   // played before: stays open
   };
   S.totalStars = function (bests) { return S.GAMES.reduce(function (s, g) { return s + S.stars(g, bestOf(bests, g)); }, 0); };
   S.maxStars = function () { return S.GAMES.length * S.MAX_STARS; };
-  /** Every stage has OPEN_STARS stars: the path is done (Pili Llegenda). */
-  S.done = function (bests) { return S.GAMES.every(function (g) { return S.stars(g, bestOf(bests, g)) >= S.OPEN_STARS; }); };
+  /** Every stage has DONE_STARS stars: the path is done (Pili Llegenda). */
+  S.done = function (bests) { return S.GAMES.every(function (g) { return S.stars(g, bestOf(bests, g)) >= S.DONE_STARS; }); };
   S.gold = function (bests) { return S.GAMES.every(function (g) { return S.stars(g, bestOf(bests, g)) >= S.MAX_STARS; }); };
   /** Leaderboard map "s": only games with a score, capped (whole numbers: the rules want int). */
   S.upload = function (bests) {

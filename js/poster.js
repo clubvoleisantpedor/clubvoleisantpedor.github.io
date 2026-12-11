@@ -94,7 +94,9 @@
       if (pili) { var ps = story ? 420 : cr ? 230 : 300; c.drawImage(pili, W - ps - 40, H - ps - (cr && !story ? 40 : 150), ps, ps); }
       c.fillStyle = MINT; c.textAlign = "left";
       c.font = "800 40px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
-      c.fillText("💚🖤 Club Vòlei Santpedor", 60, H - 70);
+      c.fillText("Club Vòlei Santpedor", 60, H - 100);
+      c.font = "600 32px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"; c.fillStyle = WHITE;
+      c.fillText("clubvoleisantpedor.github.io", 60, H - 54);
       return cv;
     });
   };
