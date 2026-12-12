@@ -28,7 +28,7 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:85590@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;TZID=Europe/Madrid:20260927T114500
 DTEND;TZID=Europe/Madrid:20260927T134500
 SUMMARY:🏐 Infantil Femení V: AE Volei Manresa Blau – Santpedor V (0-
@@ -42,7 +42,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85590
 END:VEVENT
 BEGIN:VEVENT
 UID:85594@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;TZID=Europe/Madrid:20261003T130000
 DTEND;TZID=Europe/Madrid:20261003T150000
 SUMMARY:🏐 Infantil Femení V: Santpedor V – CV les Franqueses Blanc (
@@ -56,7 +56,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85594
 END:VEVENT
 BEGIN:VEVENT
 UID:85598@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;TZID=Europe/Madrid:20261018T160000
 DTEND;TZID=Europe/Madrid:20261018T180000
 SUMMARY:🏐 Infantil Femení V: Vic Volei Callis C – Santpedor V (3-2)
@@ -69,7 +69,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85598
 END:VEVENT
 BEGIN:VEVENT
 UID:85602@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;TZID=Europe/Madrid:20261025T093000
 DTEND;TZID=Europe/Madrid:20261025T113000
 SUMMARY:🏐 Infantil Femení V: Santpedor V – Infantil Blanc VSF (3-1)
@@ -82,7 +82,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85602
 END:VEVENT
 BEGIN:VEVENT
 UID:85606@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;TZID=Europe/Madrid:20261108T161500
 DTEND;TZID=Europe/Madrid:20261108T181500
 SUMMARY:🏐 Infantil Femení V: Club Esportiu Sant Cugat Titans Lila – 
@@ -96,7 +96,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85606
 END:VEVENT
 BEGIN:VEVENT
 UID:85610@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;TZID=Europe/Madrid:20261114T093000
 DTEND;TZID=Europe/Madrid:20261114T113000
 SUMMARY:🏐 Infantil Femení V: Santpedor V – Volei Paidos Blanc (3-1)
@@ -109,7 +109,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85610
 END:VEVENT
 BEGIN:VEVENT
 UID:85614@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;TZID=Europe/Madrid:20261121T090000
 DTEND;TZID=Europe/Madrid:20261121T110000
 SUMMARY:🏐 Infantil Femení V: Filtratècnica Volei Castellar Negre – 
@@ -123,7 +123,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85614
 END:VEVENT
 BEGIN:VEVENT
 UID:85618@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;TZID=Europe/Madrid:20261128T093000
 DTEND;TZID=Europe/Madrid:20261128T113000
 SUMMARY:🏐 Infantil Femení V: Santpedor V – AE Volei Manresa Blau (0-
@@ -137,7 +137,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85618
 END:VEVENT
 BEGIN:VEVENT
 UID:85622@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;TZID=Europe/Madrid:20261212T180000
 DTEND;TZID=Europe/Madrid:20261212T200000
 SUMMARY:🏐 Infantil Femení V: CV les Franqueses Blanc – Santpedor V
@@ -150,7 +150,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85622
 END:VEVENT
 BEGIN:VEVENT
 UID:85626@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;TZID=Europe/Madrid:20261219T100000
 DTEND;TZID=Europe/Madrid:20261219T120000
 SUMMARY:🏐 Infantil Femení V: Santpedor V – Vic Volei Callis C
@@ -163,7 +163,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85626
 END:VEVENT
 BEGIN:VEVENT
 UID:85630@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;VALUE=DATE:20270110
 DTEND;VALUE=DATE:20270111
 SUMMARY:🏐 Infantil Femení V: Infantil Blanc VSF – Santpedor V · hor
@@ -177,7 +177,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85630
 END:VEVENT
 BEGIN:VEVENT
 UID:85634@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;VALUE=DATE:20270117
 DTEND;VALUE=DATE:20270118
 SUMMARY:🏐 Infantil Femení V: Santpedor V – Club Esportiu Sant Cugat 
@@ -191,7 +191,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85634
 END:VEVENT
 BEGIN:VEVENT
 UID:85638@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;VALUE=DATE:20270124
 DTEND;VALUE=DATE:20270125
 SUMMARY:🏐 Infantil Femení V: Volei Paidos Blanc – Santpedor V · hor
@@ -205,7 +205,7 @@ URL:https://clubvoleisantpedor.github.io/#partit/85638
 END:VEVENT
 BEGIN:VEVENT
 UID:85642@voleisantpedor
-DTSTAMP:20261212T122558Z
+DTSTAMP:20261212T132728Z
 DTSTART;VALUE=DATE:20270131
 DTEND;VALUE=DATE:20270201
 SUMMARY:🏐 Infantil Femení V: Santpedor V – Filtratècnica Volei Cast
