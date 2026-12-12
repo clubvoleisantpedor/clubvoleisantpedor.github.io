@@ -409,6 +409,10 @@
     $("wait").hidden = true; $("score").hidden = false; $("crowd").hidden = !live;
     if ($("hn").textContent !== d.h || $("an").textContent !== d.a) { $("hcr").innerHTML = VSP.crest(d.h); $("acr").innerHTML = VSP.crest(d.a); }   // 🛡️
     $("hn").textContent = d.h; $("an").textContent = d.a; $("comp").textContent = d.c || "";
+    // 🟢 Santpedor always green (also playing away), the rival blue (app 01.67.01)
+    var clubAway = /SANTPEDOR/i.test(d.a || "") && !/SANTPEDOR/i.test(d.h || "");
+    $("th").classList.toggle("home", !clubAway); $("th").classList.toggle("away", clubAway);
+    $("ta").classList.toggle("away", !clubAway); $("ta").classList.toggle("home", clubAway);
     $("chant").hidden = !/santpedor/i.test(String(d.h || "") + " " + String(d.a || ""));
     var animate = prev !== null;
     setNum("hp", s.h, animate); setNum("ap", s.a, animate);
