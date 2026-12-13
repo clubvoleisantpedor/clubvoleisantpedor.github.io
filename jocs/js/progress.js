@@ -443,7 +443,7 @@
     sp("sec_vent", "🌬️"), sp("sec_senyals", "🟨"), sp("sec_trenca", "🧱"), sp("sec_libero", "🦸"), sp("sec_triple", "🚧"),
     sp("sec_forat", "🎯"), sp("sec_llegenda", "👑"),
     sp("codi_campions", "🏆"),
-    sp("dia_partit", "🏐")   // 🏐 app 01.68.02: a game on a day the club plays (only in the app; here it comes with the progress code)
+    sp("dia_partit", "🏐")   // 🏐 app 01.68.02: a game on a day the club plays (web since vsp-v89: P.matchDay)
   ];
   P.REGULAR = P.ALBUM.filter(function (c) { return !c.festivity; });
   /** Festive and special stickers (the album's last section). */
@@ -731,7 +731,7 @@
   // ---------------------------------------------------------------- 🏅 weekly challenge (WeeklyChallenge, app 01.65.04 / 01.68.02)
   // The same game and target for everybody from Monday to Sunday; since app 01.68.02 (J-18) every week a different
   // action game (it was always Recepció). The app gives the Pili 30 🪙 (also when it was done here and came with the
-  // progress code); the web has no coins. No ranking, no names.
+  // progress code); the web has no coins. Its ranking: P.weekRank (repte/{uid}, vsp-v89).
   P.challenge = {
     COINS: 30, FLAWLESS_AT: 100, DODGE_MEDAL: 20, TARGETS: [30, 40, 25, 50, 35, 60, 45],
     TARGETS_OF: {
@@ -763,6 +763,119 @@
   };
   /** +by to a counter and checks the medals it may give (ProgressStore.bump). */
   P.bump = function (k, by) { P.inc(k, by); return P.checkMedals(); };
+
+  // ---------------------------------------------------------------- 🎯 missions (app 01.68.02 J-13; web vsp-v89 N-4)
+  // Three per game: 10 games, 3 games in a row with the 2nd star's points, and the 3rd star in a variant (action
+  // games) or the 4th star (the others). Counters here in jocs_missions; a mission done is the counter "mok_<id>",
+  // which travels with the progress code (max): the app shows it done and gives its 20 🪙 (the web has no coins).
+  P.missions = {
+    COINS: 20, PLAYS: 10, STREAK: 3,
+    of: function (g) {
+      var t = P.thresholds(g);
+      var special = P.isAction(g) ? { kind: "VARIANT", n: 1, target: t[2] } : { kind: "HIGH", n: 1, target: t[3] };
+      return [{ kind: "PLAY", n: P.missions.PLAYS, target: 0 }, { kind: "STREAK", n: P.missions.STREAK, target: t[1] }, special]
+        .map(function (m, i) { m.game = g; m.index = i; m.id = g + "_" + i; return m; });
+    },
+    /** Counters [plays, run, bestRun, variantBest] after a game. Pure. */
+    after: function (c, g, score, variant) {
+      c = c || [0, 0, 0, 0];
+      var run = score >= P.missions.of(g)[1].target ? (c[1] || 0) + 1 : 0;
+      return [(c[0] || 0) + 1, run, Math.max(c[2] || 0, run), variant && variant !== "NORMAL" ? Math.max(c[3] || 0, score) : (c[3] || 0)];
+    },
+    /** {value, goal, done} of a mission. Pure. */
+    progress: function (m, c, best) {
+      c = c || [0, 0, 0, 0];
+      if (m.kind === "PLAY") return { value: Math.min(c[0], m.n), goal: m.n, done: c[0] >= m.n };
+      if (m.kind === "STREAK") return { value: Math.min(c[2], m.n), goal: m.n, done: c[2] >= m.n };
+      if (m.kind === "VARIANT") return { value: Math.min(c[3], m.target), goal: m.target, done: c[3] >= m.target };
+      return { value: Math.min(best || 0, m.target), goal: m.target, done: (best || 0) >= m.target };
+    }
+  };
+  function missionState() { var o = get("missions", {}) || {}; return typeof o === "object" ? o : {}; }
+  P.missionCounters = function (g) {
+    var a = missionState()[g];
+    return Array.isArray(a) ? [0, 1, 2, 3].map(function (i) { return Math.max(0, Math.floor(Number(a[i]) || 0)); }) : [0, 0, 0, 0];
+  };
+  /** The missions of [g] with their progress; done also when it was done on another device (mok_<id>). */
+  P.missionList = function (g) {
+    var c = P.missionCounters(g), best = P.best(g);
+    return P.missions.of(g).map(function (m) {
+      var pr = P.missions.progress(m, c, best);
+      if (P.count("mok_" + m.id) > 0) { pr.done = true; pr.value = pr.goal; }
+      pr.mission = m; return pr;
+    });
+  };
+  P.missionsDone = function (g) {
+    return (g ? [g] : P.IDS).reduce(function (n, x) { return n + P.missionList(x).filter(function (p) { return p.done; }).length; }, 0);
+  };
+  /** After a game of [g]: the counters, and the missions done now. */
+  P.missionsAfter = function (g, score, variant) {
+    var before = P.missionList(g);
+    var st = missionState(); st[g] = P.missions.after(P.missionCounters(g), g, score, variant); set("missions", st);
+    return P.missionList(g).filter(function (p, i) { return p.done && !before[i].done; }).map(function (p) {
+      P.raise("mok_" + p.mission.id, 1);
+      return p.mission;
+    });
+  };
+  /** Text of a mission. */
+  P.missionText = function (m) {
+    if (m.kind === "PLAY") return t("mis.play", m.n);
+    if (m.kind === "STREAK") return t("mis.streak", m.n, m.target);
+    if (m.kind === "VARIANT") return t("mis.variant", m.target);
+    return t("mis.high", m.target);
+  };
+
+  // ---------------------------------------------------------------- 🏐 match day (app 01.68.02 J-19; web vsp-v89 N-4)
+  // The club web leaves the days the club plays (js/agenda.js VSP.leaveMatchDays): the first game of such a day
+  // gives the 🏐 match day sticker, once (the double 🪙 are only in the app).
+  P.MATCH_CROMO = "dia_partit";
+  P.matchDay = function (iso) {
+    var days = VSP.storeJson("jocs_match_days", undefined, []) || [];
+    return Array.isArray(days) && days.indexOf(iso || P.today()) >= 0;
+  };
+
+  // ---------------------------------------------------------------- 🏅 weekly challenge ranking (repte/{uid}, web vsp-v89 N-5)
+  // Best score of this week's game, only this week: its own collection, so the main leaderboard never fails
+  // because of it. With a nickname, as the club ranking.
+  P.weekRank = {
+    /** Ranked entries of [week]. Pure. */
+    rank: function (docs, week) {
+      return (docs || []).map(function (d) {
+        if (Number(d.setmana) !== week) return null;
+        var name = typeof d.nom === "string" ? P.cleanNick(d.nom) : "";
+        var score = typeof d.punts === "number" ? Math.trunc(d.punts) : 0;
+        if (typeof d.id !== "string" || name.length < P.MIN_NICK || score <= 0) return null;
+        return { uid: d.id, name: name, score: P.clampScore(score), updated: typeof d.updated === "string" ? d.updated : "" };
+      }).filter(Boolean).sort(rankSort);
+    },
+    state: function () { var o = get("week_rank", {}) || {}; return { week: Number(o.week) || 0, best: Math.max(0, Math.floor(Number(o.best) || 0)), pending: o.pending === true }; },
+    best: function (iso) { var s = P.weekRank.state(); return s.week === P.challenge.week(iso || P.today()) ? s.best : 0; },
+    /** After a game: this week's game and a better score → kept and uploaded. */
+    record: function (g, score, iso) {
+      iso = iso || P.today();
+      if (g !== P.challenge.game(iso) || score <= 0 || score <= P.weekRank.best(iso)) return false;
+      set("week_rank", { week: P.challenge.week(iso), best: P.cap(g, score), pending: true });
+      P.weekRank.upload().catch(function () {});
+      return true;
+    },
+    upload: function () {
+      var s = P.weekRank.state(), iso = P.today();
+      if (!s.pending || s.week !== P.challenge.week(iso) || !P.rankingOn() || !P.nickname() || P.nickError(P.nickname())) return Promise.resolve(false);
+      return VSP.token().then(function () {
+        var uid = VSP.uid();
+        if (!uid) throw new Error("sense sessió");
+        return VSP.fs.set("repte/" + uid, { nom: String(P.nickname()).slice(0, P.MAX_NICK), joc: P.challenge.game(iso), setmana: s.week,
+          punts: s.best, updated: P.now().toISOString() }).then(function () {
+          var n = P.weekRank.state(); n.pending = false; set("week_rank", n); return true;
+        }, function (e) { if (e && e.status === 403) return false; throw e; });   // 403: hidden, or the rules are not published yet
+      });
+    },
+    load: function () {
+      return P.weekRank.upload().catch(function () {}).then(function () { return VSP.token(); }).then(function () {
+        return P.listAll("repte", 3000).then(function (docs) { return { docs: docs, uid: VSP.uid() }; });
+      });
+    }
+  };
 
   function dailyState() { var d = get("daily", {}) || {}; return { days: strList(d.days), date: typeof d.date === "string" ? d.date : null, best: Math.max(0, Math.floor(Number(d.best) || 0)) }; }
   P.dailyDays = function () { return dailyState().days.filter(P.validDay); };
@@ -859,6 +972,9 @@
     if (!id) return null;
     r.n[source] = (r.n[source] || 0) + 1;
     set("pet_rewards", r);
+    // 🏐 a day the club plays: the match day sticker, once
+    var matchDay = P.matchDay(today);
+    if (matchDay && !(P.album()[P.MATCH_CROMO] > 0)) { var mc = P.special(P.MATCH_CROMO); if (mc) { P.addCromo(mc); cromos.push(mc); } }
     var now = opts.now != null ? opts.now : P.nowSec();
     P.savePet(P.pet.addItem(P.petState(now), id), false);
     return id;
@@ -998,8 +1114,10 @@
       if (VSPG.secret) VSPG.secret.weeklyScore(score, today);
     }
     // 🏅 J-18 this week's challenge (if [g] is this week's game) and 📈 J-25 today's best
-    if (!mode.weekly) P.challenge.record(g, score, today);
+    if (!mode.weekly) { P.challenge.record(g, score, today); P.weekRank.record(g, score, today); }
     P.recordToday(g, score, today);
+    // 🎯 missions (not in the secret weekly challenge, as the app)
+    var missions = mode.weekly ? [] : P.missionsAfter(g, score, mode.variant);
     var dailyBest = false;
     if (mode.daily && score > 0) {
       dailyBest = P.recordDaily(score, today);
@@ -1018,6 +1136,9 @@
       var missing = P.ALBUM.filter(function (x) { return x.festivity === festivity && !(owned[x.id] > 0); });
       if (missing.length) { var prize = pick(missing, rnd); P.addCromo(prize); cromos.push(prize); P.inc(C.SEASON_PRIZES); }
     }
+    // 🏐 a day the club plays: the match day sticker, once
+    var matchDay = P.matchDay(today);
+    if (matchDay && !(P.album()[P.MATCH_CROMO] > 0)) { var mc = P.special(P.MATCH_CROMO); if (mc) { P.addCromo(mc); cromos.push(mc); } }
     var now = opts.now != null ? opts.now : P.nowSec();
     P.savePet(P.pet.trained(P.petState(now), now, newStars), false);
     var petItem = P.earnPet("GAME", { now: now, today: today, rnd: rnd });   // 🎁 an item for the Pili (up to 5 a day)
@@ -1025,7 +1146,8 @@
     if (newStars > 0 || cromos.length) P.markPending();
     var r = { game: g, score: score, record: record, newStars: newStars, stars: P.stars(g, after), medals: medals,
       cromos: cromos, opened: P.newlyOpened(before, after), dailyBest: dailyBest, petItem: petItem,
-      challenge: !!P.challenge.justDone };
+      challenge: !!P.challenge.justDone, missions: missions, matchDay: matchDay };
+    if (missions.length) P.markPending();
     P.challenge.justDone = false;
     P.last = r;
     P.sync.pushAsync();   // with a saved code: keep it up to date
@@ -1048,6 +1170,7 @@
     (r.cromos || []).forEach(function (c) { out.push(t("rew.cromo", c.emoji + " " + c.title)); });
     if (r.dailyBest) out.push(t("rew.daily"));
     if (r.challenge) out.push(t("rew.challenge"));
+    (r.missions || []).forEach(function (m) { out.push(t("rew.mission", P.missionText(m))); });
     return out;
   };
 

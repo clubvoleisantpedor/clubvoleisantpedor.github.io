@@ -69,6 +69,7 @@
     }
     if ("ranking" in q) { renderRanking(q.ranking || "toquets", q.mes === "1"); return; }
     if ("medalles" in q) { renderMedals(); return; }
+    if ("missions" in q) { renderMissions(); return; }
     if ("album" in q) { renderAlbum(); return; }
     if ("pili" in q) { renderPet(); return; }
     renderHub();
@@ -116,8 +117,12 @@
     else if (!P.unlocked(wg, bests)) body = "<p>" + esc(t("hub.week_locked_g", P.title(wg))) + "</p>";
     else body = '<div class="jg-row between"><span class="jg-acc">' + esc(left <= 1 ? t("hub.week_last") : t("hub.week_left", left)) + "</span>" +
       '<button type="button" class="jg-btn primary" id="jg-week-play">' + esc(t("fr.play")) + "</button></div>";
+    var mine = P.weekRank.best(today);
     return '<section class="jg-daily jg-week"><h2>🏅 ' + esc(t("hub.week_title")) + "</h2>" +
-      "<p>" + esc(t("hub.week_desc_g", ch.target(today), P.title(wg), ch.COINS)) + "</p>" + body + "</section>";
+      "<p>" + esc(t("hub.week_desc_g", ch.target(today), P.title(wg), ch.COINS)) + "</p>" + body +
+      // 🏅 N-5 this week's ranking of the club
+      '<div class="jg-row between">' + (mine > 0 ? '<span class="jg-acc">' + esc(t("hub.week_mine", mine)) + "</span>" : "<span></span>") +
+      '<button type="button" class="jg-btn outline" data-go="ranking=' + TAB_WEEK + '">' + esc(t("hub.week_rank")) + "</button></div></section>";
   }
 
   function renderHub() {
@@ -143,6 +148,8 @@
       '<div class="jg-row"><button type="button" class="jg-btn primary" id="jg-daily-play">' + esc(t("fr.play")) + "</button>" +
       '<button type="button" class="jg-btn outline" data-go="ranking=avui">' + esc(t("hub.daily_rank")) + "</button></div></section>" +
       weekCard(today, bests) +
+      // 🏐 N-4 a day the club plays
+      (P.matchDay(today) ? '<section class="jg-daily jg-matchday"><h2>' + esc(t("hub.matchday_title")) + "</h2><p>" + esc(t("hub.matchday_text")) + "</p></section>" : "") +
       // the path
       '<h2 class="jg-sec">' + esc(t("hub.path")) + "</h2>" +
       '<p class="jg-intro">' + esc(t("hub.path_intro")) + "</p>" +
@@ -156,6 +163,7 @@
       '<h2 class="jg-sec">' + esc(t("hub.collection")) + "</h2>" +
       tile("🏅", t("hub.medals") + (unseen > 0 ? " •" : ""), t("hub.count", P.medals().length, P.MEDALS.length), "medalles") +
       tile("🃏", t("hub.album"), t("hub.count", P.uniqueCromos(), P.REGULAR.length), "album") +
+      tile("🎯", t("mis.title"), t("mis.count", P.missionsDone(), P.IDS.length * 3), "missions") +
       tile("🤝", t("hub.league"), t("league.my_points", P.leaguePoints()), "ranking=lliga") +
       '<button type="button" class="jg-btn primary wide big" data-go="ranking">' + esc(t("hub.ranking_btn")) + "</button>" +
       '<p class="jg-nick">' + (nick ? th("hub.playing_as", "<b>" + esc(nick) + "</b>") : esc(t("fr.nick_none"))) + "</p>" +
@@ -331,15 +339,15 @@
 
   // ---------------------------------------------------------------- ranking
 
-  var TAB_DAILY = "avui", TAB_LEAGUE = "lliga";
+  var TAB_DAILY = "avui", TAB_LEAGUE = "lliga", TAB_WEEK = "repte";
   /** Per-game tabs: "Sempre" (all-time records) or "Aquest mes" (the documents of the current month). */
   function rankHash(tab, month) { return "#ranking=" + tab + (month ? "&mes=1" : ""); }
   function renderRanking(tab, month) {
-    if (tab !== TAB_DAILY && tab !== TAB_LEAGUE && !P.game(tab)) tab = "toquets";
-    var perGame = tab !== TAB_DAILY && tab !== TAB_LEAGUE;
+    if (tab !== TAB_DAILY && tab !== TAB_LEAGUE && tab !== TAB_WEEK && !P.game(tab)) tab = "toquets";
+    var perGame = tab !== TAB_DAILY && tab !== TAB_LEAGUE && tab !== TAB_WEEK;
     month = !!month && perGame;
     var nick = P.nickname();
-    var tabs = P.GAMES.map(function (g) { return [g.id, g.title]; }).concat([[TAB_DAILY, t("hub.daily_rank")], [TAB_LEAGUE, t("hub.league")]]);
+    var tabs = P.GAMES.map(function (g) { return [g.id, g.title]; }).concat([[TAB_DAILY, t("hub.daily_rank")], [TAB_WEEK, "🏅 " + t("hub.week_rank")], [TAB_LEAGUE, t("hub.league")]]);
     var body = page(t("rank.title"),
       '<div class="jg-row between jg-nickrow"><span class="grow">' + (nick ? th("hub.playing_as", "<b>" + esc(nick) + "</b>") : esc(t("fr.nick_none"))) + "</span>" +
       '<button type="button" class="jg-link" id="jg-nick-edit">✏️ ' + esc(nick ? t("hub.nick_edit") : t("hub.nick_set")) + "</button></div>" +
@@ -378,6 +386,7 @@
       var ep = box.querySelector(".jg-empty-pili");
       if (ep) VSPG.piliWidget(ep, 110, { mood: "wink", style: "spiker" });
     }
+    if (tab === TAB_WEEK) { renderWeekRank(box); return; }
     if (rankCache && !rankCache.loading) { show(); return; }
     box.innerHTML = '<div class="jg-center"><div class="jg-spinner" aria-label="' + esc(t("rank.loading")) + '"></div></div>';
     if (rankCache && rankCache.loading) { rankCache.waiters.push(show); return; }
@@ -389,6 +398,43 @@
         var w = mine.waiters; mine.waiters = [];
         w.forEach(function (fn) { fn(); });
       });
+  }
+
+  /** 🏅 N-5 this week's challenge ranking (repte/{uid}): read once per visit of the tab. */
+  var weekCache = null;
+  function renderWeekRank(box) {
+    var today = P.today(), head = '<p class="jg-intro">' + esc(t("rank.week_head", P.title(P.challenge.game(today)))) + "</p>";
+    function show() {
+      if (!VSP.$("jg-rank-body") || box !== VSP.$("jg-rank-body")) return;
+      if (weekCache.error) {
+        box.innerHTML = '<div class="jg-center"><p>' + esc(t("rank.offline")) + '</p><button type="button" class="jg-btn primary" id="jg-retry">' + esc(t("rank.retry")) + "</button></div>";
+        VSP.$("jg-retry").onclick = function () { weekCache = null; renderWeekRank(box); };
+        return;
+      }
+      box.innerHTML = head + rankList(P.weekRank.rank(weekCache.docs, P.challenge.week(today)), weekCache.uid, t("rank.week_empty"));
+      var ep = box.querySelector(".jg-empty-pili");
+      if (ep) VSPG.piliWidget(ep, 110, { mood: "wink", style: "spiker" });
+    }
+    if (weekCache && !weekCache.loading) { show(); return; }
+    box.innerHTML = '<div class="jg-center"><div class="jg-spinner" aria-label="' + esc(t("rank.loading")) + '"></div></div>';
+    var mine = weekCache = { loading: true };
+    P.weekRank.load().then(function (r) { mine.docs = r.docs; mine.uid = r.uid; }, function () { mine.error = true; mine.docs = []; })
+      .then(function () { mine.loading = false; if (weekCache === mine) show(); });
+  }
+
+  /** 🎯 N-4 the missions of every open game. */
+  function renderMissions() {
+    var bests = P.bests();
+    var html = '<p class="jg-intro">' + esc(t("mis.intro")) + "</p>";
+    P.IDS.filter(function (g) { return P.unlocked(g, bests); }).forEach(function (g) {
+      var list = P.missionList(g), n = list.filter(function (x) { return x.done; }).length;
+      html += '<section class="jg-mis"><h2>' + esc((P.game(g).emoji || "") + " " + P.title(g)) + ' <small>' + n + "/3</small></h2>" +
+        list.map(function (x) {
+          return '<div class="jg-misrow' + (x.done ? " done" : "") + '"><span aria-hidden="true">' + (x.done ? "✅" : "🎯") + '</span><span class="grow">' +
+            esc(P.missionText(x.mission)) + "</span><small>" + esc(x.done ? "✓" : t("mis.progress", x.value, x.goal)) + "</small></div>";
+        }).join("") + "</section>";
+    });
+    page("🎯 " + t("mis.title"), html);
   }
 
   function medal(pos) { return pos === 1 ? "🥇" : pos === 2 ? "🥈" : pos === 3 ? "🥉" : pos + "."; }

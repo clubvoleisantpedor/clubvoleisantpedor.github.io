@@ -260,3 +260,12 @@ body.in-game { overflow:hidden; overscroll-behavior:none; }
 .jg-ov-leave { margin-top:4px; }
 .jg-hubsw { display:flex; gap:4px; }
 .jg-hubsw button { width:36px; height:36px; border-radius:999px; border:0; background:rgba(255,255,255,0.1); font-size:17px; cursor:pointer; }
+/* vsp-v89: 🏐 match day, 🎯 missions, 🏆 the final's image */
+.jg-matchday { background:rgba(255,213,79,.22); margin-top:10px; }
+.jg-mis { background:rgba(255,255,255,.08); border-radius:14px; padding:10px 14px; margin-top:10px; }
+.jg-mis h2 { font-size:16px; margin:2px 0 6px; }
+.jg-mis h2 small { color:#B9F6C0; font-weight:700; }
+.jg-misrow { display:flex; align-items:center; gap:8px; padding:6px 0; border-top:1px solid rgba(255,255,255,.08); }
+.jg-misrow.done { color:#B9F6C0; }
+.jg-misrow small { white-space:nowrap; opacity:.85; }
+.jg-final-img { display:block; width:100%; max-width:360px; margin:8px auto; border-radius:14px; }

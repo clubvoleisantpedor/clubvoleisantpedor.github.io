@@ -337,6 +337,19 @@
         (score > 0 ? '<button type="button" class="jg-btn ghost jg-share">' + esc(t("fr.share")) + "</button>" : "") + "</div>";
       var p = panel(html, r.record ? "cheer" : "sad");
       p.querySelector(".jg-play").onclick = play;
+      // 🏆 N-6 the final passed: its image to share
+      if (sec && sec.field === "llegenda" && VSPG.logic && VSPG.logic.final && score >= VSPG.logic.final.ROUNDS.length && VSPG.finalImage) {
+        VSPG.finalImage(P.nickname(), today, function (cv) {
+          if (!p.isConnected) return;
+          var im = document.createElement("img");
+          im.className = "jg-final-img"; im.alt = t("fin.img_title"); im.src = cv.toDataURL("image/png");
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "jg-btn primary"; b.textContent = t("fin.share_img");
+          b.onclick = function () { VSPG.shareFinalImage(cv, t("fin.share_text", VSPG.SITE_URL)); };
+          var row = p.querySelector(".jg-row");
+          p.insertBefore(im, row); p.insertBefore(b, row);
+        });
+      }
       var sh = p.querySelector(".jg-share");
       if (sh) sh.onclick = function () {
         VSPG.share(sec ? t("sec.share_text", score, title, VSPG.SITE_URL) : t("fr.share_text", score, title, VSPG.SITE_URL));

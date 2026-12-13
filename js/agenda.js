@@ -54,6 +54,15 @@
     var next = cur.concat(ids.filter(function (x) { return cur.indexOf(x) < 0; })).slice(-20);
     if (next.length !== cur.length) VSP.storeJson("jocs_wins_pending", next);
   };
+  /** 🏐 vsp-v89: the days the club plays (yesterday … two weeks), for the match day of the games (jocs/ P.matchDay). Pure. */
+  VSP.matchDays = function (matches, today) {
+    var from = VSP.addDays(today, -1), to = VSP.addDays(today, 14);
+    return matches.map(function (m) { return m.date; }).filter(function (d, i, l) { return d && d >= from && d <= to && l.indexOf(d) === i; }).sort();
+  };
+  VSP.leaveMatchDays = function () {
+    if (!VSP.matches) return;
+    try { VSP.storeJson("jocs_match_days", VSP.matchDays(VSP.matches, VSP.today())); } catch (e) {}
+  };
   VSP.setupMatches = function (agendaDocs, friendlies, convs) {
     var list = [], latest = "";
     VSP.rivalSeasons = {}; VSP.leagues = {};

@@ -129,6 +129,7 @@
     VSP.renderTeams();
     VSP.renderAgendaTab();
     if (VSP.leaveWins) VSP.leaveWins();   // 🏆 for «La meva Pili» in the games
+    if (VSP.leaveMatchDays) VSP.leaveMatchDays();   // 🏐 match day in the games (vsp-v89)
     VSP.renderToday();
     VSP.renderNext();
     VSP.loadCalendars();

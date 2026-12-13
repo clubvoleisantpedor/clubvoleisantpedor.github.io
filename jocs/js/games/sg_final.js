@@ -22,6 +22,61 @@
   VSPG.logic = VSPG.logic || {};
   VSPG.logic.final = F;
 
+  /**
+   * 🏆 vsp-v89 (N-6): the image of a final passed, 1080×1080 (as the app's FinalImage): the Pili champion, the
+   * nickname, the day and the club's crest. Calls back with a canvas (the crest is skipped if it cannot load).
+   */
+  VSPG.finalImage = function (nick, isoDay, cb) {
+    var S = 1080, c = document.createElement("canvas");
+    c.width = S; c.height = S;
+    var g = c.getContext("2d");
+    var bg = g.createLinearGradient(0, 0, 0, S);
+    bg.addColorStop(0, "#0D3B1E"); bg.addColorStop(1, "#1B7A3A");
+    g.fillStyle = bg; g.fillRect(0, 0, S, S);
+    // rays
+    g.save(); g.translate(S / 2, 470); g.fillStyle = "rgba(255,213,79,0.10)";
+    for (var i = 0; i < 16; i++) { g.rotate(Math.PI / 8); g.beginPath(); g.moveTo(0, 0); g.lineTo(-60, -700); g.lineTo(60, -700); g.closePath(); g.fill(); }
+    g.restore();
+    g.textAlign = "center"; g.fillStyle = "#FFD54F";
+    g.font = "900 74px system-ui, sans-serif";
+    g.fillText(t("fin.img_title"), S / 2, 130);
+    g.fillStyle = "#FFFFFF"; g.font = "600 40px system-ui, sans-serif";
+    g.fillText(t("fin.img_sub"), S / 2, 195);
+    if (VSPG.drawPili) VSPG.drawPili(g, S / 2, 530, 185, { mood: "cheer", style: "champion" });
+    g.font = "110px system-ui, sans-serif"; g.fillText("👑", S / 2, 330);
+    g.fillStyle = "#FFFFFF"; g.font = "900 64px system-ui, sans-serif";
+    if (nick) g.fillText(String(nick).slice(0, 16), S / 2, 812);
+    g.fillStyle = "#B9F6C0"; g.font = "600 38px system-ui, sans-serif";
+    g.fillText(isoDay.split("-").reverse().join("/"), S / 2, nick ? 862 : 812);
+    g.fillStyle = "rgba(255,255,255,0.85)"; g.font = "600 32px system-ui, sans-serif";
+    g.fillText("Club Vòlei Santpedor · clubvoleisantpedor.github.io/jocs", S / 2, 1040);
+    var img = new Image(), done = false;
+    function finish() { if (done) return; done = true; cb(c); }
+    img.onload = function () {
+      g.save(); g.beginPath(); g.arc(S / 2, 935, 58, 0, Math.PI * 2); g.closePath(); g.fillStyle = "#fff"; g.fill(); g.clip();
+      g.drawImage(img, S / 2 - 56, 879, 112, 112); g.restore(); finish();
+    };
+    img.onerror = finish;
+    setTimeout(finish, 2500);
+    img.src = "../live/logo.jpg";
+  };
+  /** Shares the image (navigator.share with a file) or downloads it. */
+  VSPG.shareFinalImage = function (canvas, text) {
+    canvas.toBlob(function (blob) {
+      if (!blob) return;
+      var file = null;
+      try { file = new File([blob], "llegenda-volei-santpedor.png", { type: "image/png" }); } catch (e) { file = null; }
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], text: text }).catch(function () {});
+        return;
+      }
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "llegenda-volei-santpedor.png";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    }, "image/png");
+  };
+
   function start(stage, api) {
     var round = 0, sub = null, box = null, done = false;
     function clear() { while (stage.firstChild) stage.removeChild(stage.firstChild); }
