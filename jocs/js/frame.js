@@ -193,6 +193,9 @@
       '<div class="jg-ttl"><b>' + (sec ? sec.emoji + " " : variant !== "NORMAL" ? v.emoji + " " : "") + esc(title) + "</b>" +
       (tag ? '<span class="jg-tag">' + esc(tag) + "</span>" : "") + "</div>" +
       '<span class="jg-livesbox"></span><span class="jg-score" aria-live="polite" hidden></span>' +
+      // ❓ ⏸️ J-7/J-8 (app 01.68.02)
+      '<button class="jg-help" type="button" aria-label="' + esc(t("fr.help_btn")) + '">❓</button>' +
+      '<button class="jg-pausebtn" type="button" aria-label="' + esc(t("fr.pause")) + '">⏸️</button>' +
       '<span class="jg-best">' + th("fr.best", "<b>" + bestNow() + "</b>") + "</span></div>" +
       '<div class="jg-field"><div class="jg-stagebox"></div>' + (night ? '<div class="jg-night" aria-hidden="true"></div>' : "") +
       '<div class="jg-panel-wrap"></div></div></div>';
@@ -202,7 +205,13 @@
     var panelWrap = root.querySelector(".jg-panel-wrap");
     var scoreEl = root.querySelector(".jg-score");
     var bestEl = root.querySelector(".jg-best b");
-    root.querySelector(".jg-back").onclick = function () { onBack(); };
+    // ⏸️ J-7: «←» in the middle of a game asks first
+    root.querySelector(".jg-back").onclick = function () {
+      var r = c.run;
+      if (r && !r.ended && !r.stopped && !panelWrap.innerHTML) askExit(); else onBack();
+    };
+    root.querySelector(".jg-pausebtn").onclick = function () { if (c.pause) c.pause(); };
+    root.querySelector(".jg-help").onclick = function () { showHelp(); };
     var lives = livesCanvas(root.querySelector(".jg-livesbox"));
     var c = current = { id: id, def: def, run: null, lives: lives };
     if (mirror) stageBox.classList.add("mirror");
@@ -243,6 +252,50 @@
       overlayEl = null;
     }
 
+    /** Pauses the running game (if any) for an overlay; returns how to resume it. */
+    function hold() {
+      var r = c.run;
+      if (!r || r.ended || r.stopped || r.api.paused) return function () {};
+      r.api.paused = true;
+      if (r.handle && typeof r.handle.pause === "function") try { r.handle.pause(); } catch (e) {}
+      return function () {
+        if (c.run !== r || r.stopped) return;
+        r.api.paused = false;
+        if (r.handle && typeof r.handle.resume === "function") try { r.handle.resume(); } catch (e) {}
+      };
+    }
+    function askExit() {
+      var resume = hold();
+      var o = overlay('<h3 class="jg-ov-title">' + esc(t("fr.exit_title")) + '</h3><p class="jg-ov-help">' + esc(t("fr.exit_text")) + "</p>",
+        "sad", t("fr.exit_stay"), resume);
+      var leave = document.createElement("button");
+      leave.type = "button"; leave.className = "jg-btn ghost jg-ov-leave"; leave.textContent = t("fr.exit_leave");
+      leave.onclick = function () { closeOverlay(); onBack(); };
+      o.querySelector(".jg-ov-box").appendChild(leave);
+    }
+    /** ❓ J-8: how to play it, again (pauses the game meanwhile). */
+    function showHelp() {
+      var resume = hold();
+      var g = sec ? [sec.emoji, null] : (VSPG.GESTURES[id] || ["👆", "tut.answer"]);
+      overlay('<h3 class="jg-ov-title">' + esc(title) + "</h3>" +
+        '<p class="jg-ov-gesture" aria-hidden="true">' + g[0] + '</p><p class="jg-ov-ghint">' + esc(sec ? sec.gesture : t(g[1])) + "</p>" +
+        '<p class="jg-ov-help">' + esc(help) + "</p>", "wink", t("fr.resume"), resume);
+    }
+    /** 🔥 J-11 «Phase N!» for a moment over the field, with what changes (i18n "phase.<kind>.<n>"). */
+    var lastPhase = 1, phaseEl = null;
+    function phaseBanner(n, kind) {
+      if (!(n > lastPhase)) { lastPhase = Math.min(lastPhase, n); return; }
+      lastPhase = n;
+      if (VSPG.sfx) VSPG.sfx.play("phase");
+      if (phaseEl && phaseEl.parentNode) phaseEl.parentNode.removeChild(phaseEl);
+      var d = phaseEl = document.createElement("div");
+      d.className = "jg-phase";
+      d.setAttribute("role", "status");
+      d.innerHTML = "<b>" + esc(t("fr.phase", n)) + "</b><span>" + esc(t("phase." + kind + "." + n)) + "</span>";
+      field.appendChild(d);
+      setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1800);
+    }
+
     function backPanel(head, text, mood) {
       panel("<h3>" + esc(head) + "</h3><p>" + esc(text) + "</p>" +
         '<button type="button" class="jg-btn primary jg-go">' + esc(t("fr.back_games")) + "</button>", mood).querySelector(".jg-go").onclick = onBack;
@@ -279,6 +332,7 @@
         (r.record ? '<p class="jg-record">' + esc(t("fr.record")) + "</p>" : "") +
         (r.record && !P.nickname() ? '<p class="jg-small">' + esc(t("fr.nick_none")) + "</p>" : "") +
         (lines.length ? '<div class="jg-rewards">' + lines.map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("") + "</div>" : "") +
+        hintsHtml() +
         '<div class="jg-row"><button type="button" class="jg-btn primary jg-play">' + esc(t("fr.again")) + "</button>" +
         (score > 0 ? '<button type="button" class="jg-btn ghost jg-share">' + esc(t("fr.share")) + "</button>" : "") + "</div>";
       var p = panel(html, r.record ? "cheer" : "sad");
@@ -289,8 +343,18 @@
       };
     }
 
+    /** 📈 J-25 «N points for the next ⭐» and «your best today». */
+    function hintsHtml() {
+      var th0 = sec ? sec.thresholds : P.thresholds(id), left = P.toNextStar(th0, bestNow());
+      var tb = P.todayBest(sec ? "sg_" + sec.field : id);
+      return '<p class="jg-hint">' + esc(left != null ? t("fr.next_star", left) : t("fr.all_stars")) + "</p>" +
+        (tb > 0 ? '<p class="jg-small">' + esc(t("fr.today_best", tb)) + "</p>" : "");
+    }
+
     function play() {
       if (current !== c) return;
+      if (VSPG.sfx) VSPG.sfx.play("start");
+      lastPhase = 1;
       if (c.run) stopRun({ run: c.run });
       closeOverlay();
       panelWrap.hidden = true;
@@ -311,8 +375,21 @@
         speed: v.speed,
         best: bestNow(),
         colors: VSPG.COLORS,
-        setScore: function (n) { if (current === c && c.run === run) scoreEl.textContent = String(n); },
-        setLives: function (n) { if (current === c && c.run === run) lives.set(n); },
+        setScore: function (n) {
+          if (current !== c || c.run !== run) return;
+          // 🔊 J-21 a point won sounds
+          var k = VSPG.sfx && run.lastScore != null ? VSPG.sfx.scoreKind(run.lastScore, n) : null;
+          if (k) VSPG.sfx.play(k);
+          run.lastScore = n;
+          scoreEl.textContent = String(n);
+        },
+        setLives: function (n) {
+          if (current !== c || c.run !== run) return;
+          if (VSPG.sfx && run.lastLives != null && n < run.lastLives) VSPG.sfx.play("miss");
+          run.lastLives = n;
+          lives.set(n);
+        },
+        phase: function (n, kind) { if (current === c && c.run === run && !run.ended) phaseBanner(n, kind); },
         point: function (ev, el) {
           el = el || stage;
           var rect = el.getBoundingClientRect();
@@ -321,7 +398,7 @@
           if (mirror) x = rect.width - x;
           return { x: x, y: y };
         },
-        haptic: function (ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 15); } catch (e) {} },
+        haptic: function (ms) { if (VSPG.sfx) VSPG.sfx.vibrate(ms || 15); else try { if (navigator.vibrate) navigator.vibrate(ms || 15); } catch (e) {} },
         end: function (score) {
           if (run.ended || current !== c || c.run !== run) return;
           run.ended = true;
@@ -331,6 +408,7 @@
           var r = sec ? SEC.finish(sec.field, score) : P.finish(id, score, m);
           bestEl.textContent = bestNow();
           scoreEl.textContent = String(score);
+          if (VSPG.sfx) VSPG.sfx.play(VSPG.sfx.endKind(r.record, r.newStars));   // 🔊📳 J-21/J-24
           setTimeout(function () { stopRun({ run: run }); }, 0);
           overPanel(score, r);
         }

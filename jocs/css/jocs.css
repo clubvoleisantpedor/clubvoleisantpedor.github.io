@@ -246,3 +246,17 @@ body.in-game { overflow:hidden; overscroll-behavior:none; }
 .jg-scard .jg-tabs { margin:0 -14px; padding-left:14px; padding-right:14px; }
 .jg-game.secret { background:linear-gradient(180deg, #0B1F12, #173D24); }
 .jg-game.secret .jg-tag { color:var(--jg-gold); }
+
+/* ---- 01.68.02 (vsp-v88): ❓ ⏸️ in the game bar, «Phase N!», next star, leave the game (J-7/J-8/J-11/J-25) */
+.jg-help, .jg-pausebtn { flex:none; width:36px; height:36px; border-radius:999px; border:0; background:transparent; color:#fff;
+  font-size:17px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:0; }
+.jg-help:hover, .jg-pausebtn:hover { background:rgba(255,255,255,0.12); }
+.jg-phase { position:absolute; left:50%; top:42%; transform:translate(-50%,-50%); z-index:6; pointer-events:none; text-align:center;
+  background:rgba(0,0,0,0.55); border-radius:18px; padding:16px 20px; color:#fff; max-width:80%; display:flex; flex-direction:column; gap:6px;
+  animation:jgPhase 1.8s ease forwards; }
+.jg-phase b { color:var(--jg-accent); font-size:28px; font-weight:900; }
+@keyframes jgPhase { 0% { opacity:0; transform:translate(-50%,-40%); } 12% { opacity:1; transform:translate(-50%,-50%); } 80% { opacity:1; } 100% { opacity:0; } }
+.jg-hint { color:#FFD54F; font-weight:800; margin:4px 0 0; }
+.jg-ov-leave { margin-top:4px; }
+.jg-hubsw { display:flex; gap:4px; }
+.jg-hubsw button { width:36px; height:36px; border-radius:999px; border:0; background:rgba(255,255,255,0.1); font-size:17px; cursor:pointer; }

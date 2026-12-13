@@ -12,7 +12,8 @@
 
   // ------------------------------------------------------------------ pure logic (SpikeLogic)
   // results: points of each outcome
-  var POINTS = { PERFECT: 2, KILL: 1, BLOCKED: 0, OUT: 0, EARLY: 0, LATE: 0 };
+  // DUG (J-11, app 01.68.02): a rival defender digs it: no point, but no life lost either
+  var POINTS = { PERFECT: 2, KILL: 1, BLOCKED: 0, OUT: 0, EARLY: 0, LATE: 0, DUG: 0 };
   var CAP = 40;
 
   var L = {
@@ -53,12 +54,25 @@
   L.start = function (rnd) { return L.rally(L.state(), rnd); };
 
   /** A new set: the ball goes to a random x, the block gets 1-3 players. */
+  // 🔥 J-11 phases: from 15 points a rival defender, from 30 two; a ball to them is dug
+  L.PHASE_EVERY = 15; L.DEF_R = 0.085;
+  L.phase = function (score) { return 1 + Math.min(Math.floor(score / L.PHASE_EVERY), 2); };
+  L.defenders = function (score, rnd) {
+    var out = [], n = L.phase(score) - 1;
+    for (var i = 0; i < n; i++) out.push([0.2 + rnd() * 0.6, L.COURT_TOP + 0.06 + rnd() * 0.22]);
+    return out;
+  };
+  L.dug = function (s, x, y) {
+    return (s.defs || []).some(function (d) { return (x - d[0]) * (x - d[0]) + (y - d[1]) * (y - d[1]) <= L.DEF_R * L.DEF_R; });
+  };
+
   L.rally = function (s, rnd) {
     var max = L.maxBlockers(s.score);
     var n = Math.max(1, max - Math.floor(rnd() * 2));
     var ballX = 0.25 + rnd() * 0.5;
     var base = ext(s, { t: 0, peak: L.peak(s.score), ballX: ballX, blockers: n, result: null, pause: 0,
       blockX: clamp(s.blockX, blockMin(n), blockMax(n)) });
+    base.defs = L.triple(s) ? [] : L.defenders(s.score, rnd);
     return ext(base, { blockGoal: goal(base, rnd) });
   };
 
@@ -83,13 +97,14 @@
     if (d > L.window(s.score)) return "LATE";
     if (L.blocked(s, L.crossing(s.ballX, x, y))) return "BLOCKED";
     if (L.outside(x, y)) return "OUT";
+    if (L.dug(s, x, y)) return "DUG";
     if (Math.abs(d) <= L.perfectWindow(s.score)) return "PERFECT";
     return "KILL";
   };
 
   function resolve(s, r, x, y) {
     var pts = POINTS[r];
-    return ext(s, { score: s.score + pts, lives: pts === 0 ? Math.max(0, s.lives - 1) : s.lives,
+    return ext(s, { score: s.score + pts, lives: pts === 0 && r !== "DUG" ? Math.max(0, s.lives - 1) : s.lives,
       result: r, pause: L.PAUSE, shotX: x, shotY: y });
   }
 
@@ -176,7 +191,7 @@
   var GREEN = "#1E8C34", DARK = "#1C211E", ACCENT = "#B9F6C0";
   var TEXTS = {
     PERFECT: [tr("spk.perfect"), ACCENT], KILL: [tr("spk.kill"), "#fff"], BLOCKED: [tr("spk.blocked"), BAD],
-    OUT: [tr("spk.out"), BAD], EARLY: [tr("spk.early"), BAD], LATE: [tr("spk.late"), BAD]
+    OUT: [tr("spk.out"), BAD], EARLY: [tr("spk.early"), BAD], LATE: [tr("spk.late"), BAD], DUG: [tr("spk.dug"), "#FFD54F"]
   };
 
   function rrect(c, x, y, w, h, r) {
@@ -265,7 +280,7 @@
     var res = st.result;
     if (!res) return;
     var e = L.PAUSE - st.pause; // seconds since the result
-    if (res === "PERFECT" || res === "KILL" || res === "OUT") {
+    if (res === "PERFECT" || res === "KILL" || res === "OUT" || res === "DUG") {
       var f = clamp(e / L.FLY, 0, 1);
       var tx = st.shotX * w, ty = st.shotY * h;
       var x = cx + (tx - cx) * f, y = cy + (ty - cy) * f;
@@ -274,9 +289,9 @@
           var m = r * 0.6;
           line(c, BAD, tx - m, ty - m, tx + m, ty + m, 6 * u, true);
           line(c, BAD, tx - m, ty + m, tx + m, ty - m, 6 * u, true);
-        } else ring(c, ACCENT, r * (1 + (e - L.FLY) * 3), tx, ty, 4 * u);
+        } else ring(c, res === "DUG" ? "#FFD54F" : ACCENT, r * (1 + (e - L.FLY) * 3), tx, ty, 4 * u);
       }
-      pili(c, x, y, r * (1 - 0.4 * f), res === "OUT" ? "sad" : "cheer");
+      pili(c, x, y, r * (1 - 0.4 * f), res === "OUT" || res === "DUG" ? "sad" : "cheer");
     } else if (res === "BLOCKED") {
       var hitX = L.crossing(st.ballX, st.shotX, st.shotY) * w, hitY = (L.NET_Y - 0.17) * h;
       var half = L.FLY * 0.6;
@@ -291,6 +306,14 @@
     var u = Math.max(0.3, w / 1080);   // the app draws in device px on a ~1080 px wide phone
     drawCourt(c, w, h, u);
     if (!st) return;
+    // 🔥 J-11 the rival defenders: a yellow player with the circle where a ball is dug
+    (st.defs || []).forEach(function (d) {
+      var dx = d[0] * w, dy = d[1] * h, body = w * 0.05;
+      disc(c, "rgba(255,213,79,0.16)", L.DEF_R * w, dx, dy);
+      ring(c, "rgba(255,213,79,0.55)", L.DEF_R * w, dx, dy, 2.5 * u);
+      c.fillStyle = "#FFD54F"; rrect(c, dx - body / 2, dy - body * 0.2, body, body * 1.2, body / 3); c.fill();
+      disc(c, HAIR, body * 0.36, dx, dy - body * 0.55);
+    });
     drawBlock(c, st, w, h, u);
     drawBall(c, st, w, h, u);
     // the score, big and faded, bottom left
@@ -329,7 +352,7 @@
     }
     function draw() { if (alive) drawAll(ctx, state, W, H); }
     function hud() {
-      if (state.score !== lastScore) { lastScore = state.score; api.setScore(state.score); }
+      if (state.score !== lastScore) { lastScore = state.score; api.setScore(state.score); if (!triple && api.phase) api.phase(L.phase(state.score), "spk"); }
       if (state.lives !== lastLives) { lastLives = state.lives; api.setLives(state.lives); }
     }
 

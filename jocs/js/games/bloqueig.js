@@ -7,118 +7,7 @@
   var tr = VSPG.t || function (k) { return k; };
   VSPG.logic = VSPG.logic || {};
 
-  // ------------------------------------------------------------------ shared drawing kit
-  // (identical copy in toquets/recepcio/bloqueig/servei/colocacio.js: the first file loaded defines it)
-  if (!VSPG.gk) VSPG.gk = (function () {
-    var K = {};
-    K.ext = function (s, p) { var o = {}, k; for (k in s) o[k] = s[k]; for (k in p) o[k] = p[k]; return o; };
-    K.clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
-    /** The app draws in device pixels: a fixed size of n device px is n / devicePixelRatio CSS px. */
-    K.px = function (n) { return n / (window.devicePixelRatio || 1); };
-    K.rgba = function (hex, a) {
-      var n = parseInt(hex.slice(1), 16);
-      return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + (a == null ? 1 : a) + ")";
-    };
-    K.C = { green: "#1E8C34", dark: "#1C211E", accent: "#B9F6C0", skin: "#E8B98A", bad: "#FF8A80", bgTop: "#0D3B1E" };
-
-    /** A canvas filling [stage], devicePixelRatio aware; [onResize](oldW, oldH, w, h) after a size change. */
-    K.surface = function (stage, onResize) {
-      var c = document.createElement("canvas");
-      c.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;" +
-        "-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent";
-      stage.appendChild(c);
-      var ctx = c.getContext("2d");
-      var o = { el: c, ctx: ctx, w: 0, h: 0, dpr: 0 };
-      o.fit = function () {
-        var w = stage.clientWidth || 1, h = stage.clientHeight || 1, dpr = window.devicePixelRatio || 1;
-        if (w === o.w && h === o.h && dpr === o.dpr) return false;
-        var ow = o.w, oh = o.h;
-        o.w = w; o.h = h; o.dpr = dpr;
-        c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (ow && onResize) onResize(ow, oh, w, h);
-        return true;
-      };
-      o.fit();
-      var ro = null;
-      if (window.ResizeObserver) { ro = new window.ResizeObserver(function () { o.fit(); }); ro.observe(stage); }
-      window.addEventListener("resize", o.fit, false);
-      o.destroy = function () {
-        if (ro) ro.disconnect();
-        window.removeEventListener("resize", o.fit, false);
-        if (c.parentNode) c.parentNode.removeChild(c);
-      };
-      return o;
-    };
-
-    /**
-     * requestAnimationFrame loop: frame(dt) with dt in s, capped at 0.033 and multiplied by api.speed.
-     * While api.paused (frame.js pause overlay) nothing advances and the time restarts on resume. Returns stop().
-     */
-    K.loop = function (api, frame) {
-      var raf = 0, last = -1, alive = true;
-      function tick(now) {
-        if (!alive) return;
-        raf = window.requestAnimationFrame(tick);
-        if (api.paused) { last = -1; return; }
-        var dt = last < 0 ? 0 : Math.min(Math.max(0, (now - last) / 1000), 0.033) * (api.speed || 1);
-        last = now;
-        frame(dt);
-      }
-      raf = window.requestAnimationFrame(tick);
-      return function () { alive = false; window.cancelAnimationFrame(raf); };
-    };
-
-    /** addEventListener remembered in [list] (array of remover functions). */
-    K.on = function (list, el, type, fn) {
-      el.addEventListener(type, fn, false);
-      list.push(function () { el.removeEventListener(type, fn, false); });
-    };
-
-    K.rr = function (ctx, x, y, w, h, r) {
-      r = Math.max(0, Math.min(r, w / 2, h / 2));
-      ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.arcTo(x + w, y, x + w, y + h, r);
-      ctx.arcTo(x + w, y + h, x, y + h, r);
-      ctx.arcTo(x, y + h, x, y, r);
-      ctx.arcTo(x, y, x + w, y, r);
-      ctx.closePath();
-    };
-    K.line = function (ctx, x0, y0, x1, y1, color, width, round) {
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
-      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = round ? "round" : "butt"; ctx.stroke();
-    };
-    K.circle = function (ctx, x, y, r, color, stroke) {
-      if (r <= 0) return;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-      if (stroke) { ctx.strokeStyle = color; ctx.lineWidth = stroke; ctx.stroke(); } else { ctx.fillStyle = color; ctx.fill(); }
-    };
-    /** Game background (GameFrame of the app): dark green to club green. */
-    K.bg = function (ctx, w, h) {
-      var g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, K.C.bgTop); g.addColorStop(1, K.C.green);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    };
-    /** Text at (x, y) of the screen, never mirrored (MIRALL flips the stage, not the texts). */
-    K.text = function (ctx, api, w, s, x, y, size, color, align, base) {
-      ctx.save();
-      ctx.font = "900 " + size + "px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
-      ctx.fillStyle = color; ctx.textAlign = align || "center"; ctx.textBaseline = base || "middle";
-      if (api.mode && api.mode.variant === "MIRALL") { ctx.translate(w - x, y); ctx.scale(-1, 1); ctx.fillText(s, 0, 0); }
-      else ctx.fillText(s, x, y);
-      ctx.restore();
-    };
-    /** The Pili ball (moods of the contract: happy, focus, wink, sad, cheer; [style] is only a hint). */
-    K.pili = function (ctx, x, y, r, mood, style) {
-      if (!(r > 0)) return;
-      ctx.save();
-      if (VSPG.drawPili) VSPG.drawPili(ctx, x, y, r, { mood: mood, style: style });
-      else K.circle(ctx, x, y, r, K.C.green);
-      ctx.restore();
-    };
-    return K;
-  })();
+  // the shared drawing kit VSPG.gk is in js/gamekit.js (J-6)
 
   var gk = VSPG.gk, ext = gk.ext;
 
@@ -142,8 +31,20 @@
   /** Attack speed (field fractions per second), faster with the score, capped. */
   L.speed = function (score) { return 0.45 + Math.min(score, 60) * 0.02; };
 
+  // 🔥 J-11 (app 01.68.02) phases: from 20 points feints (slow, then a sudden hit), from 40 quick attacks (closer)
+  L.NORMAL = 0; L.FEINT = 1; L.QUICK = 2; L.PHASE_EVERY = 20; L.FEINT_CHANCE = 0.3; L.QUICK_CHANCE = 0.25;
+  L.FEINT_AT = 0.55; L.FEINT_SLOW = 0.6; L.FEINT_FAST = 1.7; L.QUICK_START = 0.6;
+  L.phase = function (score) { return 1 + Math.min(Math.floor(score / L.PHASE_EVERY), 2); };
+  L.kind = function (score, roll) {
+    var ph = L.phase(score);
+    if (ph >= 3 && roll < L.QUICK_CHANCE) return L.QUICK;
+    if (ph >= 2 && roll >= 1 - L.FEINT_CHANCE) return L.FEINT;
+    return L.NORMAL;
+  };
+  L.speedAt = function (s) { return s.kind === L.FEINT ? s.speed * (s.p > L.FEINT_AT ? L.FEINT_SLOW : L.FEINT_FAST) : s.speed; };
+
   L.state = function (p) {
-    return ext({ p: 1, speed: L.speed(0), score: 0, lives: L.LIVES, pause: 0, last: null, jump: 0 }, p || {});
+    return ext({ p: 1, speed: L.speed(0), score: 0, lives: L.LIVES, pause: 0, last: null, jump: 0, kind: L.NORMAL }, p || {});
   };
   L.over = function (s) { return s.lives <= 0; };
   L.attacking = function (s) { return s.pause <= 0 && !L.over(s); };
@@ -170,19 +71,23 @@
     return ext(resolve(s, L.judge(s.p)), { jump: L.JUMP });
   };
 
-  /** Advances [dt] s; [jitter] in [0.9, 1.1] varies the speed of the next attack. */
-  L.step = function (s, dt, jitter) {
+  /** Advances [dt] s; [jitter] in [0.9, 1.1] varies the speed of the next attack, [roll] in [0, 1) its kind. */
+  L.step = function (s, dt, jitter, roll) {
     if (jitter == null) jitter = 1;
+    if (roll == null) roll = 0.5;
     var jump = Math.max(0, s.jump - dt);
     if (s.pause > 0) {
       var blocked = s.last === "PERFECT" || s.last === "GOOD";
       var p = s.p + (blocked ? 1.4 : -1) * s.speed * dt;
       var pause = s.pause - dt;
-      return (pause <= 0 && !L.over(s)) ? ext(s, { p: 1, speed: L.speed(s.score) * jitter, pause: 0, jump: jump })
-        : ext(s, { p: p, pause: Math.max(0, pause), jump: jump });
+      if (pause <= 0 && !L.over(s)) {
+        var k = L.kind(s.score, roll);
+        return ext(s, { p: k === L.QUICK ? L.QUICK_START : 1, speed: L.speed(s.score) * jitter, pause: 0, jump: jump, kind: k });
+      }
+      return ext(s, { p: p, pause: Math.max(0, pause), jump: jump });
     }
     if (L.over(s)) return ext(s, { jump: jump });
-    var np = s.p - s.speed * dt;
+    var np = s.p - L.speedAt(s) * dt;
     return np < L.MISS_AT ? resolve(ext(s, { p: np, jump: jump }), "LATE") : ext(s, { p: np, jump: jump });
   };
   VSPG.logic.bloqueig = L;
@@ -239,6 +144,12 @@
       c.fillStyle = C.accent; c.fillRect(bx - bodyW / 2, bodyTop + bodyH * 0.55, bodyW, bodyH * 0.12);
       // the attack
       if (st.p <= 1.05) {
+        // 🔥 J-11 a slow feint has a dashed yellow ring; a quick attack a trail
+        var ax = F.x(st.p, w), ay = F.y(st.p, h), ar = w * 0.05;
+        if (st.pause <= 0 && st.kind === L.FEINT && st.p > L.FEINT_AT) {
+          c.save(); c.setLineDash([10, 8]); gk.circle(c, ax, ay, ar * 1.5, "rgba(255,213,79,0.6)", px(3)); c.restore();
+        }
+        if (st.pause <= 0 && st.kind === L.QUICK) for (var tk = 1; tk <= 2; tk++) gk.circle(c, ax + ar * 0.9 * tk, ay - ar * 0.3 * tk, ar * 0.9, "rgba(255,255,255," + (0.18 / tk) + ")");
         gk.pili(c, F.x(st.p, w), F.y(st.p, h), w * 0.05,
           (st.last === "EARLY" || st.last === "LATE") ? "wink" : "focus", "spiker");
       }
@@ -252,7 +163,8 @@
       S.fit();
       if (!playing) return;
       var s = state;
-      var next = L.step(s, dt, 0.9 + rnd() * 0.2);
+      // the random numbers only when a new attack starts (as the app)
+      var next = (s.pause > 0 && s.pause - dt <= 0) ? L.step(s, dt, 0.9 + rnd() * 0.2, rnd()) : L.step(s, dt);
       if (next.lives !== s.lives) api.setLives(next.lives);
       state = next;
       draw();
@@ -270,7 +182,7 @@
       var next = L.tap(cur);
       if (next !== cur) {
         state = next;
-        if (next.score !== cur.score) api.setScore(next.score);
+        if (next.score !== cur.score) { api.setScore(next.score); if (api.phase) api.phase(L.phase(next.score), "block"); }
         if (next.lives !== cur.lives) api.setLives(next.lives);
         api.haptic(POINTS[next.last] > 0 ? 30 : 10);
         draw();

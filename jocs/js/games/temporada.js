@@ -33,6 +33,19 @@
     CASTANYADA: { good: ["🌰", "🍠", "🍂", "🌰"], bad: ["🔥"], when: tr("fest.when.CASTANYADA"), prize: ["castanyada_castanyes"] }
   };
 
+  /* 🗓️ J-17 (app 01.68.02, SeasonPeriod): the days without a festivity, the period of the volleyball year. */
+  var PERIODS = {
+    PRETEMPORADA: { emoji: "🍂", colors: ["#E65100", "#1B5E20"], good: ["🏐", "👟", "💧", "🍎"], bad: ["⏰"], prize: [] },
+    LLIGA: { emoji: "🏆", colors: ["#1B5E20", "#0D47A1"], good: ["🏐", "🏆", "⭐", "📣"], bad: ["🟥"], prize: [] },
+    FINAL: { emoji: "🎓", colors: ["#6A1B9A", "#1B5E20"], good: ["🏅", "🎓", "🏆", "🎉"], bad: ["🌧️"], prize: [] },
+    ESTIU: { emoji: "☀️", colors: ["#F9A825", "#00838F"], good: ["🏐", "🍉", "🍦", "🕶️"], bad: ["🦀"], prize: [] }
+  };
+  Object.keys(PERIODS).forEach(function (k) { PERIODS[k].title = tr("per." + k); });
+  function periodOn(date) {
+    var m = date.getMonth() + 1;
+    return m === 9 ? "PRETEMPORADA" : m === 6 ? "FINAL" : (m === 7 || m === 8) ? "ESTIU" : "LLIGA";
+  }
+
   function ymd(y, m, d) { return y * 10000 + m * 100 + d; }
   function key(date) { return ymd(date.getFullYear(), date.getMonth() + 1, date.getDate()); }
   function addDays(date, n) { return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n); }
@@ -57,7 +70,7 @@
   function festivityOn(date) {
     var y = date.getFullYear(), md = (date.getMonth() + 1) * 100 + date.getDate(), k = key(date);
     var e = easter(y), fm = festaMajor(y);
-    if (md >= 1207 || md <= 107) return "NADAL";
+    if (md >= 1221 || md <= 107) return "NADAL";   // from 21 December, as the app
     if (k >= key(addDays(e, -52)) && k <= key(addDays(e, -46))) return "CARNAVAL";
     if (k >= key(addDays(e, -7)) && k <= key(addDays(e, 1))) return "PASQUA";
     if (md === 423) return "SANT_JORDI";
@@ -246,9 +259,10 @@
   function start(stage, api) {
     injectCss();
     var fest = today();
-    if (!fest) return seasonOff(stage);
-    var f = FEST[fest], theme = THEMES[fest];
-    var prop = typeof VSPG.propFor === "function" ? VSPG.propFor(fest) : f.prop;
+    // 🗓️ J-17 no festivity: the period of the volleyball year (the game is always open)
+    var per = fest ? null : periodOn(new Date());
+    var f = fest ? FEST[fest] : PERIODS[per], theme = fest ? THEMES[fest] : PERIODS[per];
+    var prop = fest ? (typeof VSPG.propFor === "function" ? VSPG.propFor(fest) : f.prop) : null;
 
     var cv = document.createElement("canvas");
     cv.className = "vg-sea-cv";
@@ -396,7 +410,7 @@
 
   function helpText() {
     var k = today();
-    if (!k) return tr("hub.season_off");
+    if (!k) { var p = PERIODS[periodOn(new Date())]; return tr("sea.help", p.emoji + " " + p.title + "!", distinct(p.good).join(" "), p.bad.join(" ")); }
     var t = THEMES[k];
     return tr("sea.help", tr("sea.today", FEST[k].title), distinct(t.good).join(" "), t.bad.join(" "));
   }
@@ -409,7 +423,7 @@
     lives: LIVES,
     action: true,
     start: start,
-    logic: { LIVES: LIVES, FADE: FADE, HURT: HURT, THEMES: THEMES, FEST: FEST, FEST_ORDER: FEST_ORDER,
+    logic: { LIVES: LIVES, FADE: FADE, HURT: HURT, THEMES: THEMES, PERIODS: PERIODS, periodOn: periodOn, FEST: FEST, FEST_ORDER: FEST_ORDER,
       festivityOn: festivityOn, easter: easter, festaMajor: festaMajor, today: today, normalise: normalise,
       itemSize: itemSize, basketWidth: basketWidth, basketY: basketY, fallSpeed: fallSpeed,
       dropInterval: dropInterval, badChance: badChance, newState: newState, over: over, spawn: spawn,

@@ -7,118 +7,7 @@
   var tr = VSPG.t || function (k) { return k; };
   VSPG.logic = VSPG.logic || {};
 
-  // ------------------------------------------------------------------ shared drawing kit
-  // (identical copy in toquets/recepcio/bloqueig/servei/colocacio.js: the first file loaded defines it)
-  if (!VSPG.gk) VSPG.gk = (function () {
-    var K = {};
-    K.ext = function (s, p) { var o = {}, k; for (k in s) o[k] = s[k]; for (k in p) o[k] = p[k]; return o; };
-    K.clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
-    /** The app draws in device pixels: a fixed size of n device px is n / devicePixelRatio CSS px. */
-    K.px = function (n) { return n / (window.devicePixelRatio || 1); };
-    K.rgba = function (hex, a) {
-      var n = parseInt(hex.slice(1), 16);
-      return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + (a == null ? 1 : a) + ")";
-    };
-    K.C = { green: "#1E8C34", dark: "#1C211E", accent: "#B9F6C0", skin: "#E8B98A", bad: "#FF8A80", bgTop: "#0D3B1E" };
-
-    /** A canvas filling [stage], devicePixelRatio aware; [onResize](oldW, oldH, w, h) after a size change. */
-    K.surface = function (stage, onResize) {
-      var c = document.createElement("canvas");
-      c.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;" +
-        "-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent";
-      stage.appendChild(c);
-      var ctx = c.getContext("2d");
-      var o = { el: c, ctx: ctx, w: 0, h: 0, dpr: 0 };
-      o.fit = function () {
-        var w = stage.clientWidth || 1, h = stage.clientHeight || 1, dpr = window.devicePixelRatio || 1;
-        if (w === o.w && h === o.h && dpr === o.dpr) return false;
-        var ow = o.w, oh = o.h;
-        o.w = w; o.h = h; o.dpr = dpr;
-        c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (ow && onResize) onResize(ow, oh, w, h);
-        return true;
-      };
-      o.fit();
-      var ro = null;
-      if (window.ResizeObserver) { ro = new window.ResizeObserver(function () { o.fit(); }); ro.observe(stage); }
-      window.addEventListener("resize", o.fit, false);
-      o.destroy = function () {
-        if (ro) ro.disconnect();
-        window.removeEventListener("resize", o.fit, false);
-        if (c.parentNode) c.parentNode.removeChild(c);
-      };
-      return o;
-    };
-
-    /**
-     * requestAnimationFrame loop: frame(dt) with dt in s, capped at 0.033 and multiplied by api.speed.
-     * While api.paused (frame.js pause overlay) nothing advances and the time restarts on resume. Returns stop().
-     */
-    K.loop = function (api, frame) {
-      var raf = 0, last = -1, alive = true;
-      function tick(now) {
-        if (!alive) return;
-        raf = window.requestAnimationFrame(tick);
-        if (api.paused) { last = -1; return; }
-        var dt = last < 0 ? 0 : Math.min(Math.max(0, (now - last) / 1000), 0.033) * (api.speed || 1);
-        last = now;
-        frame(dt);
-      }
-      raf = window.requestAnimationFrame(tick);
-      return function () { alive = false; window.cancelAnimationFrame(raf); };
-    };
-
-    /** addEventListener remembered in [list] (array of remover functions). */
-    K.on = function (list, el, type, fn) {
-      el.addEventListener(type, fn, false);
-      list.push(function () { el.removeEventListener(type, fn, false); });
-    };
-
-    K.rr = function (ctx, x, y, w, h, r) {
-      r = Math.max(0, Math.min(r, w / 2, h / 2));
-      ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.arcTo(x + w, y, x + w, y + h, r);
-      ctx.arcTo(x + w, y + h, x, y + h, r);
-      ctx.arcTo(x, y + h, x, y, r);
-      ctx.arcTo(x, y, x + w, y, r);
-      ctx.closePath();
-    };
-    K.line = function (ctx, x0, y0, x1, y1, color, width, round) {
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
-      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = round ? "round" : "butt"; ctx.stroke();
-    };
-    K.circle = function (ctx, x, y, r, color, stroke) {
-      if (r <= 0) return;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-      if (stroke) { ctx.strokeStyle = color; ctx.lineWidth = stroke; ctx.stroke(); } else { ctx.fillStyle = color; ctx.fill(); }
-    };
-    /** Game background (GameFrame of the app): dark green to club green. */
-    K.bg = function (ctx, w, h) {
-      var g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, K.C.bgTop); g.addColorStop(1, K.C.green);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    };
-    /** Text at (x, y) of the screen, never mirrored (MIRALL flips the stage, not the texts). */
-    K.text = function (ctx, api, w, s, x, y, size, color, align, base) {
-      ctx.save();
-      ctx.font = "900 " + size + "px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
-      ctx.fillStyle = color; ctx.textAlign = align || "center"; ctx.textBaseline = base || "middle";
-      if (api.mode && api.mode.variant === "MIRALL") { ctx.translate(w - x, y); ctx.scale(-1, 1); ctx.fillText(s, 0, 0); }
-      else ctx.fillText(s, x, y);
-      ctx.restore();
-    };
-    /** The Pili ball (moods of the contract: happy, focus, wink, sad, cheer; [style] is only a hint). */
-    K.pili = function (ctx, x, y, r, mood, style) {
-      if (!(r > 0)) return;
-      ctx.save();
-      if (VSPG.drawPili) VSPG.drawPili(ctx, x, y, r, { mood: mood, style: style });
-      else K.circle(ctx, x, y, r, K.C.green);
-      ctx.restore();
-    };
-    return K;
-  })();
+  // the shared drawing kit VSPG.gk is in js/gamekit.js (J-6)
 
   var gk = VSPG.gk, ext = gk.ext, clamp = gk.clamp;
 
@@ -143,6 +32,12 @@
   L.over = function (s) { return s.lives <= 0; };
   L.start = function (w) { return L.state({ paddleX: w / 2 }); };
   L.ball = function (x, y, vx, vy) { return { x: x, y: y, vx: vx, vy: vy, received: false, age: 0 }; };
+
+  // 🔥 J-11 (app 01.68.02) phases: from 25 points floating serves (they sway), from 50 jump serves (faster).
+  // In the air, a ball's age is its flight time.
+  L.PHASE_EVERY = 25; L.FLOAT_CHANCE = 0.3; L.JUMP_CHANCE = 0.25; L.JUMP_SPEED = 1.35; L.FLOAT_AMP = 0.06; L.FLOAT_FREQ = 7;
+  L.phase = function (score) { return 1 + Math.min(Math.floor(score / L.PHASE_EVERY), 2); };
+  L.sway = function (w, t0, t1) { return w * L.FLOAT_AMP * (Math.sin(L.FLOAT_FREQ * t1) - Math.sin(L.FLOAT_FREQ * t0)); };
 
   /** A new serve at a random x and angle (the ball always lands inside the court). */
   L.serve = function (w, h, score, rnd) {
@@ -179,11 +74,11 @@
         if (age < L.FADE) balls.push(ext(b, { x: b.x + b.vx * dt, y: b.y + b.vy * dt, vy: b.vy + h * 1.2 * dt, age: age }));
         continue;
       }
-      var x = b.x + b.vx * dt;
+      var x = b.x + b.vx * dt + (b.float ? L.sway(w, b.age || 0, (b.age || 0) + dt) : 0);
       var vx = b.vx;
       if (x < r) { x = r; vx = -vx; }
       if (x > w - r) { x = w - r; vx = -vx; }
-      var moved = ext(b, { x: x, y: b.y + b.vy * dt, vx: vx });
+      var moved = ext(b, { x: x, y: b.y + b.vy * dt, vx: vx, age: (b.age || 0) + dt });
       if (L.catches(moved, s.paddleX, w, h, s.score)) {
         if (moved.decoy) lives--; else score++;
         var side = clamp((moved.x - s.paddleX) / (L.paddleWidth(w, s.score) / 2), -1, 1);
@@ -195,7 +90,10 @@
     if (next <= 0 && lives > 0) {
       var ball = L.serve(w, h, score, rnd), falling = balls.filter(function (o) { return !o.received; }).pop();
       // never two decoys in a row
+      var ph = L.phase(score);
       if (!noDecoys && score >= L.DECOYS_FROM && !(falling && falling.decoy) && rnd() < L.decoyChance(score)) ball.decoy = L.DECOYS[Math.floor(rnd() * L.DECOYS.length)];
+      else if (ph >= 3 && rnd() < L.JUMP_CHANCE) { ball.vx *= L.JUMP_SPEED; ball.vy *= L.JUMP_SPEED; ball.jump = true; }
+      else if (ph >= 2 && rnd() < L.FLOAT_CHANCE) ball.float = true;
       balls.push(ball);
       next = L.serveInterval(score);
     }
@@ -275,7 +173,11 @@
           var k = clamp(b.age / L.FADE, 0, 1);
           gk.circle(c, b.x, b.y, r * (1 + k * 1.8), gk.rgba(C.accent, 1 - k), r * 0.18);
           gk.pili(c, b.x, b.y, r * (1 - k * 0.7), "happy", "green");
-        } else gk.pili(c, b.x, b.y, r, "focus", "green");
+        } else {
+          // 🔥 J-11 a jump serve leaves a trail; a floating one winks
+          if (b.jump) for (var tk = 1; tk <= 2; tk++) gk.circle(c, b.x - b.vx * 0.03 * tk, b.y - b.vy * 0.03 * tk, r * (1 - 0.15 * tk), "rgba(255,255,255," + (0.18 / tk) + ")");
+          gk.pili(c, b.x, b.y, r, b.float ? "wink" : "focus", "green");
+        }
       }
       // the forearms: two arms joined (platform) with dark sleeves at the ends
       var pw = L.paddleWidth(w, state.score), top = L.paddleY(h), armH = r * 0.75, left = state.paddleX - pw / 2;
@@ -293,7 +195,7 @@
       var moved = L.movePaddle(s, paddleX, S.w);
       var next = L.step(moved, dt, S.w, S.h, rnd, blind);
       if (next.score > s.score || next.lives < s.lives) api.haptic(10);
-      if (next.score !== s.score) api.setScore(next.score);
+      if (next.score !== s.score) { api.setScore(next.score); if (!blind && api.phase) api.phase(L.phase(next.score), "rec"); }
       if (next.lives !== s.lives) api.setLives(next.lives);
       state = next;
       draw();
@@ -305,7 +207,6 @@
         if (!blind && P && P.COUNTER.DODGED) {
           if (next.dodged > 0) P.inc(P.COUNTER.DODGED, next.dodged);
           if (next.clean >= P.challenge.FLAWLESS_AT) P.inc(P.COUNTER.FLAWLESS);
-          P.challenge.record(next.score);
         }
         api.end(next.score);
       }

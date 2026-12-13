@@ -60,7 +60,7 @@
 
   P.REFEREE_PERFECT = 110;
   var THRESHOLDS = {
-    toquets: [8, 15, 25, 40, 60],
+    toquets: [5, 10, 18, 30, 45],   // J-10 (app 01.68.02): it was 8-15-25-40-60, nobody on the leaderboard had reached 25
     recepcio: [6, 12, 20, 30, 45], servei: [6, 12, 20, 30, 45], colocacio: [6, 12, 20, 30, 45],
     bloqueig: [6, 12, 20, 30, 45], rematada: [6, 12, 20, 30, 45],
     rotacions: [2, 4, 6, 8, 12],
@@ -160,7 +160,7 @@
     if (!p) return null;
     var md = p.m * 100 + p.d, day = P.epochDay(iso), easter = P.epochDay(P.easter(p.y));
     var fm = P.festaMajor(p.y);
-    if (md >= 1207 || md <= 107) return "NADAL";
+    if (md >= 1221 || md <= 107) return "NADAL";   // from 21 December, as the app (Festivities.NADAL_FROM)
     if (day >= easter - 52 && day <= easter - 46) return "CARNAVAL";
     if (day >= easter - 7 && day <= easter + 1) return "PASQUA";
     if (md === 423) return "SANT_JORDI";
@@ -224,7 +224,27 @@
     }
     return { now: now, next: next };
   };
-  P.seasonOpen = function (date) { return P.festivityOn(date) !== null; };
+  /** 🗓️ J-17 (app 01.68.02): the seasonal game is always open, with a festivity or the period of the volleyball year. */
+  P.seasonOpen = function () { return true; };
+  P.PERIODS = {
+    PRETEMPORADA: { emoji: "🍂", colors: ["#E65100", "#1B5E20"] },
+    LLIGA: { emoji: "🏆", colors: ["#1B5E20", "#0D47A1"] },
+    FINAL: { emoji: "🎓", colors: ["#6A1B9A", "#1B5E20"] },
+    ESTIU: { emoji: "☀️", colors: ["#F9A825", "#00838F"] }
+  };
+  Object.keys(P.PERIODS).forEach(function (k) { P.PERIODS[k].title = t("per." + k); });
+  /** SeasonPeriod.of: September pre-season, June end of season, July-August summer, the rest the league. */
+  P.periodOn = function (date) {
+    var p = parseIso(date || P.today()), m = p ? p.m : 1;
+    return m === 9 ? "PRETEMPORADA" : m === 6 ? "FINAL" : (m === 7 || m === 8) ? "ESTIU" : "LLIGA";
+  };
+  /** SeasonalGame.look: {key, emoji, title, colors, festivity (or null)}. */
+  P.seasonLook = function (date) {
+    var f = P.festivityOn(date || P.today());
+    if (f) return { key: f, emoji: P.FESTIVITIES[f].emojis[0], title: P.FESTIVITIES[f].title, colors: P.FESTIVITIES[f].colors, festivity: f };
+    var k = P.periodOn(date), x = P.PERIODS[k];
+    return { key: k, emoji: x.emoji, title: x.title, colors: x.colors, festivity: null };
+  };
 
   // ---------------------------------------------------------------- daily challenge (pure)
 
@@ -422,7 +442,8 @@
     sp("sec_runner", "🏃"), sp("sec_malabars", "🤹"), sp("sec_ritme", "🥁"), sp("sec_cegues", "🙈"), sp("sec_memoria_gran", "🃏"),
     sp("sec_vent", "🌬️"), sp("sec_senyals", "🟨"), sp("sec_trenca", "🧱"), sp("sec_libero", "🦸"), sp("sec_triple", "🚧"),
     sp("sec_forat", "🎯"), sp("sec_llegenda", "👑"),
-    sp("codi_campions", "🏆")
+    sp("codi_campions", "🏆"),
+    sp("dia_partit", "🏐")   // 🏐 app 01.68.02: a game on a day the club plays (only in the app; here it comes with the progress code)
   ];
   P.REGULAR = P.ALBUM.filter(function (c) { return !c.festivity; });
   /** Festive and special stickers (the album's last section). */
@@ -707,21 +728,34 @@
   /** The counter goes up to [v] if it is lower (weeks: the max wins, as in the sync). */
   P.raise = function (k, v) { var c = P.counters(); if ((c[k] || 0) < v) { c[k] = v; set("counters", c); } };
 
-  // ---------------------------------------------------------------- 🏅 weekly Recepció challenge (ReceptionChallenge, app 01.65.04)
-  // The same target for everybody from Monday to Sunday. The app gives the Pili 30 🪙 (also when it was done
-  // here and came with the progress code); the web has no coins. No ranking, no names.
+  // ---------------------------------------------------------------- 🏅 weekly challenge (WeeklyChallenge, app 01.65.04 / 01.68.02)
+  // The same game and target for everybody from Monday to Sunday; since app 01.68.02 (J-18) every week a different
+  // action game (it was always Recepció). The app gives the Pili 30 🪙 (also when it was done here and came with the
+  // progress code); the web has no coins. No ranking, no names.
   P.challenge = {
     COINS: 30, FLAWLESS_AT: 100, DODGE_MEDAL: 20, TARGETS: [30, 40, 25, 50, 35, 60, 45],
+    TARGETS_OF: {
+      toquets: [12, 15, 10, 18, 14, 20, 16], servei: [15, 20, 12, 25, 18, 30, 22], colocacio: [10, 14, 8, 16, 12, 18, 15],
+      rematada: [12, 16, 10, 20, 14, 24, 18], platja: [2, 3, 2, 3, 2, 3, 2]
+    },
     /** Weeks since Monday 29 December 1969. */
     week: function (iso) { return Math.floor((P.epochDay(iso) + 3) / 7); },
-    target: function (iso) { var n = P.challenge.TARGETS.length, k = P.challenge.week(iso); return P.challenge.TARGETS[((k % n) + n) % n]; },
+    /** This week's game: the action games take turns (the week of 7-12-2026 was Recepció's, then Servei…). */
+    game: function (iso) {
+      var n = P.ACTION.length, k = P.challenge.week(iso || P.today()) - P.challenge.week("2026-12-07") + 1;
+      return P.ACTION[((k % n) + n) % n];
+    },
+    target: function (iso) {
+      var list = P.challenge.TARGETS_OF[P.challenge.game(iso)] || P.challenge.TARGETS;
+      var n = list.length, k = P.challenge.week(iso); return list[((k % n) + n) % n];
+    },
     /** Days left counting today (7 on Monday, 1 on Sunday). */
     daysLeft: function (iso) { var dow = (P.epochDay(iso) + 4) % 7; dow = ((dow % 7) + 7) % 7; return 8 - (dow === 0 ? 7 : dow); },
     done: function (iso) { return P.count(C.CHALLENGE) === P.challenge.week(iso); },
-    /** After a Recepció game (before P.finish, which shows it and syncs it). */
-    record: function (score, iso) {
+    /** After a game of the path (P.finish, which shows it and syncs it): only this week's game counts. */
+    record: function (g, score, iso) {
       iso = iso || P.today();
-      if (score < P.challenge.target(iso)) return;
+      if (g !== P.challenge.game(iso) || score < P.challenge.target(iso)) return;
       if (!P.challenge.done(iso)) P.challenge.justDone = true;
       P.raise(C.CHALLENGE, P.challenge.week(iso));
     },
@@ -737,6 +771,24 @@
   P.dailyBest = function (date) { var d = dailyState(); return d.date === (date || P.today()) ? d.best : 0; };
   /** {date, best} of the last daily played, or null (leaderboard upload). */
   P.lastDaily = function () { var d = dailyState(); return d.date ? { date: d.date, best: d.best } : null; };
+  /** 📈 J-25 (app 01.68.02) each game's best of the day: {key: "YYYY-MM-DD:score"} ("sg_<field>" for the secret path). */
+  P.todayBest = function (key, iso) {
+    var m = get("tb", {}) || {}, v = typeof m[key] === "string" ? m[key].split(":") : null;
+    return v && v.length === 2 && v[0] === (iso || P.today()) ? (parseInt(v[1], 10) || 0) : 0;
+  };
+  P.recordToday = function (key, score, iso) {
+    iso = iso || P.today();
+    if (!(score > P.todayBest(key, iso))) return;
+    var m = get("tb", {}) || {};
+    m[key] = iso + ":" + Math.floor(score);
+    set("tb", m);
+  };
+  /** Points still missing for the next star after [best], or null with all of them (J-25). */
+  P.toNextStar = function (thresholds, best) {
+    for (var i = 0; i < thresholds.length; i++) if (thresholds[i] > best) return thresholds[i] - best;
+    return null;
+  };
+
   /** Records a daily challenge game; true if it is today's best. */
   P.recordDaily = function (score, today) {
     score = P.cap("diari", score);
@@ -945,6 +997,9 @@
       P.inc(C.WEEKLY);
       if (VSPG.secret) VSPG.secret.weeklyScore(score, today);
     }
+    // 🏅 J-18 this week's challenge (if [g] is this week's game) and 📈 J-25 today's best
+    if (!mode.weekly) P.challenge.record(g, score, today);
+    P.recordToday(g, score, today);
     var dailyBest = false;
     if (mode.daily && score > 0) {
       dailyBest = P.recordDaily(score, today);

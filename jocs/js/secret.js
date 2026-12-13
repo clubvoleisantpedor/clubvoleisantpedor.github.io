@@ -102,7 +102,7 @@
     sg("libero", 3631, "🦸", [5, 10, 18, 28, 40], 500, "sg_libero"),
     sg("triple", 4578, "🚧", [4, 9, 15, 24, 36], 450, "rematada", "rematada"),
     sg("forat", 3629, "🧠", [5, 10, 18, 28, 40], 500, "sg_forat"),
-    sg("llegenda", -3, "👑", [1, 2, 3, 4, 5], 60, "platja", "platja")
+    sg("llegenda", -3, "👑", [1, 2, 3, 4, 5], 60, "sg_final")   // 👑 J-14 (app 01.68.02): five rounds (was a version of Platja)
   ];
   S.OPEN_STARS = 3;   // 2 until app 01.65.00
   S.DONE_STARS = 2;
@@ -258,6 +258,7 @@
     var medals = P.checkMedals();
     if (record || newStars > 0 || cromos.length) P.markPending();
     var opened = S.GAMES.filter(function (x) { return !S.open(x, before) && S.open(x, after); }).map(function (x) { return x.field; });
+    if (P.recordToday) P.recordToday("sg_" + field, s);   // 📈 J-25
     var r = { game: g.base || g.module, secret: field, score: s, record: record, newStars: newStars, stars: S.stars(g, after[field] || 0),
       medals: medals, cromos: cromos, opened: [], secretOpened: opened, dailyBest: false };
     P.last = r;
