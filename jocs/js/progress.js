@@ -443,7 +443,9 @@
     sp("sec_vent", "🌬️"), sp("sec_senyals", "🟨"), sp("sec_trenca", "🧱"), sp("sec_libero", "🦸"), sp("sec_triple", "🚧"),
     sp("sec_forat", "🎯"), sp("sec_llegenda", "👑"),
     sp("codi_campions", "🏆"),
-    sp("dia_partit", "🏐")   // 🏐 app 01.68.02: a game on a day the club plays (web since vsp-v89: P.matchDay)
+    sp("dia_partit", "🏐"),   // 🏐 app 01.68.02: a game on a day the club plays (web since vsp-v89: P.matchDay)
+    // 🥚 app 01.68.04: the caga tió, the 12 grapes (web since vsp-v90: P.eggs4) and the app's manual read to the end
+    sp("tio_nadal", "🪵"), sp("any_nou", "🍇"), sp("rata_biblioteca", "🤓")
   ];
   P.REGULAR = P.ALBUM.filter(function (c) { return !c.festivity; });
   /** Festive and special stickers (the album's last section). */
@@ -936,6 +938,30 @@
     set("month", { mes: P.month(), m: m });
     P.markPending();
     return true;
+  };
+
+  /**
+   * 🥚 app 01.68.04 (Eggs4Logic): the caga tió on 24 and 25 December, the 12 grapes from 23:55 on 31 December to
+   * 00:05; each once a year in this browser (localStorage jocs_eggs4).
+   */
+  P.eggs4 = {
+    TIO_HITS: 10, GRAPES: 12, CHIME_MS: 3000,
+    isTioDay: function (d) { return d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25); },
+    isGrapesTime: function (d) {
+      var m = d.getHours() * 60 + d.getMinutes();
+      return (d.getMonth() === 11 && d.getDate() === 31 && m >= 23 * 60 + 55) || (d.getMonth() === 0 && d.getDate() === 1 && m < 5);
+    },
+    grapesYear: function (d) { return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear(); },
+    /** The grape lit [ms] after the first chime (0..11), or null. */
+    litGrape: function (ms) { if (ms < 0) return null; var i = Math.floor(ms / 3000); return i < 12 ? i : null; },
+    done: function (key) { return !!get("eggs4", {})[key]; },
+    markDone: function (key) { var e = get("eggs4", {}); e[key] = 1; set("eggs4", e); },
+    /** Gives the special sticker [id] (once) and keeps the progress code up to date. */
+    give: function (id) {
+      var c = P.special(id);
+      if (c && !(P.album()[id] > 0)) { P.addCromo(c); try { P.sync.pushAsync(); } catch (e) {} }
+      return c;
+    }
   };
 
   P.album = function () { var a = intMap(get("album", {})), out = {}; Object.keys(a).forEach(function (k) { if (a[k] > 0) out[k] = a[k]; }); return out; };

@@ -269,3 +269,14 @@ body.in-game { overflow:hidden; overscroll-behavior:none; }
 .jg-misrow.done { color:#B9F6C0; }
 .jg-misrow small { white-space:nowrap; opacity:.85; }
 .jg-final-img { display:block; width:100%; max-width:360px; margin:8px auto; border-radius:14px; }
+
+/* 🥚 vsp-v90: caga tió and the 12 grapes (app 01.68.04) */
+.jg-festive { background:rgba(46,125,50,.25); margin-top:10px; text-align:center; }
+.jg-tio { font-size:72px; line-height:1; background:none; border:0; cursor:pointer; padding:6px 12px; }
+.jg-tio.hit { animation:jgTioHit .18s ease; }
+@keyframes jgTioHit { 0% { transform:rotate(0) } 35% { transform:rotate(-12deg) translateX(-6px) } 70% { transform:rotate(10deg) translateX(5px) } 100% { transform:rotate(0) } }
+.jg-tio-song { font-weight:700; min-height:1.4em; }
+.jg-grapes { display:grid; grid-template-columns:repeat(4, 52px); gap:8px; justify-content:center; margin:8px 0; }
+.jg-grape { width:52px; height:52px; border-radius:50%; border:0; font-size:24px; background:rgba(124,179,66,.25); cursor:pointer; }
+.jg-grape.lit { background:#FFD54F; font-size:32px; }
+.jg-grape:disabled { cursor:default; }

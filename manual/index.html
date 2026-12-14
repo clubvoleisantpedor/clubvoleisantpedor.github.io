@@ -661,6 +661,7 @@
     if (v !== "pili" && v !== "la pili") { piliShown = false; return; }
     if (piliShown) return;
     piliShown = true;
+    try { if (window.VSPApp) window.VSPApp.egg("manual_pili"); } catch (e) {}   // the app's book of secrets
     var src = document.querySelector("header svg"); if (!src) return;
     var el = document.createElement("div"); el.className = "pili-walk"; el.setAttribute("aria-hidden", "true");
     el.appendChild(src.cloneNode(true)); document.body.appendChild(el);

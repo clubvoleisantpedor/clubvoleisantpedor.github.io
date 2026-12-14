@@ -148,6 +148,8 @@
       '<div class="jg-row"><button type="button" class="jg-btn primary" id="jg-daily-play">' + esc(t("fr.play")) + "</button>" +
       '<button type="button" class="jg-btn outline" data-go="ranking=avui">' + esc(t("hub.daily_rank")) + "</button></div></section>" +
       weekCard(today, bests) +
+      // 🪵🍇 app 01.68.04: the caga tió and the 12 grapes
+      festiveCard() +
       // 🏐 N-4 a day the club plays
       (P.matchDay(today) ? '<section class="jg-daily jg-matchday"><h2>' + esc(t("hub.matchday_title")) + "</h2><p>" + esc(t("hub.matchday_text")) + "</p></section>" : "") +
       // the path
@@ -182,8 +184,86 @@
     if (VSP.$("jg-vib")) VSP.$("jg-vib").onclick = function () { VSPG.sfx.setVibration(!VSPG.sfx.vibrationOn()); renderHub(); };
     VSP.$("jg-nick-edit").onclick = function () { nicknameDialog(renderHub); };
     VSP.$("jg-crest").onclick = crestTap;
+    bindFestive();
     bindSaveBox();
     VSP.each("[data-lang]", function (b) { b.onclick = function () { setLang(b.getAttribute("data-lang")); }; }, root);
+  }
+
+  // ---- 🪵 caga tió (24-25 December) and 🍇 the 12 grapes (31 December 23:55 – 00:05), as in the app (Eggs4.kt)
+  var festive = null;   // "tio" / "raim" while its card is on
+  function festiveCard() {
+    var E = P.eggs4, now = P.now();
+    festive = null;
+    if (E.isTioDay(now) && !E.done("tio_" + now.getFullYear())) {
+      festive = "tio";
+      return '<section class="jg-daily jg-festive" id="jg-tio"><h2>' + esc(t("egg4.tio_title")) + "</h2><p>" + esc(t("egg4.tio_text")) + "</p>" +
+        '<button type="button" class="jg-tio" id="jg-tio-btn" aria-label="' + esc(t("egg4.tio_cd")) + '">🪵</button>' +
+        '<p class="jg-tio-song" id="jg-tio-song"></p><p class="jg-acc" id="jg-tio-n">0/' + E.TIO_HITS + "</p></section>";
+    }
+    var y = E.grapesYear(now);
+    if (E.isGrapesTime(now) && !E.done("raim_" + y)) {
+      festive = "raim";
+      var g = "";
+      for (var i = 0; i < E.GRAPES; i++) g += '<button type="button" class="jg-grape" data-grape="' + i + '" aria-label="' + esc(t("egg4.grape_cd", i + 1)) + '" disabled>🍇</button>';
+      return '<section class="jg-daily jg-festive" id="jg-raim"><h2>' + esc(t("egg4.grapes_title")) + "</h2><p id=\"jg-raim-msg\">" + esc(t("egg4.grapes_text")) + "</p>" +
+        '<div class="jg-grapes">' + g + "</div>" +
+        '<div class="jg-row"><button type="button" class="jg-btn primary" id="jg-raim-go">' + esc(t("egg4.grapes_start")) + "</button></div></section>";
+    }
+    return "";
+  }
+
+  var TIO_SONG = ["Caga tió,", "ametlles i torró,", "no caguis arengades,", "que són massa salades,", "caga torrons,", "que són més bons!"];
+  function bindFestive() {
+    var E = P.eggs4;
+    if (festive === "tio") {
+      var hits = 0, btn = VSP.$("jg-tio-btn");
+      btn.onclick = function () {
+        if (hits >= E.TIO_HITS) return;
+        hits++;
+        VSPG.sfx.play("thud");
+        btn.classList.remove("hit"); void btn.offsetWidth; btn.classList.add("hit");
+        var lines = Math.max(1, Math.min(TIO_SONG.length, Math.floor((hits + 1) * TIO_SONG.length / E.TIO_HITS)));
+        VSP.$("jg-tio-song").textContent = TIO_SONG.slice(0, lines).join(" ");
+        VSP.$("jg-tio-n").textContent = hits + "/" + E.TIO_HITS;
+        if (hits >= E.TIO_HITS) {
+          E.markDone("tio_" + P.now().getFullYear());
+          var c = E.give("tio_nadal");
+          VSPG.sfx.play("record");
+          btn.textContent = "🪵🎁";
+          VSP.$("jg-tio-n").textContent = t("egg4.tio_done", c ? (c.emoji + " " + c.title) : "");
+        }
+      };
+    }
+    if (festive === "raim") {
+      var go = VSP.$("jg-raim-go"), msg = VSP.$("jg-raim-msg"), grapes = [], timer = null;
+      VSP.each("[data-grape]", function (b) { grapes.push(b); }, root);
+      go.onclick = function () {
+        var start = Date.now(), eaten = {}, n = 0, last = -1;
+        go.disabled = true;
+        grapes.forEach(function (b) { b.textContent = "🍇"; b.classList.remove("lit"); b.disabled = false; });
+        grapes.forEach(function (b, i) {
+          b.onclick = function () {
+            if (eaten[i] || E.litGrape(Date.now() - start) !== i) return;
+            eaten[i] = 1; n++; b.textContent = "😋"; b.disabled = true; VSPG.sfx.play("hit");
+          };
+        });
+        clearInterval(timer);
+        timer = setInterval(function () {
+          var lit = E.litGrape(Date.now() - start);
+          if (lit !== last && lit !== null) { last = lit; VSPG.sfx.play("bell"); }
+          grapes.forEach(function (b, i) { b.classList.toggle("lit", i === lit && !eaten[i]); });
+          if (lit === null) {
+            clearInterval(timer); go.disabled = false;
+            grapes.forEach(function (b) { b.disabled = true; b.classList.remove("lit"); });
+            var y = E.grapesYear(P.now());
+            if (n >= E.GRAPES) {
+              E.markDone("raim_" + y); E.give("any_nou"); VSPG.sfx.play("record");
+              msg.textContent = t("egg4.grapes_win", y); go.style.display = "none";
+            } else { msg.textContent = t("egg4.grapes_lose", n, E.GRAPES); go.textContent = t("egg4.grapes_retry"); }
+          }
+        }, 60);
+      };
+    }
   }
 
   /** 7 taps on the crest (less than 1.5 s apart): the secret room (ClubHeader of the app). */

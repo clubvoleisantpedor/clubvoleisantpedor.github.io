@@ -398,6 +398,7 @@
     if (animate && !reduce) { el.classList.remove("flip"); void el.offsetWidth; el.classList.add("flip"); }
   }
   function dots(id, won, toWin) { var h = ""; toWin = Math.min(Math.max(toWin | 0, 0), 5); for (var i = 0; i < toWin; i++) h += '<i class="' + (i < won ? "on" : "") + '"></i>'; $(id).innerHTML = h; }
+  var y2014Seen = {};
   function showCard(title, line) {
     var c = $("card"); c.innerHTML = "<div><b>" + esc(title) + "</b>" + esc(line) + "</div>"; c.hidden = false;
     clearTimeout(showCard.t); showCard.t = setTimeout(function () { c.hidden = true; }, 3300);
@@ -423,6 +424,11 @@
         var last = s.sets[s.sets.length - 1], winner = last[0] > last[1] ? d.h : d.a;
         showCard(s.done ? "🏆 " + winner : "SET " + s.sets.length, s.done ? "guanya " + s.sh + "-" + s.sa : winner + " · " + last[0] + "-" + last[1]);
       }
+    }
+    // 🕗 20-14, the club's year (app 01.68.04, E-4): once per set while it is live
+    var k2014 = s.sets.length + ":" + s.h + "-" + s.a;
+    if (animate && live && ((s.h === 20 && s.a === 14) || (s.h === 14 && s.a === 20)) && !y2014Seen[k2014]) {
+      y2014Seen[k2014] = 1; showCard("🕗 20-14", "com l’any del club!");
     }
     dots("hd", s.sh, s.R.all ? s.R.max : s.R.win); dots("ad", s.sa, s.R.all ? s.R.max : s.R.win);
     ["H", "A"].forEach(function (side) {

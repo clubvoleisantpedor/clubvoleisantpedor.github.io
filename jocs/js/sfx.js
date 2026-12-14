@@ -13,7 +13,7 @@
   }
 
   /** Vibration of each kind (ms on/off…); none for a hit (each game already vibrates). */
-  var PATTERNS = { miss: [45, 70, 45], star: [30, 60, 30, 60, 30], record: [80, 70, 80, 70, 220], over: [160], phase: [25, 40, 60] };
+  var PATTERNS = { miss: [45, 70, 45], star: [30, 60, 30, 60, 30], record: [80, 70, 80, 70, 220], over: [160], phase: [25, 40, 60], thud: [30], bell: [20] };
 
   var ctx = null;
   function audio() {
@@ -61,7 +61,10 @@
       tone(c, 1568, 1568, 0.24, 0.24, "sine", 0.28); claps(c, 0.45);
     },
     over: function (c) { tone(c, 523, 262, 0, 0.45, "sine", 0.26); },
-    phase: function (c) { tone(c, 660, 990, 0, 0.1); tone(c, 990, 1320, 0.1, 0.14); }
+    phase: function (c) { tone(c, 660, 990, 0, 0.1); tone(c, 990, 1320, 0.1, 0.14); },
+    // 🥚 vsp-v90: the 12 grapes' chime and the tió's stick
+    bell: function (c) { [[1, 0.22], [2, 0.12], [2.4, 0.08], [3, 0.05]].forEach(function (p) { tone(c, 392 * p[0], 392 * p[0], 0, 1.4, "sine", p[1]); }); },
+    thud: function (c) { tone(c, 140, 60, 0, 0.18, "sine", 0.35); }
   };
 
   var X = VSPG.sfx = {
