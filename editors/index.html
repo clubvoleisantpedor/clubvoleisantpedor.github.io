@@ -2548,7 +2548,9 @@
         id = b.getAttribute("data-esave"); if (id === S.uid) return;
         var e = editorsList.filter(function (x) { return x.id === id; })[0]; if (!e || (e.d.role === "admin" && !H.isAdmin(S.me))) return;
         profile = profileFor("e:" + id, e.d.nom, e.d.email); if (!profile) return;
-        p = fsReplace(e.path, profile, e.raw.provisional ? { provisional: e.raw.provisional } : null, true).then(function () { toast("Canvis desats"); });
+        // app 01.70.02: keep what the app manages (provisional password, temporary access, suspension, season review)
+        var keep = {}; ["provisional", "finsMs", "suspes", "revisat"].forEach(function (k) { if (e.raw[k]) keep[k] = e.raw[k]; });
+        p = fsReplace(e.path, profile, keep, true).then(function () { toast("Canvis desats"); });
       } else if (b.hasAttribute("data-edel")) {
         id = b.getAttribute("data-edel"); if (id === S.uid) return;
         var x = editorsList.filter(function (y) { return y.id === id; })[0];

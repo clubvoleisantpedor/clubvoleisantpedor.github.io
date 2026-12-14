@@ -1,0 +1,30 @@
+# 🗑️ Esborra del tot (app 01.70.02): deletes the accounts an administrator asked to delete from the app (esborrats/{uid}):
+# the Firebase account and its data. On demand from the app (workflow_dispatch, with the club's GitHub token) and
+# every 6 hours as a fallback. Setup: secret ESBORRA_SA_JSON (docs/Guia_EsborrarComptes.md in the app repository).
+name: Esborrar comptes
+
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: esborrats
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  erase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --quiet "google-auth==2.35.0" "requests==2.32.3"
+      - run: python .github/scripts/esborrats.py
+        env:
+          ESBORRA_SA_JSON: ${{ secrets.ESBORRA_SA_JSON }}
