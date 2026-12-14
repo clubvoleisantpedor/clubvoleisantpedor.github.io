@@ -489,6 +489,7 @@
         <div id="a-req"><div class="empty">Carregant…</div></div>
       </section>
       <section>
+        <div id="a-pre"></div>
         <h2>👥 Editors</h2>
         <div id="a-ed"><div class="empty">Carregant…</div></div>
         <div class="row" style="margin-top:10px"><button class="btn primary small" type="button" id="ae-open">＋ Afegeix un editor</button></div>
@@ -516,6 +517,7 @@
             <a class="btn primary small" id="ae-w-mail" href="#">✉️ Obre el correu</a>
             <button class="btn ghost small" type="button" id="ae-w-copy">📋 Copia el text</button>
             <button class="btn ghost small" type="button" id="ae-w-done">Fet</button>
+            <button class="btn danger small" type="button" id="ae-w-cancel">↩️ M'he equivocat: cancel·la l'alta</button>
           </div>
         </div>
         <p class="muted small">«Afegeix un editor» crea el compte amb una contrasenya provisional; la persona en tria una de seva en entrar per primer cop. També pot crear-se el compte i demanar l'accés des de l'app (Zona d'editors): apareixerà a Sol·licituds d'accés.</p>
@@ -1863,7 +1865,7 @@
     return postJson("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + FIREBASE_KEY,
       { email: email, password: pass, returnSecureToken: true })
       .then(function (r) {
-        S.idToken = r.idToken; S.refresh = r.refreshToken; S.uid = r.localId; S.remember = !!remember;
+        S.idToken = r.idToken; S.refresh = r.refreshToken; S.uid = r.localId; S.remember = !!remember; S.claimTried = false;
         S.exp = Date.now() + (Number(r.expiresIn) || 3600) * 1000; storeRefresh();
       });
   }
@@ -1991,6 +1993,28 @@
   });
   Array.prototype.forEach.call(document.querySelectorAll("[data-signout]"), function (b) { b.onclick = function () { if (confirm("Vols sortir de la Zona d'editors? Hauràs de tornar a posar el correu i la contrasenya per tornar-hi a entrar.")) signOut(); }; });
 
+  function tokenEmail() {
+    try { var p = JSON.parse(atob(String(S.idToken || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); return String(p.email || "").toLowerCase(); }
+    catch (e) { return ""; }
+  }
+  /** preaprovats/{email} → editors/{uid} with exactly that name, role and teams (rules: e-mail verified). */
+  function claimPre() {
+    return token().then(function () {
+      var mail = tokenEmail(); if (!mail) return false;
+      return fsGet("preaprovats/" + encodeURIComponent(mail)).then(function (p) {
+        var d = p.d; S.exp = 0;   // a fresh token: the e-mail may have just been verified
+        return api("PATCH", "editors/" + S.uid, { fields: H.encFields({ nom: d.nom, email: mail, role: d.role, teams: (d.teams || []).map(Number) }) }, "currentDocument.exists=false")
+          .then(function () { return api("DELETE", "preaprovats/" + encodeURIComponent(mail)).catch(function () {}); })
+          .then(function () { return true; }, function (e) {
+            if (e.code === "PERMISSION_DENIED") {
+              postJson("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=" + FIREBASE_KEY, { requestType: "VERIFY_EMAIL", idToken: S.idToken }).catch(function () {});
+              toast("La junta t'ha pre-aprovat. Abans, verifica el correu: t'hem enviat un enllaç a " + mail + " (mira el correu brossa). Després torna a entrar.", true);
+            }
+            return false;
+          });
+      });
+    }).catch(function () { return false; });
+  }
   function afterAuth() {
     screen("wait");
     return fsGet("editors/" + S.uid).then(function (p) {
@@ -2019,7 +2043,11 @@
       screen("app"); showTab(coach ? "entrenador" : "avisos");
       if (!coach) { countPending(); countProposals(); }
     }).catch(function (e) {
-      if (e.code === "NOT_FOUND" || e.code === "PERMISSION_DENIED") { screen("noaccess"); return; }
+      if (e.code === "NOT_FOUND" || e.code === "PERMISSION_DENIED") {
+        // ✅ app 01.69.01: pre-approved by the board? then this account becomes an editor by itself
+        if (!S.claimTried) { S.claimTried = true; return claimPre().then(function (ok) { if (ok) return afterAuth(); screen("noaccess"); }); }
+        screen("noaccess"); return;
+      }
       if (e.code === "NETWORK") { screen("login"); setMsg($("l-msg"), "Sense connexió", "err"); return; }
       signOut(errOf(e));
     });
@@ -2422,24 +2450,38 @@
 
   // =====================================================================
   // 4. ADMINISTRACIÓ (admin only)
-  var requests = [], editorsList = [], edState = {};
+  var requests = [], editorsList = [], edState = {}, preList = [];
+  /** ✅ app 01.69.01: added again with an existing account — editors as soon as they sign in (no request to approve) */
+  function renderPre() {
+    $("a-pre").innerHTML = preList.length ? '<h2>✅ Pre-aprovats (encara no han entrat)</h2>' + preList.map(function (x) {
+      var d = x.d;
+      return '<div class="item"><h4>' + esc(d.nom || "") + '</h4><div class="meta">' + esc(ROLES[d.role] || d.role) +
+        (d.role === "entrenador" ? " · " + esc((d.teams || []).map(Number).map(teamName).join(", ")) : "") + " · " + esc(d.email || "") +
+        '</div><p class="muted small">Serà editor/a quan entri amb aquest correu.</p>' +
+        '<div class="row"><button class="btn danger small" type="button" data-pdel="' + esc(x.id) + '">Anul·la</button></div></div>';
+    }).join("") : "";
+  }
   function loadAdmin() { loadConfig(); loadLog(); loadErrors(); loadGhStatus(); }
   function loadJunta() { loadPeople(); loadCrests(); loadOrders(); loadUsage(); loadInvitations(); loadFeedback(); }
   function loadPeople() {
     $("a-req").innerHTML = $("a-ed").innerHTML = '<div class="empty">Carregant…</div>';
+    fsList("preaprovats").then(function (l) { preList = l; renderPre(); }, function () { preList = []; renderPre(); });   // ✅ 01.69.01 (empty without the rule)
     Promise.all([fsList("requests"), fsList("editors")]).then(function (r) {
       requests = r[0].sort(function (a, b) { return String(a.d.created || "") < String(b.d.created || "") ? -1 : 1; });
       editorsList = r[1].sort(function (a, b) { return H.normName(a.d.nom) < H.normName(b.d.nom) ? -1 : 1; });
       edState = {};
-      requests.forEach(function (q) { edState["r:" + q.id] = { role: "entrenador", teams: [] }; });
-      editorsList.forEach(function (e) { edState["e:" + e.id] = { role: e.d.role, teams: (e.d.teams || []).map(Number) }; });
+      requests.forEach(function (q) { edState["r:" + q.id] = { role: "entrenador", teams: [], nom: String(q.d.nom || "") }; });
+      editorsList.forEach(function (e) { edState["e:" + e.id] = { role: e.d.role, teams: (e.d.teams || []).map(Number), nom: String(e.d.nom || "") }; });
       renderPeople();
     }).catch(function (e) { $("a-req").innerHTML = $("a-ed").innerHTML = '<div class="msg err">' + esc(errOf(e)) + "</div>"; });
   }
   function roleTeamsEditor(key, disabled) {
     var st = edState[key], opts = H.roleOptions(S.me);
     if (opts.indexOf(st.role) < 0) opts = opts.concat([st.role]);
-    var html = '<div class="two" style="margin-top:6px"><div><label class="f" for="role-' + esc(key) + '">Rol</label><select id="role-' + esc(key) + '" data-role="' + esc(key) + '"' + (disabled ? " disabled" : "") + ">" +
+    // ✏️ the name can be corrected (a typo when adding the editor, or in the request)
+    var html = disabled ? "" : '<label class="f" for="nom-' + esc(key) + '" style="margin-top:6px">Nom i cognom</label>' +
+      '<input id="nom-' + esc(key) + '" data-nom="' + esc(key) + '" maxlength="60" value="' + esc(st.nom) + '">';
+    html += '<div class="two" style="margin-top:6px"><div><label class="f" for="role-' + esc(key) + '">Rol</label><select id="role-' + esc(key) + '" data-role="' + esc(key) + '"' + (disabled ? " disabled" : "") + ">" +
       opts.map(function (r) { return '<option value="' + esc(r) + '"' + (r === st.role ? " selected" : "") + ">" + esc(ROLES[r] || r) + "</option>"; }).join("") + "</select></div></div>";
     if (st.role === "entrenador") {
       html += '<div class="f">Equips que entrena</div><div class="chips">' + TEAM_ORDER.map(function (t) {
@@ -2486,7 +2528,9 @@
       if (H.roleOptions(S.me).indexOf(s.role) < 0) throw failure("PERMISSION_DENIED");
       if (s.role === "entrenador" && !s.teams.length) { toast("Tria almenys un equip per a l'entrenador/a.", true); return null; }
       var teams = s.role === "entrenador" ? TEAM_ORDER.filter(function (t) { return s.teams.indexOf(t) >= 0; }) : [];
-      return { nom: String(nom || "").slice(0, 60), email: String(email || ""), role: s.role, teams: teams };
+      var fixed = String(s.nom || "").trim();
+      if (!H.validEditorName(fixed)) { toast("Escriu el nom i cognom (de 2 a 60 caràcters).", true); return null; }
+      return { nom: fixed.slice(0, 60), email: String(email || ""), role: s.role, teams: teams };
     }
     try {
       if (b.hasAttribute("data-rok")) {
@@ -2521,7 +2565,17 @@
     var again = document.getElementById(s.id); if (again) again.focus();
   }
   $("a-req").onclick = $("a-ed").onclick = peopleClick;
+  $("a-pre").onclick = function (ev) {
+    var b = ev.target.closest("button[data-pdel]"); if (!b) return;
+    var x = preList.filter(function (y) { return y.id === b.getAttribute("data-pdel"); })[0];
+    if (!x || !confirm("Vols anul·lar la pre-aprovació de «" + (x.d.nom || "") + "»?")) return;
+    b.disabled = true;
+    fsDelete(x.path, x.d.nom).then(function () { toast("Pre-aprovació anul·lada"); loadPeople(); }, function (e) { b.disabled = false; toast(errOf(e), true); });
+  };
   $("a-req").onchange = $("a-ed").onchange = peopleChange;
+  $("a-req").oninput = $("a-ed").oninput = function (ev) {
+    var t = ev.target; if (t && t.hasAttribute && t.hasAttribute("data-nom")) edState[t.getAttribute("data-nom")].nom = t.value;
+  };
 
   // ---- ＋ Afegeix un editor (board): Firebase account with a provisional password + editors/{uid}, then the welcome e-mail
   // from the club's mailbox (EditorRepository.addEditor + WelcomeMail). The account is created with a separate call:
@@ -2563,12 +2617,13 @@
     if (addEd.role === "entrenador" && !teams.length) { setMsg(msg, "Tria almenys un equip per a l'entrenador/a.", "err"); return; }
     if (editorsList.some(function (x) { return String(x.d.email || "").toLowerCase() === email; })) { setMsg(msg, email + " ja és editor/a.", "err"); return; }
     var pass = H.provisionalPassword(randomBytes(12)), role = addEd.role, created = false;
+    newAcc = null;
     $("ae-go").disabled = true; setMsg(msg, "Creant el compte…");
     // a separate call (postJson): the new account's tokens are not kept, the board member stays signed in
     postJson("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + FIREBASE_KEY, { email: email, password: pass, returnSecureToken: true })
       .then(function (r) {
         if (!r || !r.localId) throw failure("NO_UID");
-        created = true;
+        created = true; newAcc = { uid: r.localId, token: r.idToken || "", name: name };
         return fsReplace("editors/" + r.localId, H.newEditorDoc(name, email, role, teams, nowIso()), null, false);
       })
       .then(function () {
@@ -2579,8 +2634,15 @@
       }, function (e) {
         var code = String((e && (e.code || e.message)) || "");
         if (/EMAIL_EXISTS/.test(code)) {
-          postJson("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=" + FIREBASE_KEY, { requestType: "PASSWORD_RESET", email: email }).catch(function () {});
-          setMsg(msg, email + " ja té un compte. Li hem enviat un correu per posar contrasenya: que entri a la Zona d'editors i en demani l'accés, i l'aprovaràs a Sol·licituds d'accés.", "err");
+          // ✅ app 01.69.01: the account already exists (e.g. access taken away): pre-approve the e-mail; once they sign in
+          // (with the e-mail to choose a password) they are an editor, no request to approve
+          return fsReplace("preaprovats/" + encodeURIComponent(email), { nom: name, email: email, role: role, teams: teams, created: nowIso() }, null, false)
+            .then(function () {
+              postJson("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=" + FIREBASE_KEY, { requestType: "PASSWORD_RESET", email: email }).catch(function () {});
+              $("ae-form").hidden = true; $("ae-open").hidden = false;
+              setMsg(msg, "✅ " + name + " ja tenia compte: l'hem pre-aprovat i li hem enviat un correu per triar contrasenya (des de noreply; pot anar a correu brossa). Quan entri a la Zona d'editors serà editor/a directament, sense sol·licitud.", "ok");
+              loadPeople();
+            }, function (e2) { setMsg(msg, email + " ja té un compte i no s'ha pogut pre-aprovar (" + errOf(e2) + "). Cal publicar la regla «preaprovats» de Firestore.", "err"); });
         } else if (/INVALID_EMAIL/.test(code)) setMsg(msg, "Aquest correu no és vàlid.", "err");
         else if (/OPERATION_NOT_ALLOWED|ADMIN_ONLY_OPERATION/.test(code)) setMsg(msg, "La creació de comptes està desactivada a Firebase (Authentication › Configuració › Accions dels usuaris).", "err");
         else if (created) setMsg(msg, "S'ha creat el compte però no s'ha pogut desar l'accés d'editor (" + errOf(e) + "). Que entri a la Zona d'editors amb la contrasenya provisional " + pass + " i en demani l'accés.", "err");
@@ -2610,6 +2672,19 @@
   }
   $("ae-w-copypass").onclick = function () { if (welcome) copyPlain(welcome.pass, "Contrasenya copiada"); };
   $("ae-w-copy").onclick = function () { if (welcome) copyPlain(welcome.text, "Text copiat"); };
+  var newAcc = null;   // ↩️ the account just created (its own token, ~1 h): to cancel the sign-up
+  $("ae-w-cancel").onclick = function () {
+    var a = newAcc; if (!a || !a.token) { toast("Ja no es pot cancel·lar des d'aquí: treu-li l'accés.", true); return; }
+    if (!confirm("S'esborrarà el compte de «" + a.name + "» i el seu accés d'editor, com si no s'hagués creat. Continuar?")) return;
+    $("ae-w-cancel").disabled = true;
+    fsDelete("editors/" + a.uid, a.name).catch(function () {})
+      .then(function () { return postJson("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + FIREBASE_KEY, { idToken: a.token }); })
+      .then(function () {
+        newAcc = null; welcome = null; $("ae-welcome").hidden = true; $("ae-w-pass").textContent = ""; $("ae-w-text").textContent = "";
+        toast("↩️ Alta de " + a.name + " cancel·lada"); loadPeople();
+      }, function (e) { toast(errOf(e), true); })
+      .then(function () { $("ae-w-cancel").disabled = false; });
+  };
   $("ae-w-done").onclick = function () {
     if (!confirm("Ja li has enviat el correu? La contrasenya provisional no es tornarà a mostrar.")) return;
     welcome = null; $("ae-welcome").hidden = true; $("ae-w-pass").textContent = ""; $("ae-w-text").textContent = ""; $("ae-w-mail").setAttribute("href", "#");
