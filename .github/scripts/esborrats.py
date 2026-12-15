@@ -7,7 +7,8 @@ GitHub to run this workflow. For each pending one this script deletes, with a se
   - the Firebase Authentication account (and the accounts of the same person's linked devices),
   - its Firestore data: editor access, access request, pre-approval, cameras / DJ, games, memberships in every team
     (also the linked devices'), call-up answers, health data, poll votes, forms of the phone, proposed photos…
-then marks the request "fet" (or "error") with a short summary. Kept, as with «Esborra les meves dades»: the kit orders
+then marks the request "fet" (or "error") with a short summary, and puts «(persona esborrada)» in place of the person's
+name in the action log (registre, append-only for the app) and in the request itself (also for requests already done). Kept, as with «Esborra les meves dades»: the kit orders
 and the notes of a hall. Requests done more than 30 days ago are removed.
 
 Environment: ESBORRA_SA_JSON = the JSON key of a service account with the roles «Firebase Authentication Admin» and
@@ -16,6 +17,7 @@ Environment: ESBORRA_SA_JSON = the JSON key of a service account with the roles 
 import datetime
 import json
 import os
+import re
 import sys
 import time
 
@@ -29,6 +31,7 @@ PREFIX = "projects/%s/databases/(default)/documents/" % PROJECT
 IDT = "https://identitytoolkit.googleapis.com/v1/projects/%s" % PROJECT
 SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
 KEEP_DAYS = 30
+ERASED = "(persona esborrada)"
 
 # documents named after the uid (MyDataLogic.ownDocs + the editors' own ones)
 OWN = ["editors", "requests", "cameres", "djs", "installs", "jocs", "repte", "salts", "agrada", "socis", "webpush", "claus", "jocs_amagats"]
@@ -85,6 +88,17 @@ class Api(object):
                 q["pageToken"] = token
             r = self.call("GET", BASE + "/" + path + "?" + "&".join("%s=%s" % (k, v) for k, v in q.items()), ok=(200, 404))
             out += [d["name"].rsplit("/", 1)[1] for d in r.get("documents", [])]
+            token = r.get("nextPageToken")
+            if not token:
+                return out
+
+    def list_docs(self, path):
+        """Every document of a collection with its fields: [(path, {field: string value})]."""
+        out, token = [], None
+        while True:
+            r = self.call("GET", BASE + "/" + path + "?pageSize=300" + ("&pageToken=" + token if token else ""), ok=(200, 404))
+            for d in r.get("documents", []):
+                out.append((d["name"][len(PREFIX):], {k: v.get("stringValue") for k, v in d.get("fields", {}).items()}))
             token = r.get("nextPageToken")
             if not token:
                 return out
@@ -162,6 +176,50 @@ def erase(api, uid):
     return n
 
 
+def _close(a, b):
+    """The same word, or one letter changed, added or missing (a typo in a name: «Niibe» / «Niobe»)."""
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > 1 or min(len(a), len(b)) < 4:
+        return False
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1
+    if len(a) > len(b):
+        a, b = b, a
+    return any(b[:i] + b[i + 1:] == a for i in range(len(b)))
+
+
+def anonymized(text, name):
+    """[text] with the span naming [name] replaced by ERASED, or None. A name of several words needs two of them
+    (each may carry a typo) so that one surname alone never hides somebody else."""
+    words = [w for w in re.findall(r"\w+", (name or "").lower(), re.UNICODE) if len(w) >= 3]
+    if not words or not text:
+        return None
+    found = [(m, w) for m in re.finditer(r"\w+", text, re.UNICODE) for w in words if _close(m.group(0).lower(), w)]
+    if len(set(w for _, w in found)) < min(2, len(words)):
+        return None
+    start, end = min(m.start() for m, _ in found), max(m.end() for m, _ in found)
+    return text[:start] + ERASED + text[end:]
+
+
+def forget_name(api, uid, name, log_docs):
+    """Out of the action log and the request: the name of an erased person. Returns the log entries changed."""
+    n = 0
+    for path, f in log_docs:
+        change = {}
+        t = anonymized(f.get("titol"), name)
+        if t is not None and t != f.get("titol"):
+            change["titol"] = t
+        if f.get("autor") == uid or anonymized(f.get("nom"), name) is not None:
+            change["nom"] = ERASED
+        if change:
+            api.patch(path, change)
+            f.update(change)
+            n += 1
+    api.patch("esborrats/" + uid, {"nom": ERASED})
+    return n
+
+
 def accounts_summary(api):
     """A-5 / A-6: the editors' last sign-in and the e-mail accounts with nothing (no access, request, pre-approval or service)."""
     users = api.users()
@@ -195,6 +253,16 @@ def main():
         except Exception as e:   # noqa: the next request goes on
             api.patch(path, {"estat": "error", "resum": str(e)[:300]})
             log("ERROR amb %s…: %s" % (uid[:6], e))
+    # the erased person's name out of the action log and the request (also the requests done before this step)
+    try:
+        todo = [(p.rsplit("/", 1)[1], f.get("nom")) for p, f in api.list_docs("esborrats")
+                if f.get("estat") == "fet" and f.get("nom") and f.get("nom") != ERASED]
+        if todo:
+            entries = api.list_docs("registre")
+            for uid, name in todo:
+                log("Nom tret del registre de %s…: %d entrades" % (uid[:6], forget_name(api, uid, name, entries)))
+    except Exception as e:   # noqa: not essential, tried again next time
+        log("No s'ha pogut treure el nom del registre: %s" % e)
     # A-4: close every session of an editor
     for path in api.query_eq("", "tancasessions", "estat", "pendent"):
         uid = path.rsplit("/", 1)[1]
