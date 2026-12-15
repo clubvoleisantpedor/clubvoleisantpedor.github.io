@@ -465,6 +465,17 @@
         <h2>👪 Jugadors/es i famílies</h2>
         <p class="muted small">Els mòbils demanen entrar a un equip des de l'app; aquí les aproves o les treus. Només els aprovats veuen els avisos 🔒 de l'equip.</p>
         <div class="chips" id="m-teams" role="group" aria-label="Equip"></div>
+        <!-- app 01.70.02: search, filters, a reason for the person, approve all, join repeated ones -->
+        <label class="f" for="m-q">Cerca per nom</label>
+        <input id="m-q" type="search" maxlength="40" placeholder="Nom o nom del fill/a">
+        <div class="chips" id="m-filters" role="group" aria-label="Filtre">
+          <button type="button" class="chip" data-mf="all" aria-pressed="true">Tots</button>
+          <button type="button" class="chip" data-mf="pending" aria-pressed="false">⏳ Pendents</button>
+          <button type="button" class="chip" data-mf="nosquad" aria-pressed="false">📋 Sense plantilla</button>
+        </div>
+        <label class="f" for="m-reason">Motiu en treure o rebutjar (opcional; ho veurà la persona a l'app)</label>
+        <input id="m-reason" type="text" maxlength="200">
+        <div id="m-bulk" class="row" style="margin-top:8px"></div>
         <div id="m-list" style="margin-top:12px"><div class="empty">Carregant…</div></div>
       </section>
       <section id="sq-sec" hidden>
@@ -2037,7 +2048,8 @@
       $("tab-coach").hidden = !coach;
       Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"), function (b) {
         var go = b.getAttribute("data-go");
-        if (["avisos", "contingut", "galeria", "membres"].indexOf(go) >= 0) b.hidden = coach;
+        // 📷 app 01.69.03: the coaches publish their teams' albums too (the rules and the album form limit them to their teams)
+        if (["avisos", "contingut", "membres"].indexOf(go) >= 0) b.hidden = coach;
       });
       placeCoachTools(coach);
       screen("app"); showTab(coach ? "entrenador" : "avisos");
@@ -2401,9 +2413,24 @@
     if (list === null || list === undefined) { box.innerHTML = '<div class="msg err">No s\'ha pogut carregar aquest equip.</div>'; return; }
     if (!list.length) { box.innerHTML = '<div class="empty">Ningú no ha demanat entrar a ' + esc(teamName(curTeam)) + " encara.</div>"; return; }
     var groups = H.groupMembers(list);
+    // app 01.70.02 (U-2): search (name or children's names, no accents) and filter
+    var q = H.normName($("m-q").value || "");
+    groups = groups.filter(function (g) {
+      var hit = !q || H.normName(g.nom || "").indexOf(q) >= 0 || g.jugadors.some(function (n) { return H.normName(n).indexOf(q) >= 0; });
+      var f = mFilter === "pending" ? g.estat !== "aprovat" : mFilter === "nosquad" ? (g.estat === "aprovat" && !g.jugadors.length) : true;
+      return hit && f;
+    });
     shownGroups = groups;
     var dup = H.duplicates(groups);
     var sorted = H.sortMembers(groups);
+    // U-3 approve all · U-6 old requests · U-4 join repeated names
+    var pend = groups.filter(function (g) { return g.estat !== "aprovat"; });
+    var old = pend.filter(function (g) { return daysAgo(g.created) >= 7; }), stale = pend.filter(function (g) { return daysAgo(g.created) >= 60; });
+    var dupNames = Object.keys(dup).filter(function (k) { return dup[k]; });
+    $("m-bulk").innerHTML = (old.length ? '<p class="msg err" style="width:100%">⏳ ' + old.length + " sol·licituds porten més de 7 dies esperant</p>" : "") +
+      (pend.length > 1 ? '<button class="btn primary small" type="button" id="m-okall">✅ Aprova les ' + pend.length + " pendents</button>" : "") +
+      (stale.length ? '<button class="btn ghost small" type="button" id="m-stale">🧹 Treu les de més de 60 dies (' + stale.length + ")</button>" : "") +
+      dupNames.map(function (k) { return '<button class="btn ghost small" type="button" data-mjoin="' + esc(k) + '">🔗 Uneix: ' + esc(k) + "</button>"; }).join("");
     var html = "", lastPending = null;
     sorted.forEach(function (g) {
       var ok = g.estat === "aprovat", n = g.docs.length;
@@ -2414,7 +2441,8 @@
         (n > 1 ? ' <span class="tag" title="La mateixa persona amb l\'app i el web, o amb més d\'un mòbil">📱💻 ' + n + " dispositius</span>" : "") +
         (dup[H.normName(g.nom)] ? ' <span class="tag warn" title="Hi ha dues entrades amb aquest nom">Possible duplicat</span>' : "") + "</h4>" +
         '<div class="meta">' + (g.rol === "familia" ? "Família" : "Jugador/a") + jug +
-        (g.created ? " · demanat el " + esc(fmtStamp(g.created)) : "") + (ok && g.aprovatPer ? " · aprovat per " + esc(g.aprovatPer) : "") + "</div>" +
+        (g.created ? " · demanat el " + esc(fmtStamp(g.created)) : "") + (ok && g.aprovatPer ? " · aprovat per " + esc(g.aprovatPer) : "") +
+        (!ok && g.created ? ' · <span class="' + (daysAgo(g.created) >= 7 ? "tag warn" : "") + '">fa ' + daysAgo(g.created) + " dies</span>" : "") + "</div>" +
         '<div class="row" style="margin-top:8px">' +
         (ok ? '<button class="btn danger small" type="button" data-mrem="' + idx + '">Treu</button>'
             : '<button class="btn primary small" type="button" data-mok="' + idx + '">Aprova</button><button class="btn danger small" type="button" data-mno="' + idx + '">Rebutja</button>') +
@@ -2422,6 +2450,47 @@
     });
     box.innerHTML = html;
   }
+  // ---- app 01.70.02 user management on the web
+  var mFilter = "all";
+  function daysAgo(iso) { var t = Date.parse(String(iso || "").slice(0, 10)); return isNaN(t) ? 0 : Math.max(0, Math.floor((Date.now() - t) / 86400000)); }
+  /** U-5 the reason the person will see (motius/{uid}_{team}), when written. */
+  function saveReason(g) {
+    var r = String($("m-reason").value || "").trim().slice(0, 200);
+    if (!r) return Promise.resolve();
+    var uid = g.key, team = curTeam;
+    return fsReplace("motius/" + uid + "_" + team, { uid: uid, equip: team, motiu: r, autor: H.editorName(S.me), created: nowIso() }, null, false)
+      .then(function () { $("m-reason").value = ""; }, function () {});
+  }
+  $("m-q").oninput = function () { renderMembers(); };
+  $("m-filters").onclick = function (ev) {
+    var b = ev.target.closest("button[data-mf]"); if (!b) return;
+    mFilter = b.getAttribute("data-mf");
+    Array.prototype.forEach.call(document.querySelectorAll("#m-filters [data-mf]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    renderMembers();
+  };
+  $("m-bulk").onclick = function (ev) {
+    var b = ev.target.closest("button"); if (!b) return;
+    var p, pend = shownGroups.filter(function (g) { return g.estat !== "aprovat"; });
+    function flat(gs) { return gs.reduce(function (a, g) { return a.concat(g.docs); }, []); }
+    if (b.id === "m-okall") {
+      if (!confirm("Aprovar les " + pend.length + " sol·licituds pendents que es veuen?")) return;
+      p = Promise.all(pend.reduce(function (a, g) { return a.concat(g.pending); }, []).map(function (m) {
+        return fsMasked(m.path, { estat: "aprovat", aprovatPer: H.editorName(S.me) }, m.d.nom); })).then(function () { toast("Aprovades"); });
+    } else if (b.id === "m-stale") {
+      var stale = pend.filter(function (g) { return daysAgo(g.created) >= 60; });
+      if (!confirm("Treure les " + stale.length + " sol·licituds de més de 60 dies?")) return;
+      p = Promise.all(flat(stale).map(function (m) { return fsDelete(m.path, m.d.nom); })).then(function () { toast("Fet"); });
+    } else if (b.hasAttribute("data-mjoin")) {
+      var k = b.getAttribute("data-mjoin");
+      var same = shownGroups.filter(function (g) { return H.normName(g.nom) === k; }).sort(function (x, y) { return String(x.created) < String(y.created) ? -1 : 1; });
+      if (same.length < 2 || !confirm("Unir els " + same.length + " registres de «" + same[0].nom + "» en una sola persona?")) return;
+      var main = same[0].key;
+      p = Promise.all(flat(same.slice(1)).filter(function (m) { return m.id !== main; }).map(function (m) {
+        return fsMasked(m.path, { enllac: main }, m.d.nom); })).then(function () { toast("🔗 Registres units"); });
+    } else return;
+    b.disabled = true;
+    p.then(loadMembers, function (e) { b.disabled = false; toast(errOf(e), true); });
+  };
   $("m-teams").onclick = function (ev) {
     var b = ev.target.closest("button[data-mt]"); if (!b) return;
     curTeam = +b.getAttribute("data-mt"); renderMembers();
@@ -2438,11 +2507,11 @@
         toast((g.nom || "") + " aprovat/da"); });
     } else if (b.hasAttribute("data-mno")) {
       g = shownGroups[+b.getAttribute("data-mno")]; if (!g || !confirm("Vols rebutjar la sol·licitud de «" + (g.nom || "") + "»?")) return;
-      p = all(g.docs, function (m) { return fsDelete(m.path, m.d.nom); }).then(function () { toast("Sol·licitud rebutjada"); });
+      p = saveReason(g).then(function () { return all(g.docs, function (m) { return fsDelete(m.path, m.d.nom); }); }).then(function () { toast("Sol·licitud rebutjada"); });
     } else if (b.hasAttribute("data-mrem")) {
       g = shownGroups[+b.getAttribute("data-mrem")]; if (!g || !confirm("Vols treure «" + (g.nom || "") + "» de " + teamName(curTeam) + "?" +
         (g.docs.length > 1 ? " (" + g.docs.length + " dispositius)" : "") + " Deixarà de veure els avisos de l'equip.")) return;
-      p = all(g.docs, function (m) { return fsDelete(m.path, m.d.nom); }).then(function () { toast("Tret/a de l'equip"); });
+      p = saveReason(g).then(function () { return all(g.docs, function (m) { return fsDelete(m.path, m.d.nom); }); }).then(function () { toast("Tret/a de l'equip"); });
     } else return;
     b.disabled = true;
     p.then(loadMembers, function (e) { b.disabled = false; toast(errOf(e), true); });
@@ -2471,7 +2540,8 @@
       editorsList = r[1].sort(function (a, b) { return H.normName(a.d.nom) < H.normName(b.d.nom) ? -1 : 1; });
       edState = {};
       requests.forEach(function (q) { edState["r:" + q.id] = { role: "entrenador", teams: [], nom: String(q.d.nom || "") }; });
-      editorsList.forEach(function (e) { edState["e:" + e.id] = { role: e.d.role, teams: (e.d.teams || []).map(Number), nom: String(e.d.nom || "") }; });
+      editorsList.forEach(function (e) { edState["e:" + e.id] = { role: e.d.role, teams: (e.d.teams || []).map(Number), nom: String(e.d.nom || ""),
+        fins: Number(e.d.finsMs || 0) || 0, suspes: e.d.suspes === true }; });
       renderPeople();
     }).catch(function (e) { $("a-req").innerHTML = $("a-ed").innerHTML = '<div class="msg err">' + esc(errOf(e)) + "</div>"; });
   }
@@ -2488,6 +2558,14 @@
         return '<button type="button" class="chip" data-k="' + esc(key) + '" data-et="' + t + '" aria-pressed="' + (st.teams.indexOf(t) >= 0) + '"' + (disabled ? " disabled" : "") + ">" + esc(teamName(t)) + "</button>";
       }).join("") + "</div>";
     } else html += '<p class="muted small">La junta i els administradors poden publicar per a tots els equips.</p>';
+    // app 01.70.02 (A-1, A-3): temporary access and suspension of an existing editor
+    if (key.indexOf("e:") === 0 && !disabled) {
+      var now = Date.now(), f = st.fins || 0;
+      html += '<div class="two" style="margin-top:6px"><div><label class="f" for="fins-' + esc(key) + '">⏰ Accés</label><select id="fins-' + esc(key) + '" data-fins="' + esc(key) + '">' +
+        [[0, "Sense límit"], [7, "7 dies"], [30, "30 dies"], [90, "90 dies"]].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + "</option>"; }).join("") +
+        (f ? '<option value="keep" selected>' + (f > now ? "Fins al " : "⌛ Caducat el ") + esc(new Date(f).toLocaleDateString("ca-ES")) + "</option>" : "") + "</select></div>" +
+        '<div><label class="f"><input type="checkbox" data-sus="' + esc(key) + '"' + (st.suspes ? " checked" : "") + "> ⏸️ Suspès</label></div></div>";
+    }
     return html;
   }
   function renderPeople() {
@@ -2504,7 +2582,9 @@
         provisionalLine(e.d.provisional) + roleTeamsEditor(key, locked) +
         (self ? '<p class="muted small">No pots canviar el teu propi accés.</p>' : locked ? '<p class="muted small">Només un administrador pot canviar un altre administrador.</p>' :
           '<div class="row" style="margin-top:10px"><button class="btn primary small" type="button" data-esave="' + esc(e.id) + '">Desa</button>' +
-          '<button class="btn danger small" type="button" data-edel="' + esc(e.id) + '">Treu l\'accés</button></div>') + "</div>";
+          '<button class="btn danger small" type="button" data-edel="' + esc(e.id) + '">Treu l\'accés</button>' +
+          (H.isAdmin(S.me) ? '<button class="btn ghost small" type="button" data-ess="' + esc(e.id) + '">📱 Tanca les sessions</button>' +
+            '<button class="btn danger small" type="button" data-eer="' + esc(e.id) + '">🗑️ Esborra del tot</button>' : "") + "</div>") + "</div>";
     }).join("") : '<div class="empty">Cap editor.</div>';
   }
   /** «🔑 Encara amb la contrasenya provisional · fa N dies» (red from NewEditor.PROVISIONAL_DAYS on) */
@@ -2549,8 +2629,22 @@
         var e = editorsList.filter(function (x) { return x.id === id; })[0]; if (!e || (e.d.role === "admin" && !H.isAdmin(S.me))) return;
         profile = profileFor("e:" + id, e.d.nom, e.d.email); if (!profile) return;
         // app 01.70.02: keep what the app manages (provisional password, temporary access, suspension, season review)
-        var keep = {}; ["provisional", "finsMs", "suspes", "revisat"].forEach(function (k) { if (e.raw[k]) keep[k] = e.raw[k]; });
+        var keep = {}; ["provisional", "revisat"].forEach(function (k) { if (e.raw[k]) keep[k] = e.raw[k]; });
+        var st2 = edState["e:" + id];
+        if (st2.fins) profile.finsMs = st2.fins;
+        if (st2.suspes) profile.suspes = true;
         p = fsReplace(e.path, profile, keep, true).then(function () { toast("Canvis desats"); });
+      } else if (b.hasAttribute("data-ess") || b.hasAttribute("data-eer")) {
+        // app 01.70.02 (A-4) close the sessions · 🗑️ delete completely: the GitHub workflow «Esborrar comptes» does it
+        var erase = b.hasAttribute("data-eer");
+        id = b.getAttribute(erase ? "data-eer" : "data-ess"); if (id === S.uid || !H.isAdmin(S.me)) return;
+        var y = editorsList.filter(function (z) { return z.id === id; })[0]; if (!y) return;
+        if (erase && prompt("S'esborrarà el compte de «" + (y.d.nom || "") + "» i totes les seves dades. No es pot desfer. Escriu el nom per confirmar:") !== String(y.d.nom || "")) return;
+        if (!erase && !confirm("Tancar totes les sessions de «" + (y.d.nom || "") + "»? Haurà de tornar a entrar.")) return;
+        var docData = erase ? { nom: String(y.d.nom || "").slice(0, 60), tipus: "editor", autor: S.uid, created: nowIso(), estat: "pendent" }
+                            : { nom: String(y.d.nom || "").slice(0, 60), autor: S.uid, created: nowIso(), estat: "pendent" };
+        p = fsReplace((erase ? "esborrats/" : "tancasessions/") + id, docData, null, false).then(function () {
+          runErase(); toast(erase ? "🗑️ S'està esborrant (un minut)" : "📱 Tancant les sessions (en una hora com a molt)"); });
       } else if (b.hasAttribute("data-edel")) {
         id = b.getAttribute("data-edel"); if (id === S.uid) return;
         var x = editorsList.filter(function (y) { return y.id === id; })[0];
@@ -2561,8 +2655,22 @@
     b.disabled = true;
     p.then(loadPeople, function (err) { b.disabled = false; toast(errOf(err), true); });
   }
+  /** the «Esborrar comptes» workflow, now (with the club's GitHub token) */
+  function runErase() {
+    (ghToken ? Promise.resolve(ghToken) : fsGet("privat/github").then(function (d) { return d && d.d && validGhToken(d.d.token) ? (ghToken = d.d.token) : null; }, function () { return null; }))
+      .then(function (t) {
+        if (t) fetch(GH_DISPATCH.replace("webpush.yml", "esborrats.yml"), { method: "POST", headers: { Authorization: "Bearer " + t, Accept: "application/vnd.github+json",
+          "Content-Type": "application/json" }, body: JSON.stringify({ ref: "main" }) }).catch(function () {});
+      });
+  }
   function peopleChange(ev) {
-    var s = ev.target; if (!s.hasAttribute || !s.hasAttribute("data-role")) return;
+    var s = ev.target;
+    if (s.hasAttribute && s.hasAttribute("data-fins")) {
+      var v = s.value, st = edState[s.getAttribute("data-fins")];
+      if (v !== "keep") st.fins = +v ? Date.now() + (+v) * 86400000 : 0;
+      return;
+    }
+    if (s.hasAttribute && s.hasAttribute("data-sus")) { edState[s.getAttribute("data-sus")].suspes = s.checked; return; } if (!s.hasAttribute || !s.hasAttribute("data-role")) return;
     edState[s.getAttribute("data-role")].role = s.value; renderPeople();
     var again = document.getElementById(s.id); if (again) again.focus();
   }

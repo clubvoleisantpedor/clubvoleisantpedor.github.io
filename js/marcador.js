@@ -443,9 +443,14 @@
   // 📱 01.62.02 a phone on its side: only the scoreboard (no header nor tabs) while a match is on
   function scoring(on) { document.body.classList.toggle("sc-on", !!on); }
   window.addEventListener("hashchange", function () { if (!/^#marcador/.test(location.hash)) scoring(false); });
+  var y2014Board = {};
   function board(el) {
+    board.y2014 = y2014Board;
     scoring(true);
     var m = M.m, s = SC.state(m), R = s.R;
+    // 🕗 20-14, the club's year (app 01.68.04, E-4): once per set
+    var k2014 = m.id + ":" + s.n + ":" + s.h + "-" + s.a;
+    if (!s.done && ((s.h === 20 && s.a === 14) || (s.h === 14 && s.a === 20)) && !board.y2014[k2014]) { board.y2014[k2014] = 1; VSP.toast(T("sc.y2014"), 4000); }
     function side(k) {
       var H = k === "H", serving = !s.done && s.server === k;
       var tag = s.matchPoint(k) ? T("sc.match_point") : s.setPoint(k) ? T("sc.set_point") : "";

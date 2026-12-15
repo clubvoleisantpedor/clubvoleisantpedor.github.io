@@ -244,6 +244,7 @@
     "sc.sets": ["Sets", "Sets", "Sets"],
     "sc.serving": ["Serveix", "Saca", "Serving"],
     "sc.set_point": ["PUNT DE SET", "PUNTO DE SET", "SET POINT"],
+    "sc.y2014": ["🕗 20-14, com l’any del club!", "🕗 ¡20-14, como el año del club!", "🕗 20-14, the year the club was founded!"],
     "sc.match_point": ["PUNT DE PARTIT", "PUNTO DE PARTIDO", "MATCH POINT"],
     "sc.timeout": ["Temps mort", "Tiempo muerto", "Time-out"],
     "sc.sub": ["Canvi", "Cambio", "Sub"],
