@@ -30,7 +30,9 @@
     var peus = {};   // 💬 vsp-v97 (app 01.72.04) captions of the photos still in the album
     photos.forEach(function (id) { var c = String((meta.peus || {})[id] || "").trim(); if (c) peus[id] = c.slice(0, 140); });
     return { titol: String(meta.titol || "").trim().slice(0, 80), data: String(meta.data || "").trim(), equips: (meta.equips || []).map(Number),
-      fotos: photos.slice(), portada: photos[0] || "", carpeta: VSP.phFolder(meta.carpeta), autor: uid, autorNom: String(name || "").slice(0, 60), created: now, peus: peus };
+      fotos: photos.slice(), portada: photos[0] || "", carpeta: VSP.phFolder(meta.carpeta), autor: uid, autorNom: String(name || "").slice(0, 60), created: now, peus: peus,
+      // 🔁 / 📷 vsp-v99 (app 01.73.01): hashes of the photos (repeated ones) and the match of the album, kept as they were
+      hashes: window.VSPHash ? VSPHash.keep(meta.hashes || {}, photos) : {}, partit: String(meta.partit || "") };
   };
 
   // ---- is this browser a photographer? (once a day, and when the page opens)
@@ -75,14 +77,19 @@
       while (VSP.phB64Bytes(jpeg) > PHOTO.MAX_BYTES && q > 40) { q -= 10; jpeg = jpegOf(bmp, d[0], d[1], q / 100); }
       if (!jpeg || VSP.phB64Bytes(jpeg) > PHOTO.MAX_BYTES) return null;
       var td = VSP.phScale(d[0], d[1], PHOTO.THUMB_SIDE), thumb = jpegOf(bmp, td[0], td[1], 0.7);
+      var hash = window.VSPHash ? VSPHash.ofSource(bmp, td[0], td[1]) : null;
       if (bmp.close) bmp.close();
-      return { jpeg: jpeg, thumb: thumb, w: d[0], h: d[1] };
+      return { jpeg: jpeg, thumb: thumb, w: d[0], h: d[1], hash: hash };
     }).catch(function () { return null; });
   }
   function series(items, fn) { return items.reduce(function (p, x, i) { return p.then(function () { return fn(x, i); }); }, Promise.resolve()); }
   function today() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  // 📉 vsp-v99: each thumbnail is read once per visit (the form is drawn again on every tap: it read them all again)
+  var thumbMem = {};
   function thumbInto(img, id) {
-    VSP.fs.get("fotos/" + encodeURIComponent(id), "?mask.fieldPaths=thumb").then(function (d) { if (d && d.thumb) img.src = "data:image/jpeg;base64," + d.thumb; }, function () {});
+    if (thumbMem[id]) { thumbMem[id].then(function (src) { if (src) img.src = src; }); return; }
+    thumbMem[id] = VSP.fs.get("fotos/" + encodeURIComponent(id), "?mask.fieldPaths=thumb").then(function (d) { return d && d.thumb ? "data:image/jpeg;base64," + d.thumb : null; }, function () { delete thumbMem[id]; return null; });
+    thumbMem[id].then(function (src) { if (src) img.src = src; });
   }
 
   // ---- 📸 the page: my albums and the album form
@@ -100,7 +107,8 @@
     }
     function bump() { VSP.fs.set("canvis/contingut", { t: Date.now(), autor: VSP.uid() }).catch(function () {}); }
     function docOf(a, ids, peus, carpeta) {
-      return VSP.phAlbumDoc({ titol: a.titol, data: a.data, equips: a.equips || [], carpeta: carpeta === undefined ? a.carpeta : carpeta, peus: peus || a.peus || {} },
+      return VSP.phAlbumDoc({ titol: a.titol, data: a.data, equips: a.equips || [], carpeta: carpeta === undefined ? a.carpeta : carpeta, peus: peus || a.peus || {},
+        hashes: a.hashes || {}, partit: a.partit || "" },
         ids, VSP.uid(), cached().nom || "", new Date().toISOString());
     }
     /** M4: [from] becomes [to] in every album of mine (a folder and what is inside it). */
@@ -117,6 +125,7 @@
       var uid = VSP.uid(), tMeta = target || { titol: title, data: from.data, equips: from.equips || [], carpeta: from.carpeta || "", peus: {} };
       var tIds = target ? (target.fotos || []).slice() : [], tCaps = Object.assign({}, (target && target.peus) || {}), tid = target ? target.id : null;
       var fCaps = from.peus || {}, moved = [];
+      var fH = from.hashes || {}; tMeta = Object.assign({}, tMeta, { hashes: Object.assign({}, tMeta.hashes || {}) });
       function saveT() {
         var d = docOf(tMeta, tIds, tCaps);
         return tid ? VSP.fs.set("albums/" + tid, d) : VSP.fs.add("albums", d).then(function (n) { tid = n; });
@@ -126,7 +135,7 @@
           msg = T("ph.moving", k + 1, ids.length); draw();
           return VSP.fs.get("fotos/" + encodeURIComponent(id)).then(function (p) {
             return VSP.fs.add("fotos", { album: tid, equips: (tMeta.equips || []).map(Number), jpeg: p.jpeg, thumb: p.thumb, w: p.w, h: p.h, autor: uid });
-          }).then(function (nid) { tIds.push(nid); if (fCaps[id]) tCaps[nid] = fCaps[id]; moved.push(id); return saveT(); });
+          }).then(function (nid) { tIds.push(nid); if (fCaps[id]) tCaps[nid] = fCaps[id]; if (fH[id]) tMeta.hashes[nid] = fH[id]; moved.push(id); return saveT(); });
         });
       }).then(function () {
         var left = (from.fotos || []).filter(function (id) { return moved.indexOf(id) < 0; });
@@ -177,7 +186,21 @@
         keep: a ? (a.fotos || []).slice() : [], removed: [], add: [], reading: 0, sel: [], peus: Object.assign({}, (a && a.peus) || {}) };
       draw();
     }
+    /** 🔁 the new photos that look already uploaded (in my albums) or picked twice: {index: album title or ""}. */
+    function repeatedNow() {
+      if (!window.VSPHash || !form || !form.add.length) return {};
+      return VSPHash.repeated(form.add.map(function (ph) { return ph.hash || null; }), VSPHash.known((mine || []).concat(editing ? [editing] : [])));
+    }
+    function dupNote(rep) {
+      var keys = Object.keys(rep); if (!keys.length) return "";
+      var where = keys.map(function (k) { return rep[k]; }).filter(function (t, i, a) { return t && a.indexOf(t) === i; }).slice(0, 3);
+      return '<div class="card" role="status" style="border-left:4px solid #e65100;margin:6px 0"><b>⚠️ ' + esc(T(keys.length === 1 ? "ph.dup_one" : "ph.dup_n", keys.length)) + "</b>" +
+        where.map(function (t) { return '<br><span class="meta">• ' + esc(T("ph.dup_in", t)) + "</span>"; }).join("") +
+        (keys.some(function (k) { return rep[k] === ""; }) ? '<br><span class="meta">• ' + esc(T("ph.dup_twice")) + "</span>" : "") +
+        '<br><button type="button" class="btn ghost small" id="pf-dup-x">' + esc(T("ph.dup_remove")) + "</button></div>";
+    }
     function drawForm() {
+      var rep = repeatedNow();
       el.innerHTML = '<section><h2>' + esc(T(editing ? "ph.edit" : "ph.new")) + '</h2><div class="form">' +
         "<label>" + esc(T("ph.f_title")) + '<input id="pf-t" maxlength="80" value="' + esc(form.titol) + '"></label>' +
         "<label>" + esc(T("ph.f_date")) + '<input id="pf-d" type="date" value="' + esc(form.data) + '"></label>' +
@@ -200,8 +223,8 @@
             '<div class="row"><button type="button" class="btn primary small" id="pf-mv-go">📦 ' + esc(T("ph.mv_go")) + '</button><button type="button" class="btn ghost small" id="pf-mv-x">' + esc(T("common.cancel")) + "</button></div></div>" : "") : "") +
         '<label class="btn ghost small" style="margin-top:10px;display:inline-block">📷 ' + esc(T("ph.f_add")) + '<input type="file" id="pf-files" accept="image/*" multiple class="sr"></label>' +
         (form.reading ? '<p class="meta">' + esc(T("ph.reading", form.reading)) + "</p>" : "") +
-        (form.add.length ? '<p class="meta">' + esc(T("ph.f_new", form.add.length)) + '</p><div class="ph-grid">' + form.add.map(function (ph, i) {
-          return '<button type="button" data-pn="' + i + '" aria-label="' + esc(T("ph.f_remove")) + '"><img alt="" width="72" height="72" style="object-fit:cover" src="data:image/jpeg;base64,' + ph.thumb + '"></button>';
+        (form.add.length ? '<p class="meta">' + esc(T("ph.f_new", form.add.length)) + '</p>' + dupNote(rep) + '<div class="ph-grid">' + form.add.map(function (ph, i) {
+          return '<button type="button" data-pn="' + i + '" aria-label="' + esc(T("ph.f_remove")) + '"' + (rep[i] !== undefined ? ' style="outline:3px solid #e65100"' : "") + '><img alt="" width="72" height="72" style="object-fit:cover" src="data:image/jpeg;base64,' + ph.thumb + '"></button>';
         }).join("") + "</div>" : "") +
         (err ? '<p class="err" role="alert">' + esc(err) + "</p>" : "") + (msg ? '<p class="meta" role="status">' + esc(msg) + "</p>" : "") +
         '<div class="row" style="margin-top:12px"><button type="button" class="btn primary" id="pf-go"' + (busy || form.reading ? " disabled" : "") + ">" + esc(T("ph.publish")) + "</button>" +
@@ -237,6 +260,10 @@
         else if (a === "move") moving = true;
         draw();
       };
+      if ($("pf-dup-x")) $("pf-dup-x").onclick = function () {
+        keepFields();
+        form.add = form.add.filter(function (_, i) { return rep[i] === undefined; }); draw();
+      };
       VSP.each("[data-pn]", function (b) { b.onclick = function () { keepFields(); form.add.splice(+b.getAttribute("data-pn"), 1); draw(); }; }, el);
       $("pf-files").onchange = function () {
         keepFields();
@@ -262,7 +289,8 @@
     }
     function publish() {
       if (busy) return;
-      var meta = { titol: form.titol, data: form.data, carpeta: form.carpeta, equips: form.teams.slice(), peus: form.peus };
+      var meta = { titol: form.titol, data: form.data, carpeta: form.carpeta, equips: form.teams.slice(), peus: form.peus,
+        hashes: Object.assign({}, (editing && editing.hashes) || {}), partit: (editing && editing.partit) || "" };
       var keep = form.keep.filter(function (id) { return form.removed.indexOf(id) < 0; }), add = form.add.slice(), removed = form.removed.slice();
       var e = VSP.phCheck(meta, keep.length + add.length);
       if (e) { err = T(e); draw(); return; }
@@ -277,7 +305,7 @@
         return series(add, function (ph, i) {
           msg = T("ph.uploading", i + 1, add.length); draw();
           return VSP.fs.add("fotos", { album: id, equips: meta.equips.map(Number), jpeg: ph.jpeg, thumb: ph.thumb, w: ph.w, h: ph.h, autor: uid })
-            .then(function (pid) { ids.push(pid); return save(); });
+            .then(function (pid) { ids.push(pid); if (ph.hash) meta.hashes[pid] = ph.hash; return save(); });
         });
       }).then(function () {
         return series(removed, function (pid) { return VSP.fs.del("fotos/" + pid).catch(function () {}); });

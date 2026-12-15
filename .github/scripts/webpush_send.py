@@ -2,6 +2,8 @@
 """Sends the club's new notices and call-ups as web push notifications (iPhone / browsers).
 01.60.02: also new polls (club and ★ teams), new documents and the board's reply to a comment sent
 from this browser (comentaris/{uid}_n → webpush/{uid}; only the reply fields are read).
+vsp-v99 (app 01.73.01): also a new gallery album of the subscription's teams or of the whole club (albums/{id}: only
+the title, teams and the list of photo ids are read, never a photo).
 
 Run by .github/workflows/webpush.yml every few minutes. It signs in to Firebase with the club's
 sending-service account (listed in Firestore serveis/{uid}), reads the new public notices
@@ -311,6 +313,31 @@ def plan_extra(state, polls, docs, comments, subs, now_iso):
                  "respostes": [reply_key(c) for c in answered][-KEEP:]}
 
 
+def album_payload(a):
+    n = len(a.get("fotos") or [])
+    return {"title": "📷 Àlbum nou a la galeria", "body": short((a.get("titol") or "") + " · %d fotos" % n),
+            "url": "/#album/fs-" + a["id"], "tag": "alb-" + a["id"]}
+
+
+def plan_albums(state, albums, subs):
+    """vsp-v99: a new album (with photos) of the subscription's ★ teams, or of the whole club. Saving an album again
+    keeps its id, so it is told once. First look only records. Returns (messages, ids)."""
+    out = []
+    with_photos = [a for a in albums if isinstance(a, dict) and a.get("id") and (a.get("fotos") or [])]
+    if "albums" in state:
+        seen = set(state.get("albums") or [])
+        for a in with_photos:
+            if a["id"] in seen:
+                continue
+            teams = [t for t in (a.get("equips") or []) if isinstance(t, int)]
+            p = album_payload(a)
+            for s in subs:
+                if s.get("avisos", True) and relevant(teams, s.get("equips") or []):
+                    out.append((s, p))
+    # albums still without photos are not remembered: they are told when their photos are in
+    return out, [a["id"] for a in with_photos][-KEEP:]
+
+
 # ---------------------------------------------------------------- Firestore REST
 
 def http(method, url, body=None, token=None, form=False):
@@ -474,6 +501,17 @@ def main():
                 extra_state.pop(k, None)
     messages += extra
     new_state.update(extra_state)
+    try:
+        albums = list_masked("albums", ["titol", "equips", "fotos"], token)
+    except Exception as e:
+        print("albums not read (%s)" % type(e).__name__)
+        albums = None
+    if albums is not None:
+        amsgs, aids = plan_albums(state, albums, subs)
+        messages += amsgs
+        new_state["albums"] = aids
+    elif "albums" in state:
+        new_state["albums"] = state["albums"]
     if tours is not None:
         tmsgs, tsigs = plan_tournaments(state, tours, subs, today)
         messages += tmsgs
@@ -599,6 +637,19 @@ def selftest():
     assert [p["tag"] for _, p in m] == ["torh-T1-1", "torh-T1-1"] and sig2 == ["T1=1"], m
     assert plan_tournaments({"tornejos": sig2}, tours, subs, "2026-12-04")[0] == [], "never twice"
     assert plan_tournaments({"tornejos": []}, tours, subs, "2026-12-09")[0] == [], "past tournaments are not told"
+    # 📷 vsp-v99 albums: first look records; a new one with photos to its teams (whole club = all); never twice
+    albs = [{"id": "A1", "titol": "Partit a Manresa", "equips": [3633], "fotos": ["f1", "f2"]},
+            {"id": "A2", "titol": "Sopar", "equips": [], "fotos": ["f3"]},
+            {"id": "A3", "titol": "Buit", "equips": [3629], "fotos": []}]
+    m, ids = plan_albums({}, albs, subs)
+    assert m == [] and ids == ["A1", "A2"], "first look only records"
+    m, ids = plan_albums({"albums": []}, albs, subs)
+    assert sorted((x["id"], p["tag"]) for x, p in m) == [("a", "alb-A1"), ("a", "alb-A2"), ("b", "alb-A1"), ("b", "alb-A2")], m
+    assert album_payload(albs[0]) == {"title": "📷 Àlbum nou a la galeria", "body": "Partit a Manresa · 2 fotos", "url": "/#album/fs-A1", "tag": "alb-A1"}
+    assert plan_albums({"albums": ids}, albs, subs)[0] == [], "never twice"
+    albs[2]["fotos"] = ["f9"]
+    m, _ = plan_albums({"albums": ids}, albs, subs)
+    assert sorted(x["id"] for x, _ in m) == ["b"], "an empty album is told when its photos are in (to its teams)"
     print("selftest OK")
     return 0
 

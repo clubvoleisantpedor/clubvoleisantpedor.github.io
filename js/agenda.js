@@ -407,6 +407,8 @@
     var q = VSP.mapsQuery(m), maps = VSP.directionsUrl(q);
     var res = m.played ? '<div class="bigscore">' + esc(m.hs) + " – " + esc(m.as) + "</div>" : "";
     var carpool = !m.played && !m.homeIsClub && VSP.featureOn("cotxes");
+    // 📷 vsp-v99 (app 01.73.01) the album of this match, if an editor or photographer chose it
+    var alb = (VSP.data.albums || []).filter(function (a) { return String(a.partit || "") === String(m.id) && (a.fotos || []).length; })[0];
     el.innerHTML =
       '<section><div class="meta">' + esc(VSP.pretty(VSP.fmtDate(m.date, true))) + " · " + esc(m.time || VSP.t("ag.time_tbc")) + "</div>" +
       '<h3 class="vs">' + VSP.crest(m.home) + (m.homeIsClub ? "<b>" + esc(VSP.niceTeam(m.home)) + "</b>" : esc(VSP.niceTeam(m.home))) + "<span>–</span>" + VSP.crest(m.away) + (m.homeIsClub ? esc(VSP.niceTeam(m.away)) : "<b>" + esc(VSP.niceTeam(m.away)) + "</b>") + "</h3>" + res +
@@ -416,6 +418,7 @@
       (!m.played ? '<button class="btn ghost small" id="m-ics">' + esc(VSP.t("ag.btn_calendar")) + "</button>" : "") +
       (maps ? '<a class="btn ghost small" href="' + esc(maps) + '" target="_blank" rel="noopener">' + esc(VSP.t("common.directions")) + "</a>" : "") +
       (m.venue && VSP.featureOn("consells") ? '<a class="btn ghost small" href="#pavello/' + esc(VSP.venueKey(m.venue)) + '" data-href="#pavello/' + esc(VSP.venueKey(m.venue)) + '">' + esc(VSP.t("ag.btn_hall")) + "</a>" : "") +
+      (alb ? '<a class="btn ghost small" href="#album/fs-' + esc(alb.id) + '" data-href="#album/fs-' + esc(alb.id) + '">' + esc(VSP.t("gal.photos")) + "</a>" : "") +
       (m.tournament ? "" : '<a class="btn ghost small" href="#rival/' + esc(m.id) + '" data-href="#rival/' + esc(m.id) + '">🛡️ ' + esc(VSP.t("rv.btn")) + "</a>") +
       '<a class="btn ghost small" href="#equip/' + m.team + '" data-href="#equip/' + m.team + '">' + esc(VSP.t("ag.btn_team")) + "</a>" +
       (VSP.scorerFor && VSP.scorerFor(m) ? '<a class="btn ghost small" href="#marcador/' + esc(m.id) + '" data-href="#marcador/' + esc(m.id) + '">' + esc(VSP.t("sc.match_btn")) + "</a>" : "") +

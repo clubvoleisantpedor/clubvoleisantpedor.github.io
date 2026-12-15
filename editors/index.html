@@ -767,6 +767,7 @@
 
 <script src="torpaste.js"></script>
 <script src="../js/escuts.js"></script>
+<script src="../js/phhash.js"></script>
 <script>
 (function () {
   "use strict";
@@ -3179,8 +3180,9 @@
       if (H.b64Bytes(jpeg) > H.PHOTO.MAX_BYTES || !jpeg) return null;
       var td = H.scaleDims(dims[0], dims[1], H.PHOTO.THUMB_SIDE);
       var thumb = jpegOf(bmp, td[0], td[1], 0.7);
+      var hash = window.VSPHash ? VSPHash.ofSource(bmp, td[0], td[1]) : null;   // 🔁 vsp-v99
       if (bmp.close) bmp.close();
-      return { jpeg: jpeg, thumb: thumb, w: dims[0], h: dims[1] };
+      return { jpeg: jpeg, thumb: thumb, w: dims[0], h: dims[1], hash: hash };
     }).catch(function () { return null; });
   }
   /** fotos/{id}: same fields as the app (rules: album, equips, jpeg, thumb, w, h, autor). Resolves the new id. */
@@ -4114,7 +4116,7 @@
     b.disabled = true; setMsg($("al-rf-msg"), "Desant…");
     series(list, function (x) {
       var d = x.a.d, meta = { titol: d.titol, data: d.data, equips: H.teamsOf(d), carpeta: x.p };
-      var data = H.stamp(H.albumDoc(meta, photoIds(x.a)), S.me, S.uid, nowIso()); data.peus = capsFor(d.peus || {}, photoIds(x.a));
+      var data = H.stamp(H.albumDoc(meta, photoIds(x.a)), S.me, S.uid, nowIso()); data.peus = capsFor(d.peus || {}, photoIds(x.a)); keepExtra(data, d, photoIds(x.a));
       if (d.autorNom) data.autorNom = d.autorNom;
       return fsReplace(x.a.path, data, null, true);
     }).then(function () { torBump(); $("al-rf").hidden = true; toast("✅ Carpeta reanomenada a " + list.length + " àlbums"); loadAlbums(); },
@@ -4296,8 +4298,9 @@
       : { titol: newTitle, data: from.d.data || todayIso(), equips: H.teamsOf(from.d), carpeta: from.d.carpeta || "" };
     var tIds = target ? photoIds(target) : [], tCaps = Object.assign({}, (target && target.d.peus) || {}), path = target ? target.path : null;
     var fCaps = (from.d.peus) || {}, moved = [];
+    var fH = from.d.hashes || {}, tExtra = { hashes: Object.assign({}, (target && target.d.hashes) || {}), partit: target ? target.d.partit : "" };
     function saveTarget() {
-      var data = H.stamp(H.albumDoc(tMeta, tIds), S.me, S.uid, nowIso()); data.peus = capsFor(tCaps, tIds);
+      var data = H.stamp(H.albumDoc(tMeta, tIds), S.me, S.uid, nowIso()); data.peus = capsFor(tCaps, tIds); keepExtra(data, tExtra, tIds);
       if (path) return fsReplace(path, data, null, true);
       return fsCreate("albums", data).then(function (p) { path = p; });
     }
@@ -4307,21 +4310,41 @@
         return api("GET", "fotos/" + encodeURIComponent(id)).then(function (r) {
           var d = H.doc(r).d;
           return fsCreate("fotos", { album: tid, equips: tMeta.equips.slice(), jpeg: d.jpeg, thumb: d.thumb, w: d.w, h: d.h, autor: S.uid });
-        }).then(function (np) { var nid = np.split("/").pop(); tIds.push(nid); if (fCaps[id]) tCaps[nid] = fCaps[id]; moved.push(id); return saveTarget(); });
+        }).then(function (np) { var nid = np.split("/").pop(); tIds.push(nid); if (fCaps[id]) tCaps[nid] = fCaps[id]; if (fH[id]) tExtra.hashes[nid] = fH[id]; moved.push(id); return saveTarget(); });
       });
     }).then(function () {
       var left = photoIds(from).filter(function (id) { return moved.indexOf(id) < 0; });
       var meta = { titol: from.d.titol, data: from.d.data, equips: H.teamsOf(from.d), carpeta: from.d.carpeta || "" };
-      var data = H.stamp(H.albumDoc(meta, left), S.me, S.uid, nowIso()); data.peus = capsFor(fCaps, left);
+      var data = H.stamp(H.albumDoc(meta, left), S.me, S.uid, nowIso()); data.peus = capsFor(fCaps, left); keepExtra(data, from.d, left);
       return (left.length ? fsReplace(from.path, data, null, true) : fsDelete(from.path, from.d.titol));
     }).then(function () { return series(moved, function (id) { return fsDelete("fotos/" + id).catch(function () {}); }); })
       .then(function () { torBump(); return moved.length; });
   }
+  /** 🔁 / 📷 vsp-v99 (app 01.73.01): the photos' hashes and the album's match go on as they were. */
+  function keepExtra(data, src, ids) {
+    src = src || {};
+    data.hashes = window.VSPHash ? VSPHash.keep(src.hashes || {}, ids) : {};
+    if (src.partit) data.partit = String(src.partit);
+    return data;
+  }
   function capsFor(caps, ids) { var o = {}; ids.forEach(function (id) { if (caps[id]) o[id] = String(caps[id]).slice(0, 140); }); return o; }
+  /** 🔁 vsp-v99 (app 01.73.01): the new photos that look already in an album or picked twice: {index: title or ""}. */
+  function alRepeated() {
+    if (!window.VSPHash || !alNew.length) return {};
+    var known = VSPHash.known(editableAlbums().map(function (a) { return { titol: a.d.titol, hashes: a.d.hashes }; }));
+    return VSPHash.repeated(alNew.map(function (ph) { return ph.hash || null; }), known);
+  }
   function renderAlbumNew() {
-    $("al-new-count").textContent = alNew.length ? alNew.length + " fotos noves per pujar" : "";
+    var rep = alRepeated(), keys = Object.keys(rep);
+    var where = keys.map(function (k) { return rep[k]; }).filter(function (t, i, a) { return t && a.indexOf(t) === i; }).slice(0, 3);
+    $("al-new-count").innerHTML = (alNew.length ? esc(alNew.length + " fotos noves per pujar") : "") + (keys.length ?
+      '<span class="err" style="display:block;margin-top:4px">⚠️ ' + esc(keys.length === 1 ? "Una foto sembla repetida" : keys.length + " fotos semblen repetides") +
+      where.map(function (t) { return "<br>• Ja és a «" + esc(t) + "»"; }).join("") +
+      (keys.some(function (k) { return rep[k] === ""; }) ? "<br>• Triada dues vegades" : "") +
+      '</span><button type="button" class="btn ghost small" id="al-dup-x">Treu les repetides</button>' : "");
+    if ($("al-dup-x")) $("al-dup-x").onclick = function () { alNew = alNew.filter(function (_, i) { return rep[i] === undefined; }); renderAlbumNew(); };
     $("al-new").innerHTML = alNew.map(function (ph, i) {
-      return '<button type="button" data-aln="' + i + '" aria-label="Foto nova ' + (i + 1) + ' (treu-la)"><img alt="" src="data:image/jpeg;base64,' + ph.thumb + '"></button>';
+      return '<button type="button" data-aln="' + i + '" aria-label="Foto nova ' + (i + 1) + ' (treu-la)"' + (rep[i] !== undefined ? ' style="outline:3px solid #e65100"' : "") + '><img alt="" src="data:image/jpeg;base64,' + ph.thumb + '"></button>';
     }).join("");
   }
   /** 🏛️ app 01.72.01: «Tot el club» (the gallery's generic collection) for the board, then the teams. */
@@ -4365,9 +4388,11 @@
     var err = H.checkAlbum(meta, S.me, keep.length + add.length);
     if (err) { setMsg(msg, err, "err"); return; }
     var teams = H.uniqInts(meta.equips), ids = keep.slice(), path = alEditing ? alEditing.path : null, exists = !!alEditing;
+    var extra = { hashes: Object.assign({}, (alEditing && alEditing.d.hashes) || {}), partit: (alEditing && alEditing.d.partit) || "" };
     function save() {
       var data = H.stamp(H.albumDoc(meta, ids), S.me, S.uid, nowIso());
       data.peus = capsFor(alCaps, ids);   // 💬 M5
+      keepExtra(data, extra, ids);
       if (path) return fsReplace(path, data, null, true);
       return fsCreate("albums", data).then(function (p) { path = p; });
     }
@@ -4376,12 +4401,13 @@
       var albumId = path.split("/").pop();
       return series(add, function (ph, i) {
         setMsg(msg, "Pujant foto " + (i + 1) + " de " + add.length + "…");
-        return uploadPhoto(albumId, ph, teams).then(function (id) { ids.push(id); return save(); });
+        return uploadPhoto(albumId, ph, teams).then(function (id) { ids.push(id); if (ph.hash) extra.hashes[id] = ph.hash; return save(); });
       });
     }).then(function () {
       return series(removed, function (id) { return fsDelete("fotos/" + id).catch(function () {}); });
     }).then(function () {
       alNew = []; $("al-form-sec").hidden = true; alEditing = null; torBump(); toast(exists ? "Desat i publicat." : "Àlbum publicat."); loadAlbums();
+      if (add.length) triggerWebPush();   // 🔔 vsp-v99: iPhones with the album's teams hear of it at once
     }).catch(function (e) { setMsg(msg, errOf(e) + (ids.length > keep.length ? " (s'han desat " + (ids.length - keep.length) + " fotos noves)" : ""), "err"); loadAlbums(); })
       .then(function () { alBusy = false; $("al-save").disabled = false; });
   };
