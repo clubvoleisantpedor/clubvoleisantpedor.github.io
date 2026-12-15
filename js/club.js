@@ -27,7 +27,7 @@
   }
   function teamsOfAlbum(a) { return a.teams && a.teams.length ? a.teams : [0]; }
   function low(l) { return l.map(function (x) { return x.toLowerCase(); }).join("/"); }
-  function collName(t) { return t === 0 ? "Club" : ((VSP.team(t) || {}).short || (VSP.team(t) || {}).name || String(t)); }
+  function collName(t) { return t === 0 ? VSP.t("gal.whole_club") : ((VSP.team(t) || {}).short || (VSP.team(t) || {}).name || String(t)); }
   function galHref(parts) { return "#galeria/" + parts.map(function (x) { return encodeURIComponent(x); }).join("/"); }
   function folderCard(href, name, n, cover) {
     return '<a class="album folder" href="' + esc(href) + '" data-href="' + esc(href) + '">' +
@@ -69,7 +69,7 @@
       list.forEach(function (a) { teamsOfAlbum(a).forEach(function (t) { if (!by[t]) { by[t] = []; order.push(t); } by[t].push(a); }); });
       function rank(t) { if (t === 0) return -1; var i = VSP.TEAM_ORDER.indexOf(t); return i < 0 ? 1e6 : i; }
       order.sort(function (x, y) { return rank(x) - rank(y); });
-      cards = order.map(function (t) { return folderCard(galHref([String(t)]), "🏐 " + collName(t), by[t].length, by[t][0].cover); }).join("");
+      cards = order.map(function (t) { return folderCard(galHref([String(t)]), (t === 0 ? "🏛️ " : "🏐 ") + collName(t), by[t].length, by[t][0].cover); }).join("");
     } else {
       // one collection: its folders at this level, then the albums right here
       title(path.length ? path[path.length - 1] : collName(team));

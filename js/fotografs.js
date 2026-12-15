@@ -1,0 +1,200 @@
+/* 📸 Fotògrafs del club (app 01.72.01, community/Photographers.kt): a browser chosen by the board (fotografs/{uid},
+ * like the DJs and the cameras) publishes photo albums of any team or of the whole club without being an editor.
+ * It changes and deletes only its own albums (the rules check it). Photos as in the app: ≤ 1600 px, ≤ ~550 KB JPEG
+ * (quality 82 → 42), thumbnail 360 px; the album is saved after every photo, so an interrupted upload loses nothing. */
+(function () {
+  "use strict";
+  var VSP = window.VSP, $ = VSP.$, esc = VSP.esc, T = function () { return VSP.t.apply(null, arguments); };
+  var PHOTO = { MAX_SIDE: 1600, THUMB_SIDE: 360, MAX_BYTES: 550000 }, DAY = 24 * 3600 * 1000;
+
+  // ---- pure (tested)
+  VSP.phScale = function (w, h, max) { var s = Math.min(1, max / Math.max(w, h)); return [Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))]; };
+  VSP.phB64Bytes = function (b64) { var n = (b64 || "").length; return Math.floor(n * 3 / 4) - ((b64 || "").slice(-2) === "==" ? 2 : (b64 || "").slice(-1) === "=" ? 1 : 0); };
+  VSP.phFolder = function (s) { return String(s || "").split("/").map(function (x) { return x.trim().slice(0, 40); }).filter(Boolean).slice(0, 5).join("/"); };
+  /** Error text (key) or null: title, date, 1..300 photos. Any team or none (= the whole club). */
+  VSP.phCheck = function (meta, count) {
+    if (!String(meta.titol || "").trim()) return "ph.err_title";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(meta.data || "").trim())) return "ph.err_date";
+    if (count < 1) return "ph.err_none";
+    if (count > 300) return "ph.err_many";
+    return null;
+  };
+  VSP.phAlbumDoc = function (meta, photos, uid, name, now) {
+    return { titol: String(meta.titol || "").trim().slice(0, 80), data: String(meta.data || "").trim(), equips: (meta.equips || []).map(Number),
+      fotos: photos.slice(), portada: photos[0] || "", carpeta: VSP.phFolder(meta.carpeta), autor: uid, autorNom: String(name || "").slice(0, 60), created: now };
+  };
+
+  // ---- is this browser a photographer? (once a day, and when the page opens)
+  function cached() { return VSP.storeJson("photographer", undefined, null) || {}; }
+  VSP.isPhotographer = function () { return cached().is === true; };
+  VSP.checkPhotographer = function (force) {
+    var c = cached();
+    if (!force && c.at && Date.now() - c.at < DAY) return Promise.resolve(c.is === true);
+    return VSP.token().then(function () { return VSP.fs.get("fotografs/" + VSP.uid()); }).then(function (d) {
+      VSP.storeJson("photographer", { is: !!d, nom: d ? String(d.nom || "") : "", at: Date.now() });
+      showTile();
+      return !!d;
+    }, function () { return c.is === true; });
+  };
+  function showTile() { var t = $("ph-tile"); if (t) t.hidden = !VSP.isPhotographer(); }
+
+  // ---- photos
+  function decode(file) {
+    if (window.createImageBitmap) {
+      return createImageBitmap(file, { imageOrientation: "from-image" }).catch(function () { return createImageBitmap(file); }).catch(viaImg);
+    }
+    return viaImg();
+    function viaImg() {
+      return new Promise(function (ok, ko) {
+        var url = URL.createObjectURL(file), img = new Image();
+        img.onload = function () { ok(img); setTimeout(function () { URL.revokeObjectURL(url); }, 1000); };
+        img.onerror = function () { URL.revokeObjectURL(url); ko(new Error("READ")); };
+        img.src = url;
+      });
+    }
+  }
+  function jpegOf(src, w, h, q) {
+    var c = document.createElement("canvas"); c.width = w; c.height = h;
+    var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(src, 0, 0, w, h);
+    return c.toDataURL("image/jpeg", q).split(",")[1] || "";
+  }
+  function photoFrom(file) {
+    return decode(file).then(function (bmp) {
+      var w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
+      if (!w0 || !h0) return null;
+      var d = VSP.phScale(w0, h0, PHOTO.MAX_SIDE), q = 82, jpeg = jpegOf(bmp, d[0], d[1], q / 100);
+      while (VSP.phB64Bytes(jpeg) > PHOTO.MAX_BYTES && q > 40) { q -= 10; jpeg = jpegOf(bmp, d[0], d[1], q / 100); }
+      if (!jpeg || VSP.phB64Bytes(jpeg) > PHOTO.MAX_BYTES) return null;
+      var td = VSP.phScale(d[0], d[1], PHOTO.THUMB_SIDE), thumb = jpegOf(bmp, td[0], td[1], 0.7);
+      if (bmp.close) bmp.close();
+      return { jpeg: jpeg, thumb: thumb, w: d[0], h: d[1] };
+    }).catch(function () { return null; });
+  }
+  function series(items, fn) { return items.reduce(function (p, x, i) { return p.then(function () { return fn(x, i); }); }, Promise.resolve()); }
+  function today() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function thumbInto(img, id) {
+    VSP.fs.get("fotos/" + encodeURIComponent(id), "?mask.fieldPaths=thumb").then(function (d) { if (d && d.thumb) img.src = "data:image/jpeg;base64," + d.thumb; }, function () {});
+  }
+
+  // ---- 📸 the page: my albums and the album form
+  VSP.pages["puja-fotos"] = { tab: "club", render: function (arg, el, title) {
+    title(T("ph.title"));
+    var mine = null, editing = null, form = null, busy = false, msg = "", err = "";
+    function load() {
+      return VSP.fs.query({ from: [{ collectionId: "albums" }], where: { fieldFilter: { field: { fieldPath: "autor" }, op: "EQUAL", value: { stringValue: VSP.uid() } } }, limit: 200 })
+        .then(function (l) { mine = l.sort(function (a, b) { return String(a.data || "") < String(b.data || "") ? 1 : -1; }); }, function (e) { mine = mine || []; err = VSP.errText ? VSP.errText(e) : String(e.message || e); });
+    }
+    function chipsHtml() {
+      var club = '<button type="button" class="chip' + (form.teams.length ? "" : " on") + '" data-pt="0" aria-pressed="' + !form.teams.length + '">🏛️ ' + esc(T("gal.whole_club")) + "</button>";
+      return club + VSP.TEAM_ORDER.map(function (t) {
+        var on = form.teams.indexOf(t) >= 0;
+        return '<button type="button" class="chip' + (on ? " on" : "") + '" data-pt="' + t + '" aria-pressed="' + on + '">' + esc(VSP.teamName(t)) + "</button>";
+      }).join("");
+    }
+    function draw() {
+      if (!VSP.isPhotographer()) { el.innerHTML = '<section><p class="muted">' + esc(T("ph.not")) + "</p></section>"; return; }
+      if (form) return drawForm();
+      el.innerHTML = '<section><p class="muted" style="margin-top:0">' + esc(T("ph.intro")) + "</p>" +
+        (msg ? '<p class="ok" role="status">' + esc(msg) + "</p>" : "") + (err ? '<p class="err" role="alert">' + esc(err) + "</p>" : "") +
+        '<div class="row"><button type="button" class="btn primary" id="ph-new">📷 ' + esc(T("ph.new")) + "</button></div></section>" +
+        "<section><h2>" + esc(T("ph.mine")) + "</h2>" + (mine === null ? '<div class="empty">' + esc(T("common.loading")) + "</div>"
+          : mine.length ? mine.map(function (a, i) {
+            var n = (a.fotos || []).length;
+            return '<div class="row between ph-row"><span class="row">' + (a.portada ? '<img alt="" width="56" height="56" style="object-fit:cover;border-radius:8px" data-phthumb="' + esc(a.portada) + '">' : "") +
+              "<span><b>" + esc(a.titol) + '</b><br><span class="meta">' + esc([a.data, VSP.tn("gal.photos", n), (a.equips || []).length ? a.equips.map(function (t) { return VSP.teamName(Number(t)); }).join(", ") : T("gal.whole_club")].filter(Boolean).join(" · ")) +
+              '</span></span></span><span><button type="button" class="btn ghost small" data-pe="' + i + '">✏️</button> <button type="button" class="btn ghost small" data-pd="' + i + '" aria-label="' + esc(T("ph.delete")) + '">🗑️</button></span></div>';
+          }).join("") : '<p class="muted">' + esc(T("ph.none")) + "</p>") + "</section>";
+      Array.prototype.forEach.call(el.querySelectorAll("img[data-phthumb]"), function (img) { thumbInto(img, img.getAttribute("data-phthumb")); });
+      $("ph-new").onclick = function () { open(null); };
+      VSP.each("[data-pe]", function (b) { b.onclick = function () { open(mine[+b.getAttribute("data-pe")]); }; }, el);
+      VSP.each("[data-pd]", function (b) { b.onclick = function () { remove(mine[+b.getAttribute("data-pd")]); }; }, el);
+    }
+    function open(a) {
+      editing = a; msg = ""; err = "";
+      form = { titol: a ? a.titol : "", data: a ? a.data : today(), carpeta: a ? (a.carpeta || "") : "", teams: a ? (a.equips || []).map(Number) : [],
+        keep: a ? (a.fotos || []).slice() : [], removed: [], add: [], reading: 0 };
+      draw();
+    }
+    function drawForm() {
+      el.innerHTML = '<section><h2>' + esc(T(editing ? "ph.edit" : "ph.new")) + '</h2><div class="form">' +
+        "<label>" + esc(T("ph.f_title")) + '<input id="pf-t" maxlength="80" value="' + esc(form.titol) + '"></label>' +
+        "<label>" + esc(T("ph.f_date")) + '<input id="pf-d" type="date" value="' + esc(form.data) + '"></label>' +
+        "<label>" + esc(T("ph.f_folder")) + '<input id="pf-c" maxlength="120" placeholder="Lliga 2026-27/Jornada 3" value="' + esc(form.carpeta) + '"></label>' +
+        '<p class="step">' + esc(T("ph.f_teams")) + '</p><div class="chips" id="pf-teams" role="group">' + chipsHtml() + "</div>" +
+        (form.keep.length ? '<p class="step">' + esc(T("ph.f_existing")) + '</p><div class="ph-grid">' + form.keep.map(function (id) {
+          var gone = form.removed.indexOf(id) >= 0;
+          return '<button type="button" data-px="' + esc(id) + '" aria-pressed="' + gone + '" style="' + (gone ? "opacity:.3" : "") + '"><img alt="" width="72" height="72" style="object-fit:cover" data-phthumb="' + esc(id) + '"></button>';
+        }).join("") + "</div>" : "") +
+        '<label class="btn ghost small" style="margin-top:10px;display:inline-block">📷 ' + esc(T("ph.f_add")) + '<input type="file" id="pf-files" accept="image/*" multiple class="sr"></label>' +
+        (form.reading ? '<p class="meta">' + esc(T("ph.reading", form.reading)) + "</p>" : "") +
+        (form.add.length ? '<p class="meta">' + esc(T("ph.f_new", form.add.length)) + '</p><div class="ph-grid">' + form.add.map(function (ph, i) {
+          return '<button type="button" data-pn="' + i + '" aria-label="' + esc(T("ph.f_remove")) + '"><img alt="" width="72" height="72" style="object-fit:cover" src="data:image/jpeg;base64,' + ph.thumb + '"></button>';
+        }).join("") + "</div>" : "") +
+        (err ? '<p class="err" role="alert">' + esc(err) + "</p>" : "") + (msg ? '<p class="meta" role="status">' + esc(msg) + "</p>" : "") +
+        '<div class="row" style="margin-top:12px"><button type="button" class="btn primary" id="pf-go"' + (busy || form.reading ? " disabled" : "") + ">" + esc(T("ph.publish")) + "</button>" +
+        '<button type="button" class="btn ghost" id="pf-x"' + (busy ? " disabled" : "") + ">" + esc(T("common.cancel")) + "</button></div></div></section>";
+      Array.prototype.forEach.call(el.querySelectorAll("img[data-phthumb]"), function (img) { thumbInto(img, img.getAttribute("data-phthumb")); });
+      function keepFields() { form.titol = $("pf-t").value; form.data = $("pf-d").value; form.carpeta = $("pf-c").value; }
+      $("pf-teams").onclick = function (ev) {
+        var b = ev.target.closest("button[data-pt]"); if (!b) return;
+        keepFields();
+        var t = Number(b.getAttribute("data-pt")), i = form.teams.indexOf(t);
+        if (t === 0) form.teams = []; else if (i >= 0) form.teams.splice(i, 1); else form.teams.push(t);
+        draw();
+      };
+      VSP.each("[data-px]", function (b) { b.onclick = function () { keepFields(); var id = b.getAttribute("data-px"), i = form.removed.indexOf(id); if (i >= 0) form.removed.splice(i, 1); else form.removed.push(id); draw(); }; }, el);
+      VSP.each("[data-pn]", function (b) { b.onclick = function () { keepFields(); form.add.splice(+b.getAttribute("data-pn"), 1); draw(); }; }, el);
+      $("pf-files").onchange = function () {
+        keepFields();
+        var files = Array.prototype.slice.call(this.files || []).slice(0, 300);
+        form.reading = files.length; err = ""; draw();
+        var skipped = 0;
+        series(files, function (f) {
+          return photoFrom(f).then(function (ph) { if (ph) form.add.push(ph); else skipped++; form.reading--; if (form) draw(); });
+        }).then(function () { form.reading = 0; if (skipped) err = T("ph.skipped", skipped); draw(); });
+      };
+      $("pf-x").onclick = function () { form = null; editing = null; draw(); };
+      $("pf-go").onclick = function () { keepFields(); publish(); };
+    }
+    function publish() {
+      if (busy) return;
+      var meta = { titol: form.titol, data: form.data, carpeta: form.carpeta, equips: form.teams.slice() };
+      var keep = form.keep.filter(function (id) { return form.removed.indexOf(id) < 0; }), add = form.add.slice(), removed = form.removed.slice();
+      var e = VSP.phCheck(meta, keep.length + add.length);
+      if (e) { err = T(e); draw(); return; }
+      var ids = keep.slice(), id = editing ? editing.id : null, name = cached().nom || "", uid = VSP.uid();
+      function save() {
+        var data = VSP.phAlbumDoc(meta, ids, uid, name, new Date().toISOString());
+        if (id) return VSP.fs.set("albums/" + id, data);
+        return VSP.fs.add("albums", data).then(function (nid) { id = nid; });
+      }
+      busy = true; err = ""; msg = T("ph.saving"); draw();
+      save().then(function () {
+        return series(add, function (ph, i) {
+          msg = T("ph.uploading", i + 1, add.length); draw();
+          return VSP.fs.add("fotos", { album: id, equips: meta.equips.map(Number), jpeg: ph.jpeg, thumb: ph.thumb, w: ph.w, h: ph.h, autor: uid })
+            .then(function (pid) { ids.push(pid); return save(); });
+        });
+      }).then(function () {
+        return series(removed, function (pid) { return VSP.fs.del("fotos/" + pid).catch(function () {}); });
+      }).then(function () {
+        busy = false; form = null; editing = null; msg = T("ph.published"); VSP.toast && VSP.toast(T("ph.published"));
+        return load().then(draw);
+      }, function (e2) {
+        busy = false; msg = ""; err = (VSP.errText ? VSP.errText(e2) : String(e2.message || e2)) + (ids.length > keep.length ? " " + T("ph.partial", ids.length - keep.length) : ""); draw();
+      });
+    }
+    function remove(a) {
+      if (!a || !confirm(T("ph.delete_q", a.titol, (a.fotos || []).length))) return;
+      series(a.fotos || [], function (pid) { return VSP.fs.del("fotos/" + pid).catch(function () {}); })
+        .then(function () { return VSP.fs.del("albums/" + a.id); })
+        .then(function () { msg = T("ph.deleted"); return load().then(draw); }, function (e) { err = VSP.errText ? VSP.errText(e) : String(e.message || e); draw(); });
+    }
+    draw();
+    VSP.checkPhotographer(true).then(function () { return VSP.isPhotographer() ? load() : null; }).then(draw);
+  } };
+
+  function start() { showTile(); if (VSP.uid()) VSP.checkPhotographer(false); }
+  window.addEventListener("hashchange", showTile);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else setTimeout(start, 0);
+})();

@@ -253,6 +253,11 @@
         <p class="muted small">Entrenament anul·lat, canvi d'hora, equipació, partit ajornat… Arriba als mòbils de l'equip en pocs minuts.</p>
       </section>
       <div id="coach-q"></div>
+      <!-- 📷 app 01.69.03 «Galeria de fotos» in Les meves eines (vsp-v95) -->
+      <section>
+        <h2>📷 Galeria de fotos <span class="spacer"></span><button class="btn primary small" type="button" id="coach-gal">Obre-la</button></h2>
+        <p class="muted small">Fes àlbums dels teus equips i puja-hi fotos (també des de l'iPhone): es publiquen de seguida a la galeria de l'app i del web.</p>
+      </section>
       <div id="coach-sq"></div>
       <section>
         <h2>📱 A l'app</h2>
@@ -647,6 +652,15 @@
         <h2>📊 Estadístiques d'ús <span class="spacer"></span><button class="btn ghost small" type="button" id="u-reload">Actualitza</button></h2>
         <div id="u-box"><div class="empty">Carregant…</div></div>
         <p class="muted small">Dades anònimes: cada mòbil envia, com a molt una vegada al dia en obrir l'app, la versió, l'Android, els equips ★ i les opcions activades. Es poden desactivar a Club &gt; Preferències.</p>
+      </section>
+      <!-- 📸 app 01.72.01 «Fotògrafs del club» (fotografs/{uid}, like the DJs and the cameras) -->
+      <section>
+        <h2>📸 Fotògrafs del club</h2>
+        <p class="muted small">Pugen àlbums de fotos de qualsevol equip o de tot el club sense ser editors (una mare, un pare, un jugador…), des de l'app o des del web (també a l'iPhone). Només poden canviar i esborrar els seus àlbums. Tria l'equip i la persona: tots els seus dispositius en seran.</p>
+        <div id="ph-list"><div class="empty">Carregant…</div></div>
+        <label class="f" for="ph-team">Afegeix-ne un: tria l'equip</label>
+        <select id="ph-team"><option value="">—</option></select>
+        <div id="ph-people"></div>
       </section>
     </div>
 
@@ -2639,7 +2653,61 @@
     }).join("") : "";
   }
   function loadAdmin() { loadConfig(); loadLog(); loadErrors(); loadGhStatus(); }
-  function loadJunta() { loadPeople(); loadCrests(); loadOrders(); loadUsage(); loadInvitations(); loadFeedback(); }
+  function loadJunta() { loadPhotographers(); loadPeople(); loadCrests(); loadOrders(); loadUsage(); loadInvitations(); loadFeedback(); }
+  // ---------- 📸 photographers (app DjWhoScreen(photographers = true))
+  var phList = [];
+  function loadPhotographers() {
+    if ($("ph-team").options.length < 2) $("ph-team").innerHTML = '<option value="">—</option>' + TEAM_ORDER.map(function (t) { return '<option value="' + t + '">' + esc(teamName(t)) + "</option>"; }).join("");
+    fsList("fotografs").then(function (l) { phList = l; renderPhotographers(); }, function (e) { $("ph-list").innerHTML = '<p class="msg err">' + esc(errOf(e)) + " (cal publicar les regles noves)</p>"; });
+  }
+  function phGroups() {
+    var by = {};
+    phList.forEach(function (x) { var k = H.normName(x.d.nom) + "|" + x.d.equip; (by[k] = by[k] || []).push(x); });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return H.normName(a[0].d.nom) < H.normName(b[0].d.nom) ? -1 : 1; });
+  }
+  function renderPhotographers() {
+    var g = phGroups();
+    $("ph-list").innerHTML = g.length ? g.map(function (l, i) {
+      return '<div class="row between"><span><b>📸 ' + esc(l[0].d.nom) + '</b><br><span class="muted small">' + esc(teamName(Number(l[0].d.equip))) + " · " + l.length + (l.length === 1 ? " dispositiu" : " dispositius") +
+        '</span></span><button class="btn ghost small" type="button" data-phx="' + i + '">Treu</button></div>';
+    }).join("") : '<p class="muted">Encara no hi ha cap fotògraf. Ara només poden pujar fotos els editors.</p>';
+  }
+  $("ph-list").onclick = function (ev) {
+    var b = ev.target.closest("button[data-phx]"); if (!b) return;
+    var l = phGroups()[+b.getAttribute("data-phx")]; if (!l) return;
+    if (!confirm("Treure " + l[0].d.nom + " dels fotògrafs del club?")) return;
+    b.disabled = true;
+    series(l, function (x) { return api("DELETE", "fotografs/" + x.id); }).then(function () { toast("Tret/a dels fotògrafs"); loadPhotographers(); }, function (e) { toast(errOf(e), true); loadPhotographers(); });
+  };
+  var phPeople = [];
+  function phPick() {
+    var t = Number($("ph-team").value); $("ph-people").innerHTML = "";
+    if (!t) return;
+    $("ph-people").innerHTML = '<div class="empty">Carregant…</div>';
+    fsList("equips/" + t + "/membres").then(function (l) {
+      // one row per person: the main device (no «enllac») and the devices linked to it
+      var by = {};
+      l.filter(function (x) { return x.d.estat === "aprovat"; }).forEach(function (x) { var k = x.d.enllac || x.id; (by[k] = by[k] || []).push(x); });
+      phPeople = Object.keys(by).map(function (k) { var main = by[k].filter(function (x) { return x.id === k; })[0] || by[k][0]; return { team: t, nom: String(main.d.nom || ""), uids: by[k].map(function (x) { return x.id; }) }; })
+        .sort(function (a, b) { return H.normName(a.nom) < H.normName(b.nom) ? -1 : 1; });
+      $("ph-people").innerHTML = phPeople.length ? phPeople.map(function (p, i) {
+        var already = p.uids.some(function (u) { return phList.some(function (x) { return x.id === u; }); });
+        return '<div class="row between"><span>' + esc(p.nom) + '<span class="muted small"> · ' + p.uids.length + (p.uids.length === 1 ? " dispositiu" : " dispositius") + "</span></span>" +
+          (already ? '<span aria-label="Ja és fotògraf/a">📸</span>' : '<button class="btn ghost small" type="button" data-phm="' + i + '">Fes-la fotògrafa</button>') + "</div>";
+      }).join("") : '<p class="muted">Aquest equip encara no té cap persona aprovada.</p>';
+    }, function (e) { $("ph-people").innerHTML = '<p class="msg err">' + esc(errOf(e)) + "</p>"; });
+  }
+  $("ph-team").onchange = phPick;
+  $("ph-people").onclick = function (ev) {
+    var b = ev.target.closest("button[data-phm]"); if (!b) return;
+    var p = phPeople[+b.getAttribute("data-phm")]; if (!p) return;
+    if (!confirm(p.nom + " podrà publicar àlbums de fotos de qualsevol equip o de tot el club des de tots els seus dispositius, sense que ningú les aprovi. D'acord?")) return;
+    b.disabled = true;
+    var nom = p.nom.trim().slice(0, 60) || "Fotògraf/a";
+    series(p.uids, function (u) { return fsReplace("fotografs/" + u, { nom: nom, equip: p.team, creat: nowIso(), autor: S.uid }); })
+      .then(function () { toast("📸 " + nom + " ja és fotògraf/a del club"); loadPhotographers(); phPick(); }, function (e) { toast(errOf(e), true); b.disabled = false; });
+  };
+  $("coach-gal").onclick = function () { showTab("galeria"); };
   function loadPeople() {
     $("a-req").innerHTML = $("a-ed").innerHTML = '<div class="empty">Carregant…</div>';
     fsList("preaprovats").then(function (l) { preList = l; renderPre(); }, function () { preList = []; renderPre(); });   // ✅ 01.69.01 (empty without the rule)
@@ -4052,7 +4120,7 @@
   }
   function renderAlbumForm() {
     $("al-teams-l").textContent = H.isJunta(S.me) ? "Equips (cap = tot el club)" : "Equips *";
-    $("al-teams").innerHTML = chipsHtml(H.allowedTeams(S.me, TEAM_ORDER), alTeams, "data-alt");
+    renderAlbumTeams();
     $("al-existing-box").hidden = !alKeep.length;
     $("al-existing").innerHTML = alKeep.map(function (id, i) {
       return '<button type="button" data-alx="' + i + '" aria-pressed="' + (alRemoved.indexOf(id) >= 0) + '" aria-label="Foto ' + (i + 1) + ' (treu-la)"><img alt="" data-ph="' + esc(id) + '"></button>';
@@ -4066,11 +4134,16 @@
       return '<button type="button" data-aln="' + i + '" aria-label="Foto nova ' + (i + 1) + ' (treu-la)"><img alt="" src="data:image/jpeg;base64,' + ph.thumb + '"></button>';
     }).join("");
   }
+  /** 🏛️ app 01.72.01: «Tot el club» (the gallery's generic collection) for the board, then the teams. */
+  function renderAlbumTeams() {
+    $("al-teams").innerHTML = (H.isJunta(S.me) ? '<button type="button" class="chip" data-alt="0" aria-pressed="' + (alTeams.length === 0) + '">🏛️ Tot el club</button>' : "") +
+      chipsHtml(H.allowedTeams(S.me, TEAM_ORDER), alTeams, "data-alt");
+  }
   $("al-teams").onclick = function (ev) {
     var b = ev.target.closest("button[data-alt]"); if (!b) return;
     var t = +b.getAttribute("data-alt"), i = alTeams.indexOf(t);
-    if (i >= 0) alTeams.splice(i, 1); else alTeams.push(t);
-    b.setAttribute("aria-pressed", String(i < 0));
+    if (t === 0) alTeams.length = 0; else if (i >= 0) alTeams.splice(i, 1); else alTeams.push(t);
+    renderAlbumTeams();
   };
   $("al-existing").onclick = function (ev) {
     var b = ev.target.closest("button[data-alx]"); if (!b) return;

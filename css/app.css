@@ -455,3 +455,8 @@ details.fold .step { font-weight:700; margin:12px 14px 4px; }
 .rvhead { display:flex; align-items:center; gap:12px; } .rvhead h2 { margin:0; } .rvhead .crest { width:64px; height:64px; margin:0; padding:4px; border:1px solid var(--line); }
 .rvrow { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); } .rvrow > span:first-child { flex:1; min-width:0; }
 .rvrow .score { font-weight:800; white-space:nowrap; } .rvrow .score.win { color:var(--brand); } .rvrow .score.loss { color:#c62828; } .rvv a { white-space:nowrap; }
+
+/* vsp-v95 📸 photographers: photo grids */
+.ph-grid { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.ph-grid button { padding:0; border:2px solid var(--line); border-radius:8px; overflow:hidden; background:none; line-height:0; }
+.ph-row { padding:6px 0; border-bottom:1px solid var(--line); }
