@@ -128,6 +128,7 @@
         '<p class="muted">' + esc(T("pf.update_note")) + "</p>" +
         (VSP.isIOS ? "" : linkRow("app/", T("pf.app"), T("pf.app_sub"))) +
         linkRow("manual/", T("pf.manual"), T("pf.manual_sub")) +
+        linkRow("#benvinguda/perfils", T("prof.title"), T("prof.card_text")) +
         linkRow("#benvinguda", T("wel.again"), T("wel.again_sub")) +
         linkRow("privacitat/", T("pf.privacy_page"), T("pf.privacy_page_sub")) + "</section>";
       bind();

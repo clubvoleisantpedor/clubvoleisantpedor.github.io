@@ -835,6 +835,16 @@
   VSP.pages["meu-equip"] = { tab: "club", render: function (arg, el, title) {
     title(VSP.t("member.title"));
     var name = M.name(), teams = M.requested().slice(), players = M.players(), roles = M.roles();
+    // vsp-v94: the profile of each ★ team chosen in the welcome fills it the first time; «Els meus equips i perfils»
+    // just saved: the new profiles replace what was sent (sent with «Actualitza la sol·licitud»)
+    var fromProfiles = VSP.memberRolesOf && VSP.savedTeamProfiles ? VSP.memberRolesOf(VSP.savedTeamProfiles() || {}) : {};
+    var applyNew = VSP.store("apply_profiles") === "1", applyHint = false;
+    if (applyNew) VSP.store("apply_profiles", null);
+    if (applyNew || (!teams.length && Object.keys(fromProfiles).length)) {
+      teams = Object.keys(fromProfiles).map(Number); roles = {};
+      teams.forEach(function (t) { roles[t] = fromProfiles[t]; });
+      applyHint = applyNew;
+    }
     var last = VSP.store("mem_last_role");
     if (!isRole(last)) last = isRole(VSP.store("mem_role")) ? VSP.store("mem_role") : "familia";
     var busy = false, info = "", error = "";
@@ -861,6 +871,8 @@
       var status = VSP.memberStatus(), req = M.requested();
       var anyFamily = teams.some(function (t) { return roles[t] === "familia"; });
       var html = "<section><p>" + esc(VSP.t("mem.intro")) + "</p>" +
+        (applyHint ? '<p class="ok" role="status">' + esc(VSP.t("prof.apply_hint")) + "</p>" : "") +
+        '<p><a href="#benvinguda/perfils">' + esc(VSP.t("prof.title")) + "</a></p>" +
         (info ? '<p class="ok" role="status"><b>' + esc(info) + "</b></p>" : "") + (error ? '<p class="err" role="alert">' + esc(error) + "</p>" : "") + "</section>";
       if (req.length) {
         html += "<section><h2>" + esc(VSP.t("mem.status")) + "</h2>" + req.map(function (t) {

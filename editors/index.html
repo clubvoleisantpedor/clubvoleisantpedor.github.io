@@ -168,7 +168,25 @@
       </div>
       <p class="msg" id="l-msg" role="status" aria-live="polite"></p>
     </form>
-    <p class="muted small">Fes servir el mateix compte que a l'app. Si encara no en tens, demana l'accés des de l'app (Zona d'editors).</p>
+    <p class="muted small">Fes servir el mateix compte que a l'app. Si encara no en tens, crea'l aquí i demana l'accés.</p>
+    <div class="row"><button class="btn ghost" id="su-open" type="button">＋ Crea el compte (entrenadors/es i junta)</button></div>
+    <!-- ➕ vsp-v94 (as the app's Zona d'editors): create an account, verify the e-mail and ask the board for access -->
+    <form id="su-form" novalidate hidden>
+      <h2>➕ Crea el compte</h2>
+      <p class="muted small">Després verificaràs el correu (t'enviarem un enllaç) i demanaràs l'accés. Un administrador del club l'aprovarà amb el teu rol i els teus equips.</p>
+      <label class="f" for="su-email">Correu electrònic</label>
+      <input id="su-email" type="email" autocomplete="username" required inputmode="email">
+      <label class="f" for="su-pass">Contrasenya (mínim 8 caràcters)</label>
+      <input id="su-pass" type="password" autocomplete="new-password" required minlength="8">
+      <label class="f" for="su-pass2">Repeteix-la</label>
+      <input id="su-pass2" type="password" autocomplete="new-password" required minlength="8">
+      <label class="check"><input id="su-show" type="checkbox"><span>Mostra la contrasenya</span></label>
+      <div class="row" style="margin-top:14px">
+        <button class="btn primary" id="su-go" type="submit">Crea el compte</button>
+        <button class="linkbtn" id="su-x" type="button">Ja tinc compte: entra</button>
+      </div>
+      <p class="msg" id="su-msg" role="status" aria-live="polite"></p>
+    </form>
   </section>
 
   <!-- first sign-in with the provisional password of the welcome e-mail (WelcomeMail in the app): choose your own -->
@@ -192,7 +210,19 @@
 
   <section id="noaccess-sec" hidden>
     <h2>⏳ Encara no tens accés</h2>
-    <p>Encara no tens accés: demana-ho des de l'app. Quan la junta aprovi la sol·licitud, podràs entrar aquí.</p>
+    <p id="na-text">Demana l'accés: quan un administrador del club l'aprovi amb el teu rol i els teus equips, podràs entrar aquí i a l'app.</p>
+    <!-- 🙋 vsp-v94: ask for access from here too (requests/{uid}: the rules need the e-mail verified) -->
+    <form id="rq-form" novalidate>
+      <label class="f" for="rq-name">Nom i cognom</label>
+      <input id="rq-name" maxlength="60" autocomplete="name" required>
+      <div class="row" style="margin-top:12px"><button class="btn primary" id="rq-go" type="submit">🙋 Demana l'accés</button></div>
+    </form>
+    <div id="rq-verify" hidden>
+      <p class="msg err" id="rq-vtext"></p>
+      <div class="row"><button class="btn primary small" id="rq-again" type="button">✅ Ja l'he verificat</button>
+        <button class="btn ghost small" id="rq-resend" type="button">✉️ Torna a enviar el correu</button></div>
+    </div>
+    <p class="msg" id="rq-msg" role="status" aria-live="polite"></p>
     <button class="btn ghost" type="button" data-signout>Surt</button>
   </section>
 
@@ -1969,6 +1999,7 @@
   // =====================================================================
   // Screens and tabs
   function screen(which) {
+    if (which === "noaccess") showRequest();
     $("wait-sec").hidden = which !== "wait";
     $("login-sec").hidden = which !== "login";
     $("pw-sec").hidden = which !== "pw";
@@ -2077,6 +2108,83 @@
     }).catch(function (e) { setMsg(msg, errOf(e), "err"); })
       .then(function () { $("l-go").disabled = false; });
   };
+  // ---------- ➕ create an account and 🙋 ask for access (vsp-v94, as EditorRepository.signUp / requestAccess)
+  function signupMode(on) {
+    $("su-form").hidden = !on; $("login-form").hidden = on; $("su-open").parentNode.hidden = on;
+    if (on) { if (!$("su-email").value) $("su-email").value = $("l-email").value; setTimeout(function () { $("su-email").focus(); }, 0); }
+  }
+  $("su-open").onclick = function () { signupMode(true); };
+  $("su-x").onclick = function () { signupMode(false); };
+  $("su-show").onchange = function () { var t = this.checked ? "text" : "password"; $("su-pass").type = t; $("su-pass2").type = t; };
+  function sendVerify() {
+    return token().then(function (t) {
+      return postJson("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=" + FIREBASE_KEY, { requestType: "VERIFY_EMAIL", idToken: t });
+    });
+  }
+  $("su-form").onsubmit = function (ev) {
+    ev.preventDefault();
+    var email = $("su-email").value.trim().toLowerCase(), a = $("su-pass").value, b = $("su-pass2").value, msg = $("su-msg");
+    if (!H.validEditorEmail(email)) { setMsg(msg, "Aquest correu no és vàlid.", "err"); $("su-email").focus(); return; }
+    if (a.length < 8) { setMsg(msg, "La contrasenya ha de tenir com a mínim 8 caràcters.", "err"); return; }
+    if (a !== b) { setMsg(msg, "Les dues contrasenyes no són iguals.", "err"); return; }
+    $("su-go").disabled = true; setMsg(msg, "Creant el compte…");
+    postJson("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + FIREBASE_KEY, { email: email, password: a, returnSecureToken: true })
+      .then(function () { return signIn(email, a, true); })
+      .then(function () {
+        $("su-pass").value = ""; $("su-pass2").value = ""; setMsg(msg, "");
+        sendVerify().catch(function () {});
+        toast("✅ Compte creat. T'hem enviat un correu a " + email + " per verificar-lo (mira el correu brossa).");
+        signupMode(false);
+        return afterAuth();   // pre-approved → editor; otherwise «Demana l'accés»
+      })
+      .catch(function (e) {
+        var code = String((e && (e.code || e.message)) || "");
+        if (/EMAIL_EXISTS/.test(code)) { setMsg(msg, "Aquest correu ja té compte: entra amb la teva contrasenya (o «He oblidat la contrasenya»).", "err"); $("l-email").value = email; }
+        else if (/WEAK_PASSWORD/.test(code)) setMsg(msg, "Aquesta contrasenya és massa feble: tria'n una de més llarga.", "err");
+        else if (/OPERATION_NOT_ALLOWED|ADMIN_ONLY_OPERATION/.test(code)) setMsg(msg, "Ara mateix no es poden crear comptes: parla amb la junta.", "err");
+        else setMsg(msg, errOf(e), "err");
+      })
+      .then(function () { $("su-go").disabled = false; });
+  };
+  var myRequest = null;
+  /** «Encara no tens accés»: the request sent (waiting) or the form to send it. */
+  function showRequest() {
+    $("rq-msg").textContent = ""; $("rq-verify").hidden = true;
+    if (!S.uid) return;
+    fsGet("requests/" + S.uid).then(function (r) { myRequest = r.d; }, function () { myRequest = null; }).then(function () {
+      var sent = !!myRequest;
+      $("rq-form").hidden = sent;
+      $("na-text").textContent = sent
+        ? "⏳ Ja has demanat l'accés" + (myRequest.created ? " (" + String(myRequest.created).slice(0, 10).split("-").reverse().join("/") + ")" : "") + ". Quan un administrador del club l'aprovi, podràs entrar aquí i a l'app."
+        : "Demana l'accés: quan un administrador del club l'aprovi amb el teu rol i els teus equips, podràs entrar aquí i a l'app.";
+      if (!sent && !$("rq-name").value) { try { $("rq-name").value = localStorage.getItem("mem_name") || ""; } catch (e) {} }
+    });
+  }
+  function askAccess() {
+    var name = $("rq-name").value.trim().replace(/\s+/g, " "), msg = $("rq-msg");
+    if (!H.validEditorName(name)) { setMsg(msg, "Escriu el nom i cognom (de 2 a 60 caràcters).", "err"); $("rq-name").focus(); return; }
+    $("rq-go").disabled = true; setMsg(msg, "Enviant…");
+    S.exp = 0;   // a fresh token: the e-mail may have just been verified
+    var mail = tokenEmail();
+    api("PATCH", "requests/" + S.uid, { fields: H.encFields({ nom: name.slice(0, 60), email: String(mail || "").toLowerCase(), created: nowIso() }) })
+      .then(function () { setMsg(msg, "✅ Sol·licitud enviada. Rebràs l'accés quan la junta l'aprovi.", "ok"); $("rq-verify").hidden = true; showRequest(); },
+        function (e) {
+          if (e.code === "PERMISSION_DENIED") {
+            setMsg(msg, "");
+            $("rq-vtext").textContent = "Primer verifica el correu: obre l'enllaç que t'hem enviat a " + (tokenEmail() || "el teu correu") + " (mira el correu brossa) i després toca «Ja l'he verificat».";
+            $("rq-verify").hidden = false;
+          } else setMsg(msg, errOf(e), "err");
+        })
+      .then(function () { $("rq-go").disabled = false; });
+  }
+  $("rq-form").onsubmit = function (ev) { ev.preventDefault(); askAccess(); };
+  $("rq-again").onclick = function () { S.claimTried = false; S.exp = 0; afterAuth().then(function () { if (!$("noaccess-sec").hidden && !myRequest) askAccess(); }); };
+  $("rq-resend").onclick = function () {
+    sendVerify().then(function () { toast("✉️ T'hem tornat a enviar el correu de verificació."); }, function (e) { toast(errOf(e), true); });
+  };
+  // from the club web's welcome («Entrenador/a» or «Sóc de la junta»): straight to «Crea el compte»
+  if (/^#crea/.test(location.hash)) { setTimeout(function () { if (!$("login-sec").hidden || !S.refresh) signupMode(true); }, 0); }
+
   $("l-show").onchange = function () { $("l-pass").type = this.checked ? "text" : "password"; };
   $("pw-show").onchange = function () { var t = this.checked ? "text" : "password"; $("pw-1").type = t; $("pw-2").type = t; };
   /** the provisional password is replaced with the person's own (accounts:update gives new tokens) */
