@@ -7,8 +7,10 @@
   // ---------- gallery (albums/{id} made in the app with photos fotos/{id}; web galeria.json albums)
   function albums() {
     var out = (VSP.data.albums || []).filter(function (a) { return Array.isArray(a.fotos) && a.fotos.length; }).map(function (a) {
+      var caps = {};   // 💬 vsp-v97 (app 01.72.04) captions
+      Object.keys(a.peus || {}).forEach(function (k) { var v = String(a.peus[k] || "").trim(); if (v) caps["fs:" + k] = v.slice(0, 140); });
       return { id: "fs-" + a.id, title: a.titol || "", date: a.data || "", teams: a.equips || [], cover: "fs:" + (a.portada || a.fotos[0]),
-        photos: a.fotos.map(function (f) { return "fs:" + f; }), folder: splitFolder(a.carpeta) };
+        photos: a.fotos.map(function (f) { return "fs:" + f; }), folder: splitFolder(a.carpeta), captions: caps };
     });
     (VSP.data.albumsWeb || []).forEach(function (a) {
       var photos = (a.fotos || []).map(function (f) { return /^https:\/\//.test(f) ? f : "club/" + String(f).replace(/^\/+/, ""); })
@@ -26,16 +28,95 @@
     return String(p || "").split("/").map(function (x) { return x.trim().slice(0, 40); }).filter(Boolean).slice(0, 5);
   }
   function teamsOfAlbum(a) { return a.teams && a.teams.length ? a.teams : [0]; }
+
+  // ---- vsp-v97 (app 01.72.04): 🗓️ G6 seasons · 🆕 G5 not opened yet · ❤️ G4 the most liked · 📦 G1 zip
+  /** "2025-26" (a season starts on 1 August). Pure: tested. */
+  VSP.galSeason = function (iso) {
+    var m = /^(\d{4})-(\d{2})/.exec(iso || ""); if (!m) return null;
+    var y = Number(m[1]) - (Number(m[2]) >= 8 ? 0 : 1);
+    return y + "-" + ("0" + ((y + 1) % 100)).slice(-2);
+  };
+  var season = null;   // null = every season
+  function inSeason(a) { return !season || VSP.galSeason(a.date) === season; }
+  function seenSet() {
+    var s = VSP.storeJson("gal_seen", undefined, null);
+    if (!Array.isArray(s)) { s = albums().map(function (a) { return a.id; }); VSP.storeJson("gal_seen", s); }
+    return s;
+  }
+  /** New: not opened and from the last 30 days. Pure: tested. */
+  VSP.galIsNew = function (id, date, seen, today) {
+    if (seen.indexOf(id) >= 0 || !/^\d{4}-\d{2}-\d{2}/.test(date || "")) return false;
+    return (Date.parse(today) - Date.parse(String(date).slice(0, 10))) / 864e5 <= 30;
+  };
+  function isNew(a) { return VSP.galIsNew(a.id, a.date, seenSet(), VSP.today()); }
+  function markSeen(id) { var s = seenSet(); if (s.indexOf(id) < 0) { s.push(id); VSP.storeJson("gal_seen", s.slice(-800)); } }
+  // ❤️ the likes of every phone (agrada/{uid}: {fotos: [keys]}), keys as the app's Likes.key: SHA-1 of "fs://fotos/<id>", 20 hex
+  var likes = null, likesAt = 0;
+  function sha1key(s) {
+    return crypto.subtle.digest("SHA-1", new TextEncoder().encode(s)).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("").slice(0, 20);
+    });
+  }
+  function likeCounts() {
+    if (likes && Date.now() - likesAt < 600000) return Promise.resolve(likes);
+    return VSP.fs.list("agrada").then(function (docs) {
+      var c = {};
+      docs.forEach(function (d) { (d.fotos || []).filter(function (k, i, l) { return l.indexOf(k) === i; }).forEach(function (k) { c[k] = (c[k] || 0) + 1; }); });
+      likes = c; likesAt = Date.now(); return c;
+    });
+  }
+  /** The most liked photos of [list] (only with likes), best first: [{photo, n}]. */
+  function topLiked(list, n) {
+    var photos = []; list.forEach(function (a) { a.photos.forEach(function (p) { if (p.indexOf("fs:") === 0 && photos.indexOf(p) < 0) photos.push(p); }); });
+    if (!photos.length || !window.crypto || !crypto.subtle) return Promise.resolve([]);
+    return likeCounts().then(function (c) {
+      return Promise.all(photos.map(function (p) { return sha1key("fs://fotos/" + p.slice(3)).then(function (k) { return { photo: p, n: c[k] || 0 }; }); }));
+    }).then(function (l) { return l.filter(function (x) { return x.n > 0; }).sort(function (x, y) { return y.n - x.n; }).slice(0, n); });
+  }
+  /** A zip without compression (the photos are JPEG already): [{name, data: Uint8Array}] → Blob. */
+  var CRC = null;
+  function crc32(d) {
+    if (!CRC) { CRC = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; } }
+    var x = 0xFFFFFFFF; for (var i = 0; i < d.length; i++) x = CRC[(x ^ d[i]) & 0xFF] ^ (x >>> 8);
+    return (x ^ 0xFFFFFFFF) >>> 0;
+  }
+  VSP.makeZip = function (files) {
+    var parts = [], central = [], off = 0;
+    function u16(v) { return [v & 255, (v >>> 8) & 255]; }
+    function u32(v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+    files.forEach(function (f) {
+      var name = new TextEncoder().encode(f.name), crc = crc32(f.data), size = f.data.length;
+      var head = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(size), u32(size), u16(name.length), u16(0));
+      parts.push(new Uint8Array(head), name, f.data);
+      central.push(new Uint8Array([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(size), u32(size),
+        u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off))), name);
+      off += head.length + name.length + size;
+    });
+    var csize = central.reduce(function (s, x) { return s + x.length; }, 0);
+    var end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(csize), u32(off), u16(0)));
+    return new Blob(parts.concat(central, [end]), { type: "application/zip" });
+  };
+  function b64bytes(b64) { var bin = atob(b64), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+  /** The full photo as bytes (fs:ID from Firestore, other ones over https). */
+  function photoBytes(p) {
+    if (p.indexOf("fs:") === 0) return VSP.blob("fotos/" + p.slice(3), "jpeg").then(function (j) { if (!j) throw new Error("photo"); return b64bytes(j); });
+    return fetch(p).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return new Uint8Array(b); });
+  }
+  function download(blob, name) {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  }
+  VSP.galDownload = download; VSP.galPhotoBytes = photoBytes;
   function low(l) { return l.map(function (x) { return x.toLowerCase(); }).join("/"); }
   function collName(t) { return t === 0 ? VSP.t("gal.whole_club") : ((VSP.team(t) || {}).short || (VSP.team(t) || {}).name || String(t)); }
   function galHref(parts) { return "#galeria/" + parts.map(function (x) { return encodeURIComponent(x); }).join("/"); }
-  function folderCard(href, name, n, cover) {
+  function folderCard(href, name, n, cover, nNew) {
     return '<a class="album folder" href="' + esc(href) + '" data-href="' + esc(href) + '">' +
       (cover ? '<img alt="" loading="lazy" data-thumb="' + esc(cover) + '">' : '<span class="noimg">🗂️</span>') +
-      "<b>" + esc(name) + '</b><span class="meta">' + esc(VSP.tn("gal.albums", n)) + "</span></a>";
+      "<b>" + esc(name) + '</b><span class="meta">' + esc(VSP.tn("gal.albums", n)) + (nNew ? " · 🆕 " + nNew : "") + "</span></a>";
   }
   function albumCard(a) {
-    return '<a class="album" href="#album/' + esc(a.id) + '" data-href="#album/' + esc(a.id) + '">' +
+    return '<a class="album" href="#album/' + esc(a.id) + '" data-href="#album/' + esc(a.id) + '">' + (isNew(a) ? '<span class="gal-new">🆕</span>' : "") +
       (a.cover ? '<img alt="" loading="lazy" data-thumb="' + esc(a.cover) + '">' : '<span class="noimg">🖼️</span>') +
       "<b>" + esc(a.title) + '</b><span class="meta">' + esc(VSP.fmtDate(a.date)) + " · " + esc(VSP.tn("gal.photos", a.photos.length)) + "</span></a>";
   }
@@ -60,16 +141,22 @@
   VSP.pages.galeria = { tab: "club", render: function (arg, el, title) {
     var at = String(arg || "").split("/").filter(Boolean);
     var team = at.length ? Number(at[0]) : NaN, path = at.slice(1);
-    var list = albums(), head = "", cards = "";
+    var all = albums(), list = all.filter(inSeason), head = "", cards = "";
     if (isNaN(team)) {
       // the collections: «Club» first, then the teams in the club's order
       title(VSP.t("gal.title"));
       head = VSP.featureOn("fotos") ? '<div class="row" style="margin:12px 0"><a class="btn ghost" href="#proposa" data-href="#proposa">' + esc(VSP.t("gal.propose")) + "</a></div>" : "";
+      var seasons = all.map(function (a) { return VSP.galSeason(a.date); }).filter(function (x, i, l) { return x && l.indexOf(x) === i; }).sort().reverse();
+      if (seasons.length > 1) head += '<div class="chips" id="gal-seasons" role="group">' + [null].concat(seasons).map(function (x) {
+        var on = season === x;
+        return '<button type="button" class="chip' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-season="' + (x || "") + '">' + esc(x || VSP.t("gal.all_seasons")) + "</button>";
+      }).join("") + "</div>";
+      head += '<section id="gal-top" hidden></section>';
       var by = {}, order = [];
       list.forEach(function (a) { teamsOfAlbum(a).forEach(function (t) { if (!by[t]) { by[t] = []; order.push(t); } by[t].push(a); }); });
       function rank(t) { if (t === 0) return -1; var i = VSP.TEAM_ORDER.indexOf(t); return i < 0 ? 1e6 : i; }
       order.sort(function (x, y) { return rank(x) - rank(y); });
-      cards = order.map(function (t) { return folderCard(galHref([String(t)]), (t === 0 ? "🏛️ " : "🏐 ") + collName(t), by[t].length, by[t][0].cover); }).join("");
+      cards = order.map(function (t) { return folderCard(galHref([String(t)]), (t === 0 ? "🏛️ " : "🏐 ") + collName(t), by[t].length, by[t][0].cover, by[t].filter(isNew).length); }).join("");
     } else {
       // one collection: its folders at this level, then the albums right here
       title(path.length ? path[path.length - 1] : collName(team));
@@ -90,44 +177,190 @@
     }
     el.innerHTML = head + (cards ? '<div class="albums">' + cards + "</div>" : '<section><div class="empty">' + esc(VSP.t("gal.none")) + "</div></section>");
     loadThumbs(el);
+    if ($("gal-seasons")) $("gal-seasons").onclick = function (ev) {
+      var b = ev.target.closest("button[data-season]"); if (!b) return;
+      season = b.getAttribute("data-season") || null; VSP.pages.galeria.render(arg, el, title);
+    };
+    // ❤️ the most liked of this season (G4)
+    if ($("gal-top")) topLiked(list, 12).then(function (l) {
+      var box = $("gal-top"); if (!box || !l.length) return;
+      box.innerHTML = '<div class="row between"><h2 style="margin:0">' + esc(VSP.t("gal.top")) + '</h2><a href="#album/top:' + esc(season || "all") + '" data-href="#album/top:' + esc(season || "all") + '">' + esc(VSP.t("gal.top_all")) + "</a></div>" +
+        '<div class="gal-strip">' + l.map(function (x) { return '<a href="#album/top:' + esc(season || "all") + '"><img alt="" data-thumb="' + esc(x.photo) + '"><span>❤️ ' + x.n + "</span></a>"; }).join("") + "</div>";
+      box.hidden = false; loadThumbs(box);
+    }).catch(function () {});
   } };
   VSP.pages.album = { tab: "club", render: function (id, el, title) {
+    // ❤️ G4 «Les més votades» of a season as an album of their own
+    if (/^top:/.test(id)) {
+      var s = id.slice(4), all = albums(), caps = {};
+      all.forEach(function (x) { Object.keys(x.captions || {}).forEach(function (k) { caps[k] = x.captions[k]; }); });
+      title(VSP.t("gal.top")); el.innerHTML = '<div class="empty">' + esc(VSP.t("common.loading")) + "</div>";
+      topLiked(all.filter(function (x) { return s === "all" || VSP.galSeason(x.date) === s; }), 60).then(function (l) {
+        drawAlbum({ id: id, title: VSP.t("gal.top") + (s === "all" ? "" : " · " + s), date: "", teams: [], photos: l.map(function (x) { return x.photo; }), captions: caps }, el, title);
+      }, function () { el.innerHTML = '<div class="empty">' + esc(VSP.t("gal.photo_failed")) + "</div>"; });
+      return;
+    }
     var a = albums().filter(function (x) { return x.id === id; })[0];
     if (!a) { title(VSP.t("gal.album")); el.innerHTML = '<div class="empty">' + esc(VSP.t("gal.album_missing")) + "</div>"; return; }
-    title(a.title);
-    el.innerHTML = '<p class="meta">' + esc(VSP.fmtDate(a.date, true)) + "</p>" + VSP.chips(VSP.teamsOf({ equips: a.teams })) +
-      (a.link ? '<p><a class="btn ghost small" href="' + esc(a.link) + '" target="_blank" rel="noopener">' + esc(VSP.t("gal.open_album")) + "</a></p>" : "") +
-      '<div class="grid">' + a.photos.map(function (p, i) {
-        return '<button class="ph" data-ph="' + i + '" aria-label="' + esc(VSP.t("gal.photo_n", i + 1, a.photos.length)) + '"><img alt="" loading="lazy" data-thumb="' + esc(p) + '"></button>';
-      }).join("") + "</div>";
-    loadThumbs(el);
-    VSP.each("[data-ph]", function (b) { b.onclick = function () { lightbox(a.photos, +b.getAttribute("data-ph")); }; }, el);
+    markSeen(a.id);   // 🆕 G5
+    drawAlbum(a, el, title);
   } };
-  function lightbox(photos, i) {
-    var box = $("lightbox");
+  /** One album: the grid, ▶️ slideshow (G3), ☑️ pick several (G1) to share or download in a zip. */
+  function drawAlbum(a, el, title) {
+    title(a.title);
+    var picking = false, sel = [], busy = "";
+    function draw() {
+      el.innerHTML = (a.date ? '<p class="meta">' + esc(VSP.fmtDate(a.date, true)) + "</p>" + VSP.chips(VSP.teamsOf({ equips: a.teams })) : "") +
+        (a.link ? '<p><a class="btn ghost small" href="' + esc(a.link) + '" target="_blank" rel="noopener">' + esc(VSP.t("gal.open_album")) + "</a></p>" : "") +
+        (a.photos.length ? '<div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0">' + (picking
+          ? '<b>' + esc(VSP.t("gal.selected", sel.length)) + '</b><button type="button" class="btn ghost small" id="al-all">☑️</button>' +
+            '<button type="button" class="btn primary small" id="al-share"' + (sel.length && !busy ? "" : " disabled") + ">📤 " + esc(VSP.t("gal.share_n")) + "</button>" +
+            '<button type="button" class="btn ghost small" id="al-zip"' + (sel.length && !busy ? "" : " disabled") + ">⬇️ zip</button>" +
+            '<button type="button" class="btn ghost small" id="al-pick">' + esc(VSP.t("common.cancel")) + "</button>"
+          : '<button type="button" class="btn ghost small" id="al-play">▶️ ' + esc(VSP.t("gal.slides")) + "</button>" +
+            '<button type="button" class="btn ghost small" id="al-pick">☑️ ' + esc(VSP.t("gal.pick")) + "</button>" +
+            '<button type="button" class="btn ghost small" id="al-zipall"' + (busy ? " disabled" : "") + ">⬇️ " + esc(VSP.t("gal.zip_all")) + "</button>") + "</div>" : "") +
+        (busy ? '<p class="meta" role="status">' + esc(busy) + "</p>" : "") +
+        '<div class="grid">' + a.photos.map(function (p, i) {
+          var on = sel.indexOf(i) >= 0;
+          return '<button class="ph' + (on ? " on" : "") + '" data-ph="' + i + '" aria-pressed="' + on + '" aria-label="' + esc(VSP.t("gal.photo_n", i + 1, a.photos.length)) + '"><img alt="" loading="lazy" data-thumb="' + esc(p) + '">' + (on ? '<span class="ph-tick">✓</span>' : "") + "</button>";
+        }).join("") + "</div>";
+      loadThumbs(el);
+      VSP.each("[data-ph]", function (b) {
+        b.onclick = function () {
+          var i = +b.getAttribute("data-ph");
+          if (picking) { var k = sel.indexOf(i); if (k >= 0) sel.splice(k, 1); else sel.push(i); draw(); }
+          else lightbox(a.photos, i, a.title, false, a.captions);
+        };
+      }, el);
+      if ($("al-pick")) $("al-pick").onclick = function () { picking = !picking; sel = []; draw(); };
+      if ($("al-all")) $("al-all").onclick = function () { sel = a.photos.map(function (x, i) { return i; }); draw(); };
+      if ($("al-play")) $("al-play").onclick = function () { lightbox(a.photos, 0, a.title, true, a.captions); };
+      if ($("al-zipall")) $("al-zipall").onclick = function () { zip(a.photos.map(function (x, i) { return i; })); };
+      if ($("al-zip")) $("al-zip").onclick = function () { zip(sel.slice().sort(function (x, y) { return x - y; })); };
+      if ($("al-share")) $("al-share").onclick = function () { share(sel.slice().sort(function (x, y) { return x - y; })); };
+    }
+    function fetchAll(idx) {
+      var out = [];
+      return idx.reduce(function (p, i, k) {
+        return p.then(function () { busy = VSP.t("gal.fetching", k + 1, idx.length); draw(); return photoBytes(a.photos[i]); })
+          .then(function (b) { out.push({ name: VSP.photoFileName(a.title, i + 1), data: b }); });
+      }, Promise.resolve()).then(function () { return out; });
+    }
+    function done(e) { busy = ""; if (e && e.name !== "AbortError") VSP.toast && VSP.toast(VSP.t("gal.photo_failed")); draw(); }
+    function zip(idx) {
+      if (busy || !idx.length) return;
+      fetchAll(idx).then(function (files) {
+        download(VSP.makeZip(files), VSP.photoFileName(a.title, "fotos").replace(/\.jpg$/, ".zip")); picking = false; sel = []; done();
+      }, done);
+    }
+    function share(idx) {
+      if (busy || !idx.length) return;
+      fetchAll(idx).then(function (files) {
+        var fs = files.map(function (f) { return new File([f.data], f.name, { type: "image/jpeg" }); });
+        busy = ""; draw();
+        if (navigator.canShare && navigator.canShare({ files: fs })) return navigator.share({ files: fs, title: a.title });
+        download(VSP.makeZip(files), VSP.photoFileName(a.title, "fotos").replace(/\.jpg$/, ".zip"));
+      }).then(function () { picking = false; sel = []; done(); }, done);
+    }
+    draw();
+  }
+  /** "vsp_<album>_<n>.jpg" (as the app's GalleryActions.fileName). Pure: tested. */
+  VSP.photoFileName = function (album, n) {
+    var base = String(album || "").normalize ? String(album || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "") : String(album || "");
+    base = base.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "galeria";
+    return "vsp_" + base + "_" + n + ".jpg";
+  };
+  /** The photo as a Blob: data: URLs decoded here (the site's security policy does not let fetch() read them). */
+  function photoBlob(url) {
+    var m = /^data:([^;,]+);base64,(.*)$/.exec(url || "");
+    if (!m) return fetch(url).then(function (r) { return r.blob(); });
+    try {
+      var bin = atob(m[2]), a = new Uint8Array(bin.length);
+      for (var k = 0; k < bin.length; k++) a[k] = bin.charCodeAt(k);
+      return Promise.resolve(new Blob([a], { type: m[1] }));
+    } catch (e) { return Promise.reject(e); }
+  }
+  function lightbox(photos, i, albumTitle, autoplay, captions) {
+    var box = $("lightbox"), cur = null, timer = null, audio = null;
+    captions = captions || {};
+    // ▶️ G3 slideshow with the club chant
+    function play(on) {
+      clearTimeout(timer); timer = null;
+      if (on) { timer = setTimeout(function () { i = (i + 1) % photos.length; show(); play(true); }, 3500); if (!audio) { audio = new Audio("media/cantic.mp4"); audio.loop = true; } audio.play().catch(function () {}); }
+      else if (audio) audio.pause();
+      var b = box.querySelector(".lb-play"); if (b) b.textContent = on ? "⏸" : "▶️";
+    }
+    // ⬇️ 📤 vsp-v96 (app 01.72.03): save or share the photo shown (on iPhone «Comparteix» › «Desa la imatge» puts it in Photos)
+    function save() {
+      if (!cur) return;
+      var name = VSP.photoFileName(albumTitle, i + 1);
+      photoBlob(cur).then(function (b) {
+        var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name;
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      });
+    }
+    function share() {
+      if (!cur) return;
+      var name = VSP.photoFileName(albumTitle, i + 1);
+      photoBlob(cur).then(function (b) {
+        var f = new File([b], name, { type: "image/jpeg" });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: albumTitle || VSP.t("gal.title") });
+        save();
+      }).catch(function (e) { if (!e || e.name !== "AbortError") VSP.toast && VSP.toast(VSP.t("gal.photo_failed")); });
+    }
     function show() {
       var src = photos[i];
+      cur = null;
       box.innerHTML = '<button class="lb-close" aria-label="' + esc(VSP.t("common.close")) + '">×</button>' +
         (photos.length > 1 ? '<button class="lb-prev" aria-label="' + esc(VSP.t("gal.prev")) + '">‹</button><button class="lb-next" aria-label="' + esc(VSP.t("gal.next")) + '">›</button>' : "") +
-        '<div class="lb-img"><div class="empty" style="color:#fff">' + esc(VSP.t("common.loading")) + '</div></div><div class="lb-n">' + (i + 1) + " / " + photos.length + "</div>";
+        '<div class="lb-img"><div class="empty" style="color:#fff">' + esc(VSP.t("common.loading")) + '</div></div><div class="lb-n">' + (i + 1) + " / " + photos.length + "</div>" +
+        (captions[src] ? '<div class="lb-cap">' + esc(captions[src]) + "</div>" : "") +
+        '<div class="lb-act"><button type="button" class="lb-play" aria-label="' + esc(VSP.t("gal.slides")) + '">' + (timer ? "⏸" : "▶️") + '</button><button type="button" class="lb-save" aria-label="' + esc(VSP.t("gal.save")) + '">⬇️</button><button type="button" class="lb-share" aria-label="' + esc(VSP.t("gal.share")) + '">📤</button></div>';
       box.querySelector(".lb-close").onclick = close;
+      box.querySelector(".lb-save").onclick = save;
+      box.querySelector(".lb-play").onclick = function () { play(!timer); };
+      box.querySelector(".lb-share").onclick = share;
       if (photos.length > 1) {
         box.querySelector(".lb-prev").onclick = function () { i = (i + photos.length - 1) % photos.length; show(); };
         box.querySelector(".lb-next").onclick = function () { i = (i + 1) % photos.length; show(); };
       }
-      var put = function (url) { var holder = box.querySelector(".lb-img"); if (!holder) return; holder.innerHTML = ""; var img = document.createElement("img"); img.alt = ""; img.src = url; holder.appendChild(img); };
+      var put = function (url) { cur = url; var holder = box.querySelector(".lb-img"); if (!holder) return; holder.innerHTML = ""; var img = document.createElement("img"); img.alt = ""; img.src = url; holder.appendChild(img); pinch(img); };
       if (src.indexOf("fs:") === 0) {
         VSP.blob("fotos/" + src.slice(3), "jpeg").then(function (j) { if (photos[i] === src) put("data:image/jpeg;base64," + j); })
           .catch(function () { var h = box.querySelector(".lb-img"); if (h) h.innerHTML = '<div class="empty" style="color:#fff">' + esc(VSP.t("gal.photo_failed")) + "</div>"; });
       } else put(src);
     }
-    function close() { box.hidden = true; box.innerHTML = ""; document.removeEventListener("keydown", key); }
+    function close() { play(false); audio = null; box.hidden = true; box.innerHTML = ""; document.removeEventListener("keydown", key); }
+    // 🔍 G2 two fingers zoom (1× to 5×); zoomed, one finger moves the photo; double tap back to 1×
+    function pinch(img) {
+      var pts = {}, s = 1, x = 0, y = 0, d0 = 0, s0 = 1, last = null, tapAt = 0;
+      img.style.touchAction = "none";
+      function apply() { img.style.transform = "translate(" + x + "px," + y + "px) scale(" + s + ")"; }
+      function dist() { var p = Object.keys(pts).map(function (k) { return pts[k]; }); return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); }
+      img.addEventListener("pointerdown", function (e) {
+        pts[e.pointerId] = { x: e.clientX, y: e.clientY }; last = { x: e.clientX, y: e.clientY };
+        if (Object.keys(pts).length === 2) { d0 = dist(); s0 = s; }
+        var now = Date.now(); if (now - tapAt < 300) { s = 1; x = 0; y = 0; apply(); } tapAt = now;
+      });
+      img.addEventListener("pointermove", function (e) {
+        if (!pts[e.pointerId]) return;
+        pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+        var n = Object.keys(pts).length;
+        if (n === 2 && d0) { s = Math.min(5, Math.max(1, s0 * dist() / d0)); if (s === 1) { x = 0; y = 0; } apply(); }
+        else if (n === 1 && s > 1 && last) { x += e.clientX - last.x; y += e.clientY - last.y; apply(); }
+        last = { x: e.clientX, y: e.clientY };
+      });
+      function up(e) { delete pts[e.pointerId]; if (Object.keys(pts).length < 2) d0 = 0; }
+      img.addEventListener("pointerup", up); img.addEventListener("pointercancel", up);
+    }
     function key(e) {
       if (e.key === "Escape") close();
       else if (e.key === "ArrowLeft" && photos.length > 1) { i = (i + photos.length - 1) % photos.length; show(); }
       else if (e.key === "ArrowRight" && photos.length > 1) { i = (i + 1) % photos.length; show(); }
     }
     box.hidden = false; show(); document.addEventListener("keydown", key);
+    if (autoplay) play(true);
     box.querySelector(".lb-close").focus();
   }
 

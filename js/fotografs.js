@@ -20,8 +20,10 @@
     return null;
   };
   VSP.phAlbumDoc = function (meta, photos, uid, name, now) {
+    var peus = {};   // 💬 vsp-v97 (app 01.72.04) captions of the photos still in the album
+    photos.forEach(function (id) { var c = String((meta.peus || {})[id] || "").trim(); if (c) peus[id] = c.slice(0, 140); });
     return { titol: String(meta.titol || "").trim().slice(0, 80), data: String(meta.data || "").trim(), equips: (meta.equips || []).map(Number),
-      fotos: photos.slice(), portada: photos[0] || "", carpeta: VSP.phFolder(meta.carpeta), autor: uid, autorNom: String(name || "").slice(0, 60), created: now };
+      fotos: photos.slice(), portada: photos[0] || "", carpeta: VSP.phFolder(meta.carpeta), autor: uid, autorNom: String(name || "").slice(0, 60), created: now, peus: peus };
   };
 
   // ---- is this browser a photographer? (once a day, and when the page opens)
@@ -112,7 +114,7 @@
     function open(a) {
       editing = a; msg = ""; err = "";
       form = { titol: a ? a.titol : "", data: a ? a.data : today(), carpeta: a ? (a.carpeta || "") : "", teams: a ? (a.equips || []).map(Number) : [],
-        keep: a ? (a.fotos || []).slice() : [], removed: [], add: [], reading: 0 };
+        keep: a ? (a.fotos || []).slice() : [], removed: [], add: [], reading: 0, sel: [], peus: Object.assign({}, (a && a.peus) || {}) };
       draw();
     }
     function drawForm() {
@@ -121,10 +123,15 @@
         "<label>" + esc(T("ph.f_date")) + '<input id="pf-d" type="date" value="' + esc(form.data) + '"></label>' +
         "<label>" + esc(T("ph.f_folder")) + '<input id="pf-c" maxlength="120" placeholder="Lliga 2026-27/Jornada 3" value="' + esc(form.carpeta) + '"></label>' +
         '<p class="step">' + esc(T("ph.f_teams")) + '</p><div class="chips" id="pf-teams" role="group">' + chipsHtml() + "</div>" +
-        (form.keep.length ? '<p class="step">' + esc(T("ph.f_existing")) + '</p><div class="ph-grid">' + form.keep.map(function (id) {
-          var gone = form.removed.indexOf(id) >= 0;
-          return '<button type="button" data-px="' + esc(id) + '" aria-pressed="' + gone + '" style="' + (gone ? "opacity:.3" : "") + '"><img alt="" width="72" height="72" style="object-fit:cover" data-phthumb="' + esc(id) + '"></button>';
-        }).join("") + "</div>" : "") +
+        (form.keep.length ? '<p class="step">' + esc(T("ph.f_pick")) + '</p><div class="ph-grid">' + form.keep.map(function (id, i) {
+          var gone = form.removed.indexOf(id) >= 0, on = form.sel.indexOf(id) >= 0;
+          return '<button type="button" data-px="' + esc(id) + '" aria-pressed="' + on + '" style="position:relative;' + (gone ? "opacity:.3;" : "") + (on ? "outline:3px solid var(--brand);" : "") + '"><img alt="" width="72" height="72" style="object-fit:cover" data-phthumb="' + esc(id) + '">' +
+            (i === 0 && !gone ? '<span style="position:absolute;top:2px;left:2px">⭐</span>' : "") + (form.peus[id] ? '<span style="position:absolute;bottom:2px;left:2px">💬</span>' : "") + "</button>";
+        }).join("") + '</div><div class="row" id="pf-sel" style="flex-wrap:wrap;gap:6px;margin-top:6px">' + (form.sel.length
+          ? '<button type="button" class="btn ghost small" data-ps="front">⭐ ' + esc(T("ph.s_front")) + "</button>" +
+            (form.sel.length === 1 ? '<button type="button" class="btn ghost small" data-ps="left">◀</button><button type="button" class="btn ghost small" data-ps="right">▶</button><button type="button" class="btn ghost small" data-ps="cap">💬 ' + esc(T("ph.s_caption")) + "</button>" : "") +
+            '<button type="button" class="btn ghost small" data-ps="rm">🗑️ ' + esc(T("ph.s_remove", form.sel.length)) + '</button><button type="button" class="btn ghost small" data-ps="none">' + esc(T("ph.s_none")) + "</button>"
+          : '<button type="button" class="btn ghost small" data-ps="all">' + esc(T("ph.s_all")) + "</button>") + "</div>" : "") +
         '<label class="btn ghost small" style="margin-top:10px;display:inline-block">📷 ' + esc(T("ph.f_add")) + '<input type="file" id="pf-files" accept="image/*" multiple class="sr"></label>' +
         (form.reading ? '<p class="meta">' + esc(T("ph.reading", form.reading)) + "</p>" : "") +
         (form.add.length ? '<p class="meta">' + esc(T("ph.f_new", form.add.length)) + '</p><div class="ph-grid">' + form.add.map(function (ph, i) {
@@ -142,7 +149,27 @@
         if (t === 0) form.teams = []; else if (i >= 0) form.teams.splice(i, 1); else form.teams.push(t);
         draw();
       };
-      VSP.each("[data-px]", function (b) { b.onclick = function () { keepFields(); var id = b.getAttribute("data-px"), i = form.removed.indexOf(id); if (i >= 0) form.removed.splice(i, 1); else form.removed.push(id); draw(); }; }, el);
+      VSP.each("[data-px]", function (b) {
+        b.onclick = function () {
+          keepFields();
+          var id = b.getAttribute("data-px"), r = form.removed.indexOf(id), i = form.sel.indexOf(id);
+          if (r >= 0) form.removed.splice(r, 1); else if (i >= 0) form.sel.splice(i, 1); else form.sel.push(id);
+          draw();
+        };
+      }, el);
+      // 🗂️ M1 order and cover · M3 several at once · M5 captions
+      if ($("pf-sel")) $("pf-sel").onclick = function (ev) {
+        var b = ev.target.closest("button[data-ps]"); if (!b) return;
+        keepFields();
+        var a = b.getAttribute("data-ps"), sel = form.sel, keep = form.keep;
+        if (a === "all") form.sel = keep.filter(function (id) { return form.removed.indexOf(id) < 0; });
+        else if (a === "none") form.sel = [];
+        else if (a === "front") form.keep = keep.filter(function (id) { return sel.indexOf(id) >= 0; }).concat(keep.filter(function (id) { return sel.indexOf(id) < 0; }));
+        else if (a === "left" || a === "right") { var i = keep.indexOf(sel[0]), j = Math.max(0, Math.min(keep.length - 1, i + (a === "left" ? -1 : 1))); if (i >= 0 && i !== j) { keep.splice(i, 1); keep.splice(j, 0, sel[0]); } }
+        else if (a === "cap") { var t = prompt(T("ph.s_caption_q"), form.peus[sel[0]] || ""); if (t !== null) { t = t.trim().slice(0, 140); if (t) form.peus[sel[0]] = t; else delete form.peus[sel[0]]; } }
+        else if (a === "rm") { sel.forEach(function (id) { if (form.removed.indexOf(id) < 0) form.removed.push(id); }); form.sel = []; }
+        draw();
+      };
       VSP.each("[data-pn]", function (b) { b.onclick = function () { keepFields(); form.add.splice(+b.getAttribute("data-pn"), 1); draw(); }; }, el);
       $("pf-files").onchange = function () {
         keepFields();
@@ -158,7 +185,7 @@
     }
     function publish() {
       if (busy) return;
-      var meta = { titol: form.titol, data: form.data, carpeta: form.carpeta, equips: form.teams.slice() };
+      var meta = { titol: form.titol, data: form.data, carpeta: form.carpeta, equips: form.teams.slice(), peus: form.peus };
       var keep = form.keep.filter(function (id) { return form.removed.indexOf(id) < 0; }), add = form.add.slice(), removed = form.removed.slice();
       var e = VSP.phCheck(meta, keep.length + add.length);
       if (e) { err = T(e); draw(); return; }
@@ -178,6 +205,8 @@
       }).then(function () {
         return series(removed, function (pid) { return VSP.fs.del("fotos/" + pid).catch(function () {}); });
       }).then(function () {
+        // the other phones read the gallery again at once (rules: photographers may mark it since 01.72.04)
+        VSP.fs.set("canvis/contingut", { t: Date.now(), autor: uid }).catch(function () {});
         busy = false; form = null; editing = null; msg = T("ph.published"); VSP.toast && VSP.toast(T("ph.published"));
         return load().then(draw);
       }, function (e2) {

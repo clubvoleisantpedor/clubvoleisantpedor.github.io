@@ -473,8 +473,14 @@
           <div class="f" id="al-teams-l">Equips</div>
           <div class="chips" id="al-teams" role="group" aria-labelledby="al-teams-l"></div>
           <div id="al-existing-box" hidden>
-            <div class="f">Fotos de l'àlbum <span class="hint">(toca'n una per treure-la)</span></div>
+            <div class="f">Fotos de l'àlbum <span class="hint">(toca'n per triar-les; la primera ⭐ és la portada)</span></div>
             <div class="grid" id="al-existing"></div>
+            <div class="row" id="al-seltools" style="flex-wrap:wrap;gap:6px;margin-top:6px"></div>
+            <div class="box" id="al-move" hidden>
+              <label class="f" for="al-move-to">Mou les fotos triades a</label><select id="al-move-to"></select>
+              <input id="al-move-new" maxlength="80" placeholder="Títol de l'àlbum nou">
+              <div class="row" style="margin-top:8px"><button class="btn primary small" type="button" id="al-move-go">📦 Mou-les</button><button class="btn ghost small" type="button" id="al-move-x">Cancel·la</button></div>
+            </div>
           </div>
           <label class="btn ghost small" style="margin-top:12px"><input type="file" id="al-files" accept="image/*" multiple class="sr"><span>📷 Afegeix fotos</span></label>
           <p class="muted small" id="al-new-count"></p>
@@ -489,6 +495,23 @@
       </section>
       <section>
         <h2>🖼️ Àlbums <span class="spacer"></span><button class="btn primary small" type="button" id="al-newbtn">＋ Nou àlbum</button></h2>
+        <!-- 🗂️ app 01.72.04: M4 rename a folder · M10 archive a season (board) -->
+        <div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn ghost small" type="button" id="al-rf-open">🗂️ Reanomena una carpeta</button>
+          <button class="btn ghost small" type="button" id="al-ar-open" hidden>📦 Arxiva una temporada</button></div>
+        <div class="box" id="al-rf" hidden>
+          <label class="f" for="al-rf-from">Carpeta</label><select id="al-rf-from"></select>
+          <label class="f" for="al-rf-to">Nom nou</label><input id="al-rf-to" maxlength="200">
+          <div class="row" style="margin-top:8px"><button class="btn primary small" type="button" id="al-rf-go">Reanomena</button><button class="btn ghost small" type="button" id="al-rf-x">Cancel·la</button></div>
+          <p class="msg" id="al-rf-msg" role="status"></p>
+        </div>
+        <div class="box" id="al-ar" hidden>
+          <p class="muted small">Desa tots els àlbums d'una temporada en un fitxer zip, amb les fotos a mida completa. Després, si vols, els pots treure de la galeria per alliberar espai.</p>
+          <label class="f" for="al-ar-s">Temporada</label><select id="al-ar-s"></select>
+          <div class="row" style="margin-top:8px"><button class="btn primary small" type="button" id="al-ar-go">⬇️ Fes el zip</button><button class="btn ghost small" type="button" id="al-ar-x">Tanca</button></div>
+          <p class="msg" id="al-ar-msg" role="status"></p>
+          <div id="al-ar-del" hidden><p class="small">Per treure de la galeria tots els àlbums d'aquesta temporada (no es poden recuperar), escriu-la:</p>
+            <input id="al-ar-conf" maxlength="10"><button class="btn danger small" type="button" id="al-ar-delgo">🗑️ Treu-los de la galeria</button></div>
+        </div>
         <p class="muted small">Surten a Club › Galeria de tots els mòbils. Toca «Edita» per afegir-hi o treure'n fotos.</p>
         <div id="al-list"><div class="empty">Carregant…</div></div>
       </section>
@@ -4066,7 +4089,99 @@
   // =====================================================================
   // 5. GALERIA: àlbums (albums/{id} + fotos/{id}) i fotos proposades per les famílies
   var albums = [], alEditing = null, alTeams = [], alKeep = [], alRemoved = [], alNew = [], alBusy = false, proposals = [];
-  function loadGallery() { loadAlbums(); loadProposals(); }
+  function loadGallery() { loadAlbums(); loadProposals(); $("al-ar-open").hidden = !H.isJunta(S.me); }
+  // ---- 🗂️ M4 rename a folder in every album this editor may change
+  function editableAlbums() { return albums.filter(function (x) { return H.canPublishFor(S.me, H.teamsOf(x.d)); }); }
+  /** "A/B/C" with [from] → [to] ("A" → "X": "X/B/C"); null when not inside. Pure: same as the app's AlbumOps.renameFolder. */
+  function renameFolderPath(p, from, to) {
+    var a = H.albumFolder(p).split("/").filter(Boolean), f = H.albumFolder(from).split("/").filter(Boolean), t = H.albumFolder(to).split("/").filter(Boolean);
+    if (!f.length || a.length < f.length) return null;
+    for (var i = 0; i < f.length; i++) if (a[i].toLowerCase() !== f[i].toLowerCase()) return null;
+    return t.concat(a.slice(f.length)).slice(0, 5).join("/");
+  }
+  $("al-rf-open").onclick = function () {
+    var f = H.albumFolders(editableAlbums().map(function (x) { return x.d; }));
+    if (!f.length) { toast("Cap dels teus àlbums no té carpeta.", true); return; }
+    $("al-rf-from").innerHTML = f.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + "</option>"; }).join("");
+    $("al-rf-to").value = f[0]; $("al-rf").hidden = false; setMsg($("al-rf-msg"), "");
+  };
+  $("al-rf-from").onchange = function () { $("al-rf-to").value = this.value; };
+  $("al-rf-x").onclick = function () { $("al-rf").hidden = true; };
+  $("al-rf-go").onclick = function () {
+    var from = $("al-rf-from").value, to = $("al-rf-to").value.trim(), b = this;
+    if (!to || to === from) return;
+    var list = editableAlbums().map(function (x) { return { a: x, p: renameFolderPath(x.d.carpeta, from, to) }; }).filter(function (x) { return x.p !== null; });
+    b.disabled = true; setMsg($("al-rf-msg"), "Desant…");
+    series(list, function (x) {
+      var d = x.a.d, meta = { titol: d.titol, data: d.data, equips: H.teamsOf(d), carpeta: x.p };
+      var data = H.stamp(H.albumDoc(meta, photoIds(x.a)), S.me, S.uid, nowIso()); data.peus = capsFor(d.peus || {}, photoIds(x.a));
+      if (d.autorNom) data.autorNom = d.autorNom;
+      return fsReplace(x.a.path, data, null, true);
+    }).then(function () { torBump(); $("al-rf").hidden = true; toast("✅ Carpeta reanomenada a " + list.length + " àlbums"); loadAlbums(); },
+      function (e) { setMsg($("al-rf-msg"), errOf(e), "err"); }).then(function () { b.disabled = false; });
+  };
+  // ---- 📦 M10 a season in a zip (board), then out of the gallery
+  function seasonOf(day) { var m = /^(\d{4})-(\d{2})/.exec(day || ""); if (!m) return null; var y = +m[1] - (+m[2] >= 8 ? 0 : 1); return y + "-" + ("0" + ((y + 1) % 100)).slice(-2); }
+  function albumsOfSeason(s) { return albums.filter(function (x) { return seasonOf(x.d.data) === s; }); }
+  $("al-ar-open").onclick = function () {
+    var ss = albums.map(function (x) { return seasonOf(x.d.data); }).filter(function (x, i, l) { return x && l.indexOf(x) === i; }).sort();
+    $("al-ar-s").innerHTML = ss.map(function (x) { var l = albumsOfSeason(x); return '<option value="' + x + '">' + x + " · " + l.length + " àlbums, " + l.reduce(function (n, a) { return n + photoIds(a).length; }, 0) + " fotos</option>"; }).join("");
+    $("al-ar").hidden = false; $("al-ar-del").hidden = true; setMsg($("al-ar-msg"), "");
+  };
+  $("al-ar-x").onclick = function () { $("al-ar").hidden = true; };
+  $("al-ar-s").onchange = function () { $("al-ar-del").hidden = true; setMsg($("al-ar-msg"), ""); };
+  $("al-ar-go").onclick = function () {
+    var s = $("al-ar-s").value, list = albumsOfSeason(s), files = [], total = list.reduce(function (n, a) { return n + photoIds(a).length; }, 0), k = 0, b = this;
+    if (!list.length) return;
+    b.disabled = true;
+    series(list, function (a) {
+      var dir = (H.albumFolder(a.d.carpeta) ? H.albumFolder(a.d.carpeta) + "/" : "") + ((a.d.data || "") + " " + (a.d.titol || "")).replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) + " [" + a.id.slice(0, 6) + "]";
+      return series(photoIds(a), function (id, i) {
+        setMsg($("al-ar-msg"), "Arxivant foto " + (++k) + " de " + total + "…");
+        return api("GET", "fotos/" + encodeURIComponent(id), null, "mask.fieldPaths=jpeg").then(function (r) {
+          var j = H.doc(r).d.jpeg; if (!j) return;
+          var bin = atob(j), u = new Uint8Array(bin.length); for (var q = 0; q < bin.length; q++) u[q] = bin.charCodeAt(q);
+          files.push({ name: dir + "/" + ("00" + (i + 1)).slice(-3) + ".jpg", data: u });
+          var c = (a.d.peus || {})[id]; if (c) files.push({ name: dir + "/" + ("00" + (i + 1)).slice(-3) + ".txt", data: new TextEncoder().encode(String(c)) });
+        });
+      });
+    }).then(function () {
+      var z = makeZip(files), el = document.createElement("a");
+      el.href = URL.createObjectURL(z); el.download = "VoleiSantpedor_galeria_" + s + ".zip"; document.body.appendChild(el); el.click();
+      setTimeout(function () { URL.revokeObjectURL(el.href); el.remove(); }, 4000);
+      setMsg($("al-ar-msg"), "✅ Descarregat: VoleiSantpedor_galeria_" + s + ".zip. Guarda'l en un lloc segur (Drive, ordinador…).", "ok");
+      $("al-ar-conf").value = ""; $("al-ar-del").hidden = false;
+    }, function (e) { setMsg($("al-ar-msg"), errOf(e), "err"); }).then(function () { b.disabled = false; });
+  };
+  $("al-ar-delgo").onclick = function () {
+    var s = $("al-ar-s").value, list = albumsOfSeason(s), b = this;
+    if ($("al-ar-conf").value.trim() !== s) { toast("Escriu " + s + " per confirmar", true); return; }
+    b.disabled = true;
+    series(list, function (a, i) {
+      setMsg($("al-ar-msg"), "Esborrant àlbum " + (i + 1) + " de " + list.length + "…");
+      return series(photoIds(a), function (id) { return fsDelete("fotos/" + id).catch(function () {}); }).then(function () { return fsDelete(a.path, a.d.titol); });
+    }).then(function () { torBump(); setMsg($("al-ar-msg"), "✅ " + list.length + " àlbums trets de la galeria", "ok"); $("al-ar-del").hidden = true; loadAlbums(); },
+      function (e) { setMsg($("al-ar-msg"), errOf(e), "err"); }).then(function () { b.disabled = false; });
+  };
+  /** A zip without compression (photos are JPEG already): [{name, data: Uint8Array}] → Blob (same as js/club.js). */
+  var CRC = null;
+  function makeZip(files) {
+    if (!CRC) { CRC = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; } }
+    function crc32(d) { var x = 0xFFFFFFFF; for (var i = 0; i < d.length; i++) x = CRC[(x ^ d[i]) & 0xFF] ^ (x >>> 8); return (x ^ 0xFFFFFFFF) >>> 0; }
+    function u16(v) { return [v & 255, (v >>> 8) & 255]; }
+    function u32(v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+    var parts = [], central = [], off = 0;
+    files.forEach(function (f) {
+      var name = new TextEncoder().encode(f.name), crc = crc32(f.data), size = f.data.length;
+      var head = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(size), u32(size), u16(name.length), u16(0));
+      parts.push(new Uint8Array(head), name, f.data);
+      central.push(new Uint8Array([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(size), u32(size),
+        u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off))), name);
+      off += head.length + name.length + size;
+    });
+    var csize = central.reduce(function (n, x) { return n + x.length; }, 0);
+    return new Blob(parts.concat(central, [new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(csize), u32(off), u16(0)))]), { type: "application/zip" });
+  }
   function loadAlbums() {
     $("al-list").innerHTML = loadingHtml();
     return fsList("albums").then(function (l) { albums = sortByDataDesc(l); renderAlbums(); })
@@ -4114,20 +4229,95 @@
     $("al-carpeta").value = a ? String(a.d.carpeta || "") : "";
     $("al-carpetes").innerHTML = H.albumFolders(albums.map(function (x) { return x.d; })).map(function (f) { return '<option value="' + esc(f) + '">'; }).join("");
     alTeams = a ? H.teamsOf(a.d) : (H.isJunta(S.me) ? [] : H.allowedTeams(S.me, TEAM_ORDER).slice(0, 1));
-    alKeep = a ? photoIds(a) : []; alRemoved = []; alNew = [];
+    alKeep = a ? photoIds(a) : []; alRemoved = []; alNew = []; alSel = []; alCaps = Object.assign({}, (a && a.d.peus) || {});
+    $("al-move").hidden = true;
     renderAlbumForm(); setMsg($("al-msg"), "");
     $("al-form-sec").hidden = false; $("al-form-sec").scrollIntoView({ behavior: "smooth", block: "start" }); $("al-titol").focus();
   }
+  // 🗂️ app 01.72.04: M1 order and cover · M3 several at once · M5 captions · M2 move to another album
+  var alSel = [], alCaps = {};
   function renderAlbumForm() {
     $("al-teams-l").textContent = H.isJunta(S.me) ? "Equips (cap = tot el club)" : "Equips *";
     renderAlbumTeams();
-    $("al-existing-box").hidden = !alKeep.length;
-    $("al-existing").innerHTML = alKeep.map(function (id, i) {
-      return '<button type="button" data-alx="' + i + '" aria-pressed="' + (alRemoved.indexOf(id) >= 0) + '" aria-label="Foto ' + (i + 1) + ' (treu-la)"><img alt="" data-ph="' + esc(id) + '"></button>';
-    }).join("");
-    Array.prototype.forEach.call($("al-existing").querySelectorAll("img[data-ph]"), function (img) { showImage(H.PHOTO_SCHEME + img.getAttribute("data-ph"), img); });
+    renderExisting();
     renderAlbumNew();
   }
+  function renderExisting() {
+    $("al-existing-box").hidden = !alKeep.length;
+    $("al-existing").innerHTML = alKeep.map(function (id, i) {
+      var gone = alRemoved.indexOf(id) >= 0, on = alSel.indexOf(id) >= 0;
+      return '<button type="button" data-alx="' + i + '" aria-pressed="' + on + '" style="position:relative;' + (gone ? "opacity:.3;" : "") + (on ? "outline:3px solid var(--brand);" : "") + '" aria-label="Foto ' + (i + 1) + '">' +
+        '<img alt="" data-ph="' + esc(id) + '">' + (i === 0 && !gone ? '<span style="position:absolute;top:2px;left:2px">⭐</span>' : "") +
+        (alCaps[id] ? '<span style="position:absolute;bottom:2px;left:2px">💬</span>' : "") + (gone ? '<span style="position:absolute;top:2px;right:2px">↩️</span>' : "") + "</button>";
+    }).join("");
+    Array.prototype.forEach.call($("al-existing").querySelectorAll("img[data-ph]"), function (img) { showImage(H.PHOTO_SCHEME + img.getAttribute("data-ph"), img); });
+    var n = alSel.length, t = $("al-seltools");
+    t.innerHTML = !alKeep.length ? "" : !n ? '<button type="button" class="btn ghost small" data-st="all">Tria-les totes</button>' :
+      '<button type="button" class="btn ghost small" data-st="front">⭐ Primeres (portada)</button>' +
+      (n === 1 ? '<button type="button" class="btn ghost small" data-st="left">◀</button><button type="button" class="btn ghost small" data-st="right">▶</button><button type="button" class="btn ghost small" data-st="cap">💬 Peu de foto</button>' : "") +
+      '<button type="button" class="btn ghost small" data-st="rm">🗑️ Treu (' + n + ")</button>" +
+      (alEditing ? '<button type="button" class="btn ghost small" data-st="move">📦 Mou (' + n + ")…</button>" : "") +
+      '<button type="button" class="btn ghost small" data-st="none">Desfés la selecció</button>';
+  }
+  $("al-seltools").onclick = function (ev) {
+    var b = ev.target.closest("button[data-st]"); if (!b) return;
+    var a = b.getAttribute("data-st");
+    if (a === "all") alSel = alKeep.filter(function (id) { return alRemoved.indexOf(id) < 0; });
+    else if (a === "none") alSel = [];
+    else if (a === "front") alKeep = alKeep.filter(function (id) { return alSel.indexOf(id) >= 0; }).concat(alKeep.filter(function (id) { return alSel.indexOf(id) < 0; }));
+    else if (a === "left" || a === "right") {
+      var i = alKeep.indexOf(alSel[0]), j = Math.max(0, Math.min(alKeep.length - 1, i + (a === "left" ? -1 : 1)));
+      if (i >= 0 && i !== j) { alKeep.splice(i, 1); alKeep.splice(j, 0, alSel[0]); }
+    } else if (a === "cap") {
+      var t = prompt("Peu de foto (curt; buit per treure'l):", alCaps[alSel[0]] || "");
+      if (t !== null) { t = t.trim().slice(0, 140); if (t) alCaps[alSel[0]] = t; else delete alCaps[alSel[0]]; }
+    } else if (a === "rm") { alSel.forEach(function (id) { if (alRemoved.indexOf(id) < 0) alRemoved.push(id); }); alSel = []; }
+    else if (a === "move") { openMove(); return; }
+    renderExisting();
+  };
+  function openMove() {
+    var mine = albums.filter(function (x) { return x !== alEditing && H.canPublishFor(S.me, H.teamsOf(x.d)); });
+    $("al-move-to").innerHTML = '<option value="">➕ A un àlbum nou</option>' + mine.map(function (x, i) { return '<option value="' + i + '">' + esc((x.d.data || "") + " · " + (x.d.titol || "")) + "</option>"; }).join("");
+    $("al-move-to").onchange = function () { $("al-move-new").hidden = !!this.value; };
+    $("al-move-new").hidden = false; $("al-move-new").value = ""; $("al-move").hidden = false;
+    $("al-move-x").onclick = function () { $("al-move").hidden = true; };
+    $("al-move-go").onclick = function () {
+      var v = $("al-move-to").value, target = v ? mine[+v] : null, title = $("al-move-new").value.trim();
+      if (!target && !title) { toast("Posa el títol de l'àlbum nou", true); return; }
+      $("al-move-go").disabled = true;
+      movePhotos(alEditing, alSel.slice(), target, title).then(function (n) {
+        toast("✅ " + n + " fotos mogudes"); $("al-move").hidden = true; $("al-form-sec").hidden = true; alEditing = null; alSel = []; loadAlbums();
+      }, function (e) { toast(errOf(e), true); }).then(function () { $("al-move-go").disabled = false; });
+    };
+  }
+  /** M2: a photo document can't change (rules): each one is copied to the target album and the old one deleted; an emptied album goes. */
+  function movePhotos(from, ids, target, newTitle) {
+    var tMeta = target ? { titol: target.d.titol, data: target.d.data, equips: H.teamsOf(target.d), carpeta: target.d.carpeta || "" }
+      : { titol: newTitle, data: from.d.data || todayIso(), equips: H.teamsOf(from.d), carpeta: from.d.carpeta || "" };
+    var tIds = target ? photoIds(target) : [], tCaps = Object.assign({}, (target && target.d.peus) || {}), path = target ? target.path : null;
+    var fCaps = (from.d.peus) || {}, moved = [];
+    function saveTarget() {
+      var data = H.stamp(H.albumDoc(tMeta, tIds), S.me, S.uid, nowIso()); data.peus = capsFor(tCaps, tIds);
+      if (path) return fsReplace(path, data, null, true);
+      return fsCreate("albums", data).then(function (p) { path = p; });
+    }
+    return saveTarget().then(function () {
+      var tid = path.split("/").pop();
+      return series(ids, function (id) {
+        return api("GET", "fotos/" + encodeURIComponent(id)).then(function (r) {
+          var d = H.doc(r).d;
+          return fsCreate("fotos", { album: tid, equips: tMeta.equips.slice(), jpeg: d.jpeg, thumb: d.thumb, w: d.w, h: d.h, autor: S.uid });
+        }).then(function (np) { var nid = np.split("/").pop(); tIds.push(nid); if (fCaps[id]) tCaps[nid] = fCaps[id]; moved.push(id); return saveTarget(); });
+      });
+    }).then(function () {
+      var left = photoIds(from).filter(function (id) { return moved.indexOf(id) < 0; });
+      var meta = { titol: from.d.titol, data: from.d.data, equips: H.teamsOf(from.d), carpeta: from.d.carpeta || "" };
+      var data = H.stamp(H.albumDoc(meta, left), S.me, S.uid, nowIso()); data.peus = capsFor(fCaps, left);
+      return (left.length ? fsReplace(from.path, data, null, true) : fsDelete(from.path, from.d.titol));
+    }).then(function () { return series(moved, function (id) { return fsDelete("fotos/" + id).catch(function () {}); }); })
+      .then(function () { torBump(); return moved.length; });
+  }
+  function capsFor(caps, ids) { var o = {}; ids.forEach(function (id) { if (caps[id]) o[id] = String(caps[id]).slice(0, 140); }); return o; }
   function renderAlbumNew() {
     $("al-new-count").textContent = alNew.length ? alNew.length + " fotos noves per pujar" : "";
     $("al-new").innerHTML = alNew.map(function (ph, i) {
@@ -4147,9 +4337,9 @@
   };
   $("al-existing").onclick = function (ev) {
     var b = ev.target.closest("button[data-alx]"); if (!b) return;
-    var id = alKeep[+b.getAttribute("data-alx")], i = alRemoved.indexOf(id);
-    if (i >= 0) alRemoved.splice(i, 1); else alRemoved.push(id);
-    b.setAttribute("aria-pressed", String(i < 0));
+    var id = alKeep[+b.getAttribute("data-alx")], r = alRemoved.indexOf(id), i = alSel.indexOf(id);
+    if (r >= 0) alRemoved.splice(r, 1); else if (i >= 0) alSel.splice(i, 1); else alSel.push(id);
+    renderExisting();
   };
   $("al-new").onclick = function (ev) {
     var b = ev.target.closest("button[data-aln]"); if (!b) return;
@@ -4177,6 +4367,7 @@
     var teams = H.uniqInts(meta.equips), ids = keep.slice(), path = alEditing ? alEditing.path : null, exists = !!alEditing;
     function save() {
       var data = H.stamp(H.albumDoc(meta, ids), S.me, S.uid, nowIso());
+      data.peus = capsFor(alCaps, ids);   // 💬 M5
       if (path) return fsReplace(path, data, null, true);
       return fsCreate("albums", data).then(function (p) { path = p; });
     }
@@ -4190,7 +4381,7 @@
     }).then(function () {
       return series(removed, function (id) { return fsDelete("fotos/" + id).catch(function () {}); });
     }).then(function () {
-      alNew = []; $("al-form-sec").hidden = true; alEditing = null; toast(exists ? "Desat i publicat." : "Àlbum publicat."); loadAlbums();
+      alNew = []; $("al-form-sec").hidden = true; alEditing = null; torBump(); toast(exists ? "Desat i publicat." : "Àlbum publicat."); loadAlbums();
     }).catch(function (e) { setMsg(msg, errOf(e) + (ids.length > keep.length ? " (s'han desat " + (ids.length - keep.length) + " fotos noves)" : ""), "err"); loadAlbums(); })
       .then(function () { alBusy = false; $("al-save").disabled = false; });
   };

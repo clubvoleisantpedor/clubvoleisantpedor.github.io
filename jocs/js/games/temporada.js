@@ -262,6 +262,8 @@
     // 🗓️ J-17 no festivity: the period of the volleyball year (the game is always open)
     var per = fest ? null : periodOn(new Date());
     var f = fest ? FEST[fest] : PERIODS[per], theme = fest ? THEMES[fest] : PERIODS[per];
+    // 😂 the 28th of December: «Caça llufes» (app 01.72.05)
+    if (VSPG.innDay && VSPG.innDay()) theme = { good: ["🧍", "🧍", "🧍", "🏐"], bad: ["🙃"], prize: [] };
     var prop = fest ? (typeof VSPG.propFor === "function" ? VSPG.propFor(fest) : f.prop) : null;
 
     var cv = document.createElement("canvas");
@@ -409,6 +411,7 @@
   }
 
   function helpText() {
+    if (VSPG.innDay && VSPG.innDay()) return tr("inn.game_help");
     var k = today();
     if (!k) { var p = PERIODS[periodOn(new Date())]; return tr("sea.help", p.emoji + " " + p.title + "!", distinct(p.good).join(" "), p.bad.join(" ")); }
     var t = THEMES[k];

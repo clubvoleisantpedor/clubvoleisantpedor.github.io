@@ -230,8 +230,21 @@
         ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.strokeRect(34, 52, 132, 15);
       });
     }
+    // 😂 the 28th of December somebody stuck a llufa on her (app 01.72.05 Pili.drawLlufa)
+    if (VSPG.innDay()) {
+      ctx.save(); ctx.translate(171, 92); ctx.rotate(12 * Math.PI / 180); ctx.translate(-171, -92);
+      ctx.beginPath(); ctx.arc(171, 100, 8, 0, Math.PI * 2);
+      var d = [164, 108, 178, 108, 193, 119, 189, 124, 179, 117, 180, 133, 186, 150, 178, 150, 171, 137, 164, 150, 156, 150, 162, 133, 163, 117, 153, 124, 149, 119];
+      ctx.moveTo(d[0], d[1]); for (var q = 2; q < d.length; q += 2) ctx.lineTo(d[q], d[q + 1]); ctx.closePath();
+      ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = "#90A4AE"; ctx.stroke();
+      ctx.beginPath(); ctx.arc(171, 100, 4, 0.35, Math.PI - 0.35); ctx.strokeStyle = "#546E7A"; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = "rgba(255,245,157,.8)"; ctx.fillRect(164, 86, 14, 8);
+      ctx.restore();
+    }
     ctx.restore();
   };
+  /** 😂 Sants Innocents (28 December). */
+  VSPG.innDay = function (d) { d = d || new Date(); return d.getMonth() === 11 && d.getDate() === 28; };
 
   /** Sizes a canvas for the screen density; returns its 2D context in CSS pixels. */
   VSPG.setupCanvas = function (canvas, w, h) {

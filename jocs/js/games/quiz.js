@@ -113,6 +113,11 @@
     root.appendChild(col);
 
     var questions = round(bank(), api.rnd);
+    // 😂 the 28th of December: three trick questions (every answer is right), app 01.72.05
+    if (VSPG.innDay && VSPG.innDay()) [1, 2, 3].forEach(function (n, k) {
+      var q = parse(tr("inn.quiz" + n)); if (!q) return;
+      q.trick = true; var at = [2, 5, 8][k]; if (at < questions.length) questions[at] = q;
+    });
     var index = 0, chosen = null, score = 0, hits = 0, left = SECONDS;
     var ended = false, stopped = false, raf = 0, last = 0;
     var bar = null, buttons = [];
@@ -123,7 +128,7 @@
       if (chosen !== null || ended) return;
       var q = questions[index];
       chosen = (i === null) ? -1 : i;
-      var pts = points(i === q.correct, left);
+      var pts = points(i !== null && (q.trick || i === q.correct), left);
       score += pts;
       if (pts > 0) hits++;
       api.setScore(score);
@@ -179,14 +184,15 @@
       var q = questions[index];
       buttons.forEach(function (btn, i) {
         btn.disabled = true;
-        if (i === q.correct) btn.className = "vg-ans ok";
+        if (i === q.correct || (q.trick && i === chosen)) btn.className = "vg-ans ok";
         else if (i === chosen) btn.className = "vg-ans ko";
         else btn.className = "vg-ans dim";
       });
       var fb = el("div", "vg-fb");
-      fb.appendChild(pili(60, chosen === q.correct ? "cheer" : "sad"));
+      var ok = chosen === q.correct || (q.trick && chosen !== -1);
+      fb.appendChild(pili(60, ok ? "cheer" : "sad"));
       var t = el("div", "vg-grow");
-      t.appendChild(el("b", null, chosen === q.correct ? tr("quiz.ok") : (chosen === -1 ? tr("quiz.time") : tr("quiz.ko"))));
+      t.appendChild(el("b", null, q.trick && chosen !== -1 ? tr("inn.quiz_ok") : chosen === q.correct ? tr("quiz.ok") : (chosen === -1 ? tr("quiz.time") : tr("quiz.ko"))));
       t.appendChild(el("div", "vg-small", q.explanation));
       fb.appendChild(t);
       col.appendChild(fb);
@@ -210,6 +216,7 @@
       col.appendChild(pili(140, hits >= 7 ? "cheer" : hits >= 4 ? "wink" : "sad", "champion"));
       col.appendChild(el("div", "vg-big", tr("quiz.end", score)));
       col.appendChild(el("div", null, tr("quiz.hits", hits, questions.length)));
+      if (questions.some(function (x) { return x.trick; })) col.appendChild(el("b", null, tr("inn.quiz_end")));
       api.end(score);
     }
 
