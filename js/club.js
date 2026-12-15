@@ -234,13 +234,27 @@
 
   // ---------- 🎶 club chant (app: ui/club/ChantScreen.kt; same video: media/cantic.mp4 = crest + recording)
   var CHANT = "media/cantic.mp4";
+  var CHANT_VERSIONS = [["", "🎶", "chant.official"], ["cant_disco", "🪩", "chant.v_disco"], ["cant_disco_classic", "🕺", "chant.v_disco_classic"],
+    ["cant_techno", "🎛️", "chant.v_techno"], ["cant_hardcore", "💥", "chant.v_hardcore"], ["cant_heavy", "🤘", "chant.v_heavy"], ["cant_classica", "🎻", "chant.v_classica"]];
   VSP.pages.cantic = { tab: "club", render: function (arg, el, title) {
     title(VSP.t("chant.title"));
     el.innerHTML = '<section class="chant"><img src="icons/icon-192.png" alt="" width="120" height="120">' +
       "<h2>«Vòlei Santpedor»</h2><p>" + esc(VSP.t("chant.intro")) + "</p>" +
-      '<audio controls preload="metadata" src="' + CHANT + '"></audio>' +
+      // 🎶 app 01.71.02: the versions of the chant (not official; dj/*.mp3, the same as the app's DJ)
+      '<div class="chips" id="chant-v" role="group" aria-label="' + esc(VSP.t("chant.versions")) + '">' +
+      CHANT_VERSIONS.map(function (v, i) { return '<button type="button" class="chip" data-cv="' + i + '" aria-pressed="' + (i === 0) + '">' + esc(v[1] + " " + VSP.t(v[2])) + "</button>"; }).join("") +
+      "</div>" + '<p class="muted small" id="chant-note" hidden>' + esc(VSP.t("chant.version_note")) + "</p>" +
+      '<audio controls preload="metadata" src="' + CHANT + '" id="chant-audio"></audio>' +
       '<p><button class="btn" type="button" id="chant-share">' + esc(VSP.t("chant.share")) + "</button></p>" +
-      '<p class="muted">' + esc(VSP.t("chant.share_hint")) + "</p></section>";
+      '<p class="muted" id="chant-hint">' + esc(VSP.t("chant.share_hint")) + "</p></section>";
+    $("chant-v").onclick = function (ev) {
+      var b = ev.target.closest("button[data-cv]"); if (!b) return;
+      var v = CHANT_VERSIONS[+b.getAttribute("data-cv")], au = $("chant-audio");
+      Array.prototype.forEach.call(document.querySelectorAll("#chant-v [data-cv]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      au.src = v[0] ? "dj/" + v[0] + ".mp3" : CHANT;
+      $("chant-note").hidden = !v[0]; $("chant-share").parentNode.hidden = !!v[0]; $("chant-hint").hidden = !!v[0];
+      if (v[0]) { var p = au.play(); if (p && p.catch) p.catch(function () {}); }
+    };
     $("chant-share").onclick = function () {
       var name = "cantic_volei_santpedor.mp4", label = VSP.t("chant.share_title");
       fetch(CHANT).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(function (b) {
