@@ -10,6 +10,13 @@
   // ---- pure (tested)
   VSP.phScale = function (w, h, max) { var s = Math.min(1, max / Math.max(w, h)); return [Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))]; };
   VSP.phB64Bytes = function (b64) { var n = (b64 || "").length; return Math.floor(n * 3 / 4) - ((b64 || "").slice(-2) === "==" ? 2 : (b64 || "").slice(-1) === "=" ? 1 : 0); };
+  /** M4 "A/B/C" with [from] renamed [to]; null when not inside (as the app's AlbumOps.renameFolder). Pure: tested. */
+  VSP.phRename = function (path, from, to) {
+    var a = VSP.phFolder(path).split("/").filter(Boolean), f = VSP.phFolder(from).split("/").filter(Boolean), t = VSP.phFolder(to).split("/").filter(Boolean);
+    if (!f.length || a.length < f.length) return null;
+    for (var i = 0; i < f.length; i++) if (a[i].toLowerCase() !== f[i].toLowerCase()) return null;
+    return t.concat(a.slice(f.length)).slice(0, 5).join("/");
+  };
   VSP.phFolder = function (s) { return String(s || "").split("/").map(function (x) { return x.trim().slice(0, 40); }).filter(Boolean).slice(0, 5).join("/"); };
   /** Error text (key) or null: title, date, 1..300 photos. Any team or none (= the whole club). */
   VSP.phCheck = function (meta, count) {
@@ -81,7 +88,52 @@
   // ---- 📸 the page: my albums and the album form
   VSP.pages["puja-fotos"] = { tab: "club", render: function (arg, el, title) {
     title(T("ph.title"));
-    var mine = null, editing = null, form = null, busy = false, msg = "", err = "";
+    var mine = null, editing = null, form = null, busy = false, msg = "", err = "", renaming = false, moving = false;
+    /** Every folder path of my albums ("A", "A/B"…). */
+    function folders() {
+      var seen = {}, out = [];
+      (mine || []).forEach(function (a) {
+        var parts = VSP.phFolder(a.carpeta).split("/").filter(Boolean);
+        for (var i = 1; i <= parts.length; i++) { var k = parts.slice(0, i).join("/"); if (!seen[k.toLowerCase()]) { seen[k.toLowerCase()] = 1; out.push(k); } }
+      });
+      return out.sort();
+    }
+    function bump() { VSP.fs.set("canvis/contingut", { t: Date.now(), autor: VSP.uid() }).catch(function () {}); }
+    function docOf(a, ids, peus, carpeta) {
+      return VSP.phAlbumDoc({ titol: a.titol, data: a.data, equips: a.equips || [], carpeta: carpeta === undefined ? a.carpeta : carpeta, peus: peus || a.peus || {} },
+        ids, VSP.uid(), cached().nom || "", new Date().toISOString());
+    }
+    /** M4: [from] becomes [to] in every album of mine (a folder and what is inside it). */
+    function renameFolder(from, to) {
+      if (!to || to === from) return;
+      var list = (mine || []).map(function (a) { return { a: a, p: VSP.phRename(a.carpeta, from, to) }; }).filter(function (x) { return x.p !== null; });
+      busy = true; msg = T("ph.saving"); draw();
+      series(list, function (x) { return VSP.fs.set("albums/" + x.a.id, docOf(x.a, x.a.fotos || [], null, x.p)); }).then(function () {
+        bump(); busy = false; renaming = false; msg = T("ph.rf_done", list.length); return load().then(draw);
+      }, function (e) { busy = false; err = VSP.errText ? VSP.errText(e) : String(e.message || e); draw(); });
+    }
+    /** M2: the picked photos to another album of mine (or a new one): copied (a photo can't change) and the old ones deleted. */
+    function movePhotos(from, ids, target, title) {
+      var uid = VSP.uid(), tMeta = target || { titol: title, data: from.data, equips: from.equips || [], carpeta: from.carpeta || "", peus: {} };
+      var tIds = target ? (target.fotos || []).slice() : [], tCaps = Object.assign({}, (target && target.peus) || {}), tid = target ? target.id : null;
+      var fCaps = from.peus || {}, moved = [];
+      function saveT() {
+        var d = docOf(tMeta, tIds, tCaps);
+        return tid ? VSP.fs.set("albums/" + tid, d) : VSP.fs.add("albums", d).then(function (n) { tid = n; });
+      }
+      return saveT().then(function () {
+        return series(ids, function (id, k) {
+          msg = T("ph.moving", k + 1, ids.length); draw();
+          return VSP.fs.get("fotos/" + encodeURIComponent(id)).then(function (p) {
+            return VSP.fs.add("fotos", { album: tid, equips: (tMeta.equips || []).map(Number), jpeg: p.jpeg, thumb: p.thumb, w: p.w, h: p.h, autor: uid });
+          }).then(function (nid) { tIds.push(nid); if (fCaps[id]) tCaps[nid] = fCaps[id]; moved.push(id); return saveT(); });
+        });
+      }).then(function () {
+        var left = (from.fotos || []).filter(function (id) { return moved.indexOf(id) < 0; });
+        return left.length ? VSP.fs.set("albums/" + from.id, docOf(from, left)) : VSP.fs.del("albums/" + from.id);
+      }).then(function () { return series(moved, function (id) { return VSP.fs.del("fotos/" + id).catch(function () {}); }); })
+        .then(function () { bump(); return moved.length; });
+    }
     function load() {
       return VSP.fs.query({ from: [{ collectionId: "albums" }], where: { fieldFilter: { field: { fieldPath: "autor" }, op: "EQUAL", value: { stringValue: VSP.uid() } } }, limit: 200 })
         .then(function (l) { mine = l.sort(function (a, b) { return String(a.data || "") < String(b.data || "") ? 1 : -1; }); }, function (e) { mine = mine || []; err = VSP.errText ? VSP.errText(e) : String(e.message || e); });
@@ -98,7 +150,11 @@
       if (form) return drawForm();
       el.innerHTML = '<section><p class="muted" style="margin-top:0">' + esc(T("ph.intro")) + "</p>" +
         (msg ? '<p class="ok" role="status">' + esc(msg) + "</p>" : "") + (err ? '<p class="err" role="alert">' + esc(err) + "</p>" : "") +
-        '<div class="row"><button type="button" class="btn primary" id="ph-new">📷 ' + esc(T("ph.new")) + "</button></div></section>" +
+        '<div class="row" style="flex-wrap:wrap;gap:6px"><button type="button" class="btn primary" id="ph-new">📷 ' + esc(T("ph.new")) + "</button>" +
+        (folders().length ? '<button type="button" class="btn ghost" id="ph-rf">🗂️ ' + esc(T("ph.rf")) + "</button>" : "") + "</div>" +
+        (renaming ? '<div class="form" style="margin-top:8px"><label>' + esc(T("ph.f_folder")) + '<select id="ph-rf-from">' + folders().map(function (f) { return '<option value="' + esc(f) + '">' + esc(f) + "</option>"; }).join("") + "</select></label>" +
+          "<label>" + esc(T("ph.rf_new")) + '<input id="ph-rf-to" maxlength="200" value="' + esc(folders()[0] || "") + '"></label>' +
+          '<div class="row"><button type="button" class="btn primary small" id="ph-rf-go">' + esc(T("ph.rf")) + '</button><button type="button" class="btn ghost small" id="ph-rf-x">' + esc(T("common.cancel")) + "</button></div></div>" : "") + "</section>" +
         "<section><h2>" + esc(T("ph.mine")) + "</h2>" + (mine === null ? '<div class="empty">' + esc(T("common.loading")) + "</div>"
           : mine.length ? mine.map(function (a, i) {
             var n = (a.fotos || []).length;
@@ -108,6 +164,10 @@
           }).join("") : '<p class="muted">' + esc(T("ph.none")) + "</p>") + "</section>";
       Array.prototype.forEach.call(el.querySelectorAll("img[data-phthumb]"), function (img) { thumbInto(img, img.getAttribute("data-phthumb")); });
       $("ph-new").onclick = function () { open(null); };
+      if ($("ph-rf")) $("ph-rf").onclick = function () { renaming = !renaming; draw(); };
+      if ($("ph-rf-x")) $("ph-rf-x").onclick = function () { renaming = false; draw(); };
+      if ($("ph-rf-from")) $("ph-rf-from").onchange = function () { $("ph-rf-to").value = this.value; };
+      if ($("ph-rf-go")) $("ph-rf-go").onclick = function () { renameFolder($("ph-rf-from").value, $("ph-rf-to").value.trim()); };
       VSP.each("[data-pe]", function (b) { b.onclick = function () { open(mine[+b.getAttribute("data-pe")]); }; }, el);
       VSP.each("[data-pd]", function (b) { b.onclick = function () { remove(mine[+b.getAttribute("data-pd")]); }; }, el);
     }
@@ -130,8 +190,14 @@
         }).join("") + '</div><div class="row" id="pf-sel" style="flex-wrap:wrap;gap:6px;margin-top:6px">' + (form.sel.length
           ? '<button type="button" class="btn ghost small" data-ps="front">⭐ ' + esc(T("ph.s_front")) + "</button>" +
             (form.sel.length === 1 ? '<button type="button" class="btn ghost small" data-ps="left">◀</button><button type="button" class="btn ghost small" data-ps="right">▶</button><button type="button" class="btn ghost small" data-ps="cap">💬 ' + esc(T("ph.s_caption")) + "</button>" : "") +
-            '<button type="button" class="btn ghost small" data-ps="rm">🗑️ ' + esc(T("ph.s_remove", form.sel.length)) + '</button><button type="button" class="btn ghost small" data-ps="none">' + esc(T("ph.s_none")) + "</button>"
-          : '<button type="button" class="btn ghost small" data-ps="all">' + esc(T("ph.s_all")) + "</button>") + "</div>" : "") +
+            '<button type="button" class="btn ghost small" data-ps="rm">🗑️ ' + esc(T("ph.s_remove", form.sel.length)) + "</button>" +
+            (editing ? '<button type="button" class="btn ghost small" data-ps="move">📦 ' + esc(T("ph.s_move", form.sel.length)) + "</button>" : "") +
+            '<button type="button" class="btn ghost small" data-ps="none">' + esc(T("ph.s_none")) + "</button>"
+          : '<button type="button" class="btn ghost small" data-ps="all">' + esc(T("ph.s_all")) + "</button>") + "</div>" +
+          (moving ? '<div class="form" style="margin-top:6px"><label>' + esc(T("ph.mv_to")) + '<select id="pf-mv-to"><option value="">➕ ' + esc(T("ph.mv_new")) + "</option>" +
+            (mine || []).filter(function (x) { return !editing || x.id !== editing.id; }).map(function (x) { return '<option value="' + esc(x.id) + '">' + esc((x.data || "") + " · " + (x.titol || "")) + "</option>"; }).join("") +
+            '</select></label><input id="pf-mv-title" maxlength="80" placeholder="' + esc(T("ph.f_title")) + '">' +
+            '<div class="row"><button type="button" class="btn primary small" id="pf-mv-go">📦 ' + esc(T("ph.mv_go")) + '</button><button type="button" class="btn ghost small" id="pf-mv-x">' + esc(T("common.cancel")) + "</button></div></div>" : "") : "") +
         '<label class="btn ghost small" style="margin-top:10px;display:inline-block">📷 ' + esc(T("ph.f_add")) + '<input type="file" id="pf-files" accept="image/*" multiple class="sr"></label>' +
         (form.reading ? '<p class="meta">' + esc(T("ph.reading", form.reading)) + "</p>" : "") +
         (form.add.length ? '<p class="meta">' + esc(T("ph.f_new", form.add.length)) + '</p><div class="ph-grid">' + form.add.map(function (ph, i) {
@@ -168,6 +234,7 @@
         else if (a === "left" || a === "right") { var i = keep.indexOf(sel[0]), j = Math.max(0, Math.min(keep.length - 1, i + (a === "left" ? -1 : 1))); if (i >= 0 && i !== j) { keep.splice(i, 1); keep.splice(j, 0, sel[0]); } }
         else if (a === "cap") { var t = prompt(T("ph.s_caption_q"), form.peus[sel[0]] || ""); if (t !== null) { t = t.trim().slice(0, 140); if (t) form.peus[sel[0]] = t; else delete form.peus[sel[0]]; } }
         else if (a === "rm") { sel.forEach(function (id) { if (form.removed.indexOf(id) < 0) form.removed.push(id); }); form.sel = []; }
+        else if (a === "move") moving = true;
         draw();
       };
       VSP.each("[data-pn]", function (b) { b.onclick = function () { keepFields(); form.add.splice(+b.getAttribute("data-pn"), 1); draw(); }; }, el);
@@ -180,7 +247,17 @@
           return photoFrom(f).then(function (ph) { if (ph) form.add.push(ph); else skipped++; form.reading--; if (form) draw(); });
         }).then(function () { form.reading = 0; if (skipped) err = T("ph.skipped", skipped); draw(); });
       };
-      $("pf-x").onclick = function () { form = null; editing = null; draw(); };
+      $("pf-x").onclick = function () { form = null; editing = null; moving = false; draw(); };
+      if ($("pf-mv-to")) $("pf-mv-to").onchange = function () { $("pf-mv-title").hidden = !!this.value; };
+      if ($("pf-mv-x")) $("pf-mv-x").onclick = function () { moving = false; draw(); };
+      if ($("pf-mv-go")) $("pf-mv-go").onclick = function () {
+        var v = $("pf-mv-to").value, target = (mine || []).filter(function (x) { return x.id === v; })[0] || null, title = $("pf-mv-title").value.trim();
+        if (!target && !title) { err = T("ph.err_title"); draw(); return; }
+        busy = true; err = ""; draw();
+        movePhotos(editing, form.sel.slice(), target, title).then(function (n) {
+          busy = false; moving = false; form = null; editing = null; msg = T("ph.moved", n); return load().then(draw);
+        }, function (e) { busy = false; err = VSP.errText ? VSP.errText(e) : String(e.message || e); draw(); });
+      };
       $("pf-go").onclick = function () { keepFields(); publish(); };
     }
     function publish() {
