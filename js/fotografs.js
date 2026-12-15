@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var VSP = window.VSP, $ = VSP.$, esc = VSP.esc, T = function () { return VSP.t.apply(null, arguments); };
-  var PHOTO = { MAX_SIDE: 1600, THUMB_SIDE: 360, MAX_BYTES: 550000 }, DAY = 24 * 3600 * 1000;
+  var PHOTO = { MAX_SIDE: 1280, THUMB_SIDE: 360, MAX_BYTES: 250000 }   // vsp-v100: was 1600 px / 550 KB, DAY = 24 * 3600 * 1000;
 
   // ---- pure (tested)
   VSP.phScale = function (w, h, max) { var s = Math.min(1, max / Math.max(w, h)); return [Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))]; };
@@ -295,6 +295,16 @@
       var e = VSP.phCheck(meta, keep.length + add.length);
       if (e) { err = T(e); draw(); return; }
       var ids = keep.slice(), id = editing ? editing.id : null, name = cached().nom || "", uid = VSP.uid();
+      if (add.length && window.VSPQuota && !form.quotaOk) {   // 🚫 vsp-v100 reserve limit of the gallery
+        busy = true; msg = T("ph.saving"); draw();
+        Promise.all([VSP.fs.get("config/galeria"), VSP.fs.count("fotos").catch(function () { return null; })]).then(function (r) {
+          var v = VSPQuota.verdict(VSPQuota.fromConfig(r[0], r[1]), add.length);
+          busy = false; msg = "";
+          if (v) { err = T(v.key).replace("{0}", v.args[0]).replace("{1}", v.args[1]).replace("{2}", v.args[2]); draw(); return; }
+          form.quotaOk = true; publish();
+        }, function () { busy = false; form.quotaOk = true; publish(); });
+        return;
+      }
       function save() {
         var data = VSP.phAlbumDoc(meta, ids, uid, name, new Date().toISOString());
         if (id) return VSP.fs.set("albums/" + id, data);

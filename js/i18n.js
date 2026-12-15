@@ -540,6 +540,8 @@
     "ph.s_all": ["Tria-les totes", "Elígelas todas", "Pick them all"],
     "ph.f_existing": ["Fotos de l’àlbum (toca’n una per treure-la)", "Fotos del álbum (toca una para quitarla)", "Photos in the album (tap one to remove it)"],
     "ph.f_add": ["Afegeix fotos", "Añadir fotos", "Add photos"],
+    "gq.full": ["🚫 La galeria ha arribat al límit de reserva ({0} % de l’espai). No es poden pujar més fotos fins que la junta arxivi una temporada o faci més lleugeres les fotos.", "🚫 La galería ha llegado al límite de reserva ({0} % del espacio). No se pueden subir más fotos hasta que la junta archive una temporada o haga más ligeras las fotos.", "🚫 The gallery has reached its reserve limit ({0} % of the space). No more photos can be uploaded until the board archives a season or makes the photos lighter."],
+    "gq.only": ["🚫 Abans del límit de reserva ({1} % de l’espai) només hi caben {0} fotos més i n’has triat {2}. Tria’n menys.", "🚫 Antes del límite de reserva ({1} % del espacio) solo caben {0} fotos más y has elegido {2}. Elige menos.", "🚫 Before the reserve limit ({1} % of the space) only {0} more photos fit and you picked {2}. Pick fewer."],
     "ph.dup_one": ["Una foto sembla repetida", "Una foto parece repetida", "One photo looks repeated"],
     "ph.dup_n": ["{0} fotos semblen repetides", "{0} fotos parecen repetidas", "{0} photos look repeated"],
     "ph.dup_in": ["Ja és a «{0}»", "Ya está en «{0}»", "Already in «{0}»"],

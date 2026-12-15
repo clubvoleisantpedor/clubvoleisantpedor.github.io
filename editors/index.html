@@ -768,6 +768,7 @@
 <script src="torpaste.js"></script>
 <script src="../js/escuts.js"></script>
 <script src="../js/phhash.js"></script>
+<script src="../js/galquota.js"></script>
 <script>
 (function () {
   "use strict";
@@ -1024,7 +1025,7 @@
       var side = Math.max(w, h); if (side <= max) return [w, h];
       var f = max / side; return [Math.max(1, Math.floor(w * f)), Math.max(1, Math.floor(h * f))];
     }
-    var PHOTO = { MAX_SIDE: 1600, THUMB_SIDE: 360, MAX_BYTES: 550000 };
+    var PHOTO = { MAX_SIDE: 1280, THUMB_SIDE: 360, MAX_BYTES: 250000 };   // vsp-v100: was 1600 px / 550 KB
     var MAX_PDF_BYTES = 700 * 1024;
     var PHOTO_SCHEME = "fs://fotos/", FILE_SCHEME = "fs://fitxers/";
     function teamsOf(o) { return uniqInts(o && o.equips); }
@@ -4237,7 +4238,7 @@
     $("al-form-sec").hidden = false; $("al-form-sec").scrollIntoView({ behavior: "smooth", block: "start" }); $("al-titol").focus();
   }
   // 🗂️ app 01.72.04: M1 order and cover · M3 several at once · M5 captions · M2 move to another album
-  var alSel = [], alCaps = {};
+  var alSel = [], alCaps = {}, alQuotaOk = false;
   function renderAlbumForm() {
     $("al-teams-l").textContent = H.isJunta(S.me) ? "Equips (cap = tot el club)" : "Equips *";
     renderAlbumTeams();
@@ -4387,6 +4388,22 @@
     var meta = { titol: $("al-titol").value, data: $("al-data").value, equips: alTeams.slice(), carpeta: $("al-carpeta").value };
     var err = H.checkAlbum(meta, S.me, keep.length + add.length);
     if (err) { setMsg(msg, err, "err"); return; }
+    if (add.length && window.VSPQuota && !alQuotaOk) {   // 🚫 vsp-v100 reserve limit of the gallery
+      setMsg(msg, "Comprovant l'espai de la galeria…");
+      Promise.all([api("GET", "config/galeria").then(H.doc, function () { return null; }),
+        api("POST", ":runAggregationQuery", { structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: "fotos" }] }, aggregations: [{ alias: "n", count: {} }] } })
+          .then(function (r) { var x = (r || []).filter(function (y) { return y.result; })[0], n = x && (x.result.aggregateFields || {}).n; return n ? Number(n.integerValue || 0) : null; })
+          .catch(function () { return null; })
+      ]).then(function (r) {
+        var v = VSPQuota.verdict(VSPQuota.fromConfig(r[0] && r[0].d, r[1]), add.length);
+        if (v) { setMsg(msg, v.key === "gq.full"
+          ? "🚫 La galeria ha arribat al límit de reserva (" + v.args[0] + " % de l'espai). No es poden pujar més fotos fins que la junta arxivi una temporada o faci més lleugeres les fotos."
+          : "🚫 Abans del límit de reserva (" + v.args[1] + " % de l'espai) només hi caben " + v.args[0] + " fotos més i n'has triat " + v.args[2] + ". Tria'n menys.", "err"); return; }
+        alQuotaOk = true; $("al-form").onsubmit(ev);
+      }).catch(function () { alQuotaOk = true; $("al-form").onsubmit(ev); });   // can't tell: the rules still guard
+      return;
+    }
+    alQuotaOk = false;
     var teams = H.uniqInts(meta.equips), ids = keep.slice(), path = alEditing ? alEditing.path : null, exists = !!alEditing;
     var extra = { hashes: Object.assign({}, (alEditing && alEditing.d.hashes) || {}), partit: (alEditing && alEditing.d.partit) || "" };
     function save() {

@@ -3,7 +3,7 @@
  * bit = is this cell brighter than the one on its right. Stored in the album as hashes {photo id: 16 hex}. */
 (function (g) {
   "use strict";
-  var W = 9, H = 8, SAME = 6;
+  var W = 9, H = 8, SAME = 1;   // vsp-v100: was 6 (two shots of a burst differ by 2–4 bits)
   /** RGBA pixels (Uint8ClampedArray) of a w×h picture → 72 grey cells. Pure. */
   function cells(px, w, h) {
     var out = [];
