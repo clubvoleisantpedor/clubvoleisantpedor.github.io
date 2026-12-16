@@ -136,7 +136,9 @@
       "<h1>" + esc(t("hub.title")) + "</h1>" +
       // 🔊📳 J-21/J-24 the games' sounds and vibration
       '<span class="jg-hubsw"><button type="button" id="jg-snd" aria-pressed="' + !!snd + '" aria-label="' + esc(t("hub.sounds")) + '">' + (snd ? "🔊" : "🔇") + "</button>" +
-      '<button type="button" id="jg-vib" aria-pressed="' + !!vib + '" aria-label="' + esc(t("hub.vibration")) + '">' + (vib ? "📳" : "📴") + "</button></span>" +
+      '<button type="button" id="jg-vib" aria-pressed="' + !!vib + '" aria-label="' + esc(t("hub.vibration")) + '">' + (vib ? "📳" : "📴") + "</button>" +
+      // ⏰ app 01.74.01 break reminder every 10 minutes of play
+      '<button type="button" id="jg-pt" aria-pressed="' + VSPG.playTime.on() + '" aria-label="' + esc(t("pt.set")) + '" title="' + esc(t("pt.set")) + '">' + (VSPG.playTime.on() ? "⏰" : "🔕") + "</button></span>" +
       '<span class="jg-total">' + esc(t("hub.stars", P.totalStars(bests), P.maxStars())) + "</span></header>" +
       '<div class="jg-wrap">' +
       '<div class="jg-hero"><div class="jg-hero-pili"></div><p>' + esc(t("hub.intro")) + "</p></div>" +
@@ -182,6 +184,7 @@
     if (VSP.$("jg-week-play")) VSP.$("jg-week-play").onclick = function () { openGame(P.challenge.game(P.today())); };
     if (VSP.$("jg-snd")) VSP.$("jg-snd").onclick = function () { VSPG.sfx.setSounds(!VSPG.sfx.soundsOn()); renderHub(); };
     if (VSP.$("jg-vib")) VSP.$("jg-vib").onclick = function () { VSPG.sfx.setVibration(!VSPG.sfx.vibrationOn()); renderHub(); };
+    if (VSP.$("jg-pt")) VSP.$("jg-pt").onclick = function () { VSPG.playTime.setOn(!VSPG.playTime.on()); renderHub(); };
     VSP.$("jg-nick-edit").onclick = function () { nicknameDialog(renderHub); };
     VSP.$("jg-crest").onclick = crestTap;
     bindFestive();

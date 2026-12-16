@@ -92,6 +92,30 @@
     }
   };
 
+  // ---------------------------------------------------------------- ⏰ time playing (app 01.74.01 PlayTime)
+  // Every 10 minutes of real play (a game running, the page on screen, no pause) the Pili suggests a break.
+  // A break of 15 minutes or a new day starts again from zero.
+  VSPG.playTime = {
+    STEP: 10 * 60000, BREAK: 15 * 60000,
+    /** Pure: [dt] more of play at [now] on [day]. Returns [state, minutes to tell or null]. */
+    add: function (s, now, dt, day) {
+      s = s || {};
+      var fresh = s.day !== day || (s.last > 0 && now - s.last > this.BREAK);
+      var b = fresh ? { ms: 0, last: 0, told: 0, day: day } : s;
+      var ms = b.ms + dt, steps = Math.floor(ms / this.STEP);
+      var tell = steps > b.told ? steps * this.STEP / 60000 : null;
+      return [{ ms: ms, last: now, told: Math.max(b.told, steps), day: day }, tell];
+    },
+    tick: function () {
+      var r = this.add(VSP.storeJson("jocs_playtime", undefined, null), Date.now(), 1000, P.today());
+      VSP.storeJson("jocs_playtime", r[0]);
+      return r[1];
+    },
+    on: function () { return VSP.store("jocs_pt_off") !== "1"; },
+    setOn: function (v) { VSP.store("jocs_pt_off", v ? null : "1"); }
+  };
+  setInterval(function () { if (current && current.tick) current.tick(); }, 1000);
+
   // ---------------------------------------------------------------- the game shell
 
   var current = null;   // { id, def, handle, run, pause }
@@ -273,6 +297,20 @@
       leave.onclick = function () { closeOverlay(); onBack(); };
       o.querySelector(".jg-ov-box").appendChild(leave);
     }
+    // ⏰ one second of play at a time: only while a game runs, on screen, with nothing over it
+    c.tick = function () {
+      var r = c.run;
+      if (current !== c || document.hidden || overlayEl || !r || r.ended || r.stopped || r.api.paused || !VSPG.playTime.on()) return;
+      var min = VSPG.playTime.tick();
+      if (!min) return;
+      var resume = hold();
+      var o = overlay('<h3 class="jg-ov-title">' + esc(t("pt.title", min)) + '</h3><p class="jg-ov-help">' + esc(t("pt.text")) + "</p>",
+        "wink", t("pt.stop"), function () { onBack(); });
+      var more = document.createElement("button");
+      more.type = "button"; more.className = "jg-btn ghost jg-ov-leave"; more.textContent = t("pt.more");
+      more.onclick = function () { closeOverlay(); resume(); };
+      o.querySelector(".jg-ov-box").appendChild(more);
+    };
     /** ❓ J-8: how to play it, again (pauses the game meanwhile). */
     function showHelp() {
       var resume = hold();

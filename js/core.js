@@ -15,7 +15,7 @@
   VSP.CLUB_ID = 206572812;
   VSP.SEASON = "2627";
   /** Web version = the service worker cache name: keep it in sync by hand with CACHE in sw.js. */
-  VSP.WEB_VERSION = "vsp-v100";
+  VSP.WEB_VERSION = "vsp-v101";
 
   // ---------- teams (ClubConfig.ALL_TEAMS, same order and names as the app)
   VSP.TEAMS = [
@@ -316,7 +316,7 @@
         return { update: { name: prefix + w.update, fields: toFields(w.data) }, updateMask: { fieldPaths: Object.keys(w.data) }, currentDocument: { exists: true } };
       }) });
     },
-    /** 🚫 vsp-v100 how many documents a collection has (1 read per 1000). */
+    /** 🚫 vsp-v101 how many documents a collection has (1 read per 1000). */
     count: function (coll) {
       return call("POST", BASE + ":runAggregationQuery", { structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: coll }] },
         aggregations: [{ alias: "n", count: {} }] } }).then(function (rows) {

@@ -2,7 +2,7 @@
 // Same-origin pages and files: network first, cache as fallback. Data from Firebase / the live
 // relay (other origins) is never cached here.
 // Keep in sync by hand with VSP.WEB_VERSION in js/core.js (shown in ⚙️ Preferències › Quant a).
-const CACHE = "vsp-v100";
+const CACHE = "vsp-v101";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/apple-touch-icon.png", "/live/logo.jpg",
   "/css/app.css", "/js/i18n.js", "/js/intro.js", "/js/core.js", "/js/livesign.js", "/js/escuts.js", "/js/home.js", "/js/agenda.js", "/js/teams.js", "/js/member.js", "/js/club.js", "/js/perduts.js", "/js/comentaris.js", "/js/tornejos.js", "/js/marcador.js", "/js/mudanca.js", "/js/push.js", "/js/stats.js", "/js/poster.js", "/js/prefs.js", "/js/dades.js", "/js/welcome.js", "/js/phhash.js", "/js/galquota.js", "/js/fotografs.js", "/js/innocents.js", "/js/main.js",
   "/provar/", "/provar/index.html", "/js/provar.js",
@@ -15,7 +15,7 @@ self.addEventListener("install", (e) => {
 });
 
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== "vsp-notif-once").map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -34,13 +34,27 @@ self.addEventListener("fetch", (e) => {
 });
 
 // 🔔 Web push (iPhone / browsers): the club's sending service posts {title, body, url, tag}
+// 🔁 app 01.74.01: the same notification (same title and text) only once a day. A browser must show something for every
+// push, so a repeat replaces the first one silently (same tag, no sound) instead of a second alert.
+function onceKey(title, body) { let h = 0; const s = title + "\u0001" + body; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(16); }
+async function seenToday(key) {
+  const day = new Date().toISOString().slice(0, 10);
+  const c = await caches.open("vsp-notif-once");
+  const r = await c.match("/__notif_once");
+  let seen = []; try { seen = r ? await r.json() : []; } catch (err) { seen = []; }
+  seen = seen.filter((x) => x.startsWith(day + "|"));
+  const was = seen.indexOf(day + "|" + key) >= 0;
+  if (!was) { seen.push(day + "|" + key); await c.put("/__notif_once", new Response(JSON.stringify(seen.slice(-200)))); }
+  return was;
+}
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: "Vòlei Santpedor", body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Vòlei Santpedor", {
-    body: d.body || "", tag: d.tag || undefined, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
-    data: { url: d.url || "/" },
-  }));
+  const title = d.title || "Vòlei Santpedor", body = d.body || "", key = onceKey(title, body);
+  e.waitUntil(seenToday(key).catch(() => false).then((was) => self.registration.showNotification(title, {
+    body: body, tag: d.tag || "once-" + key, renotify: false, silent: was,
+    icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", data: { url: d.url || "/" },
+  })));
 });
 
 self.addEventListener("notificationclick", (e) => {
