@@ -252,6 +252,34 @@
     });
   }
 
+  // 📶 vsp-v102 (app 01.75.01 LiveQuota): the relay takes 250 messages a day per internet connection; before starting,
+  // ask how many are left (costs none) and warn when the match may not fit. Pure parts first.
+  SC.setCost = function (pts) { return Math.ceil(pts * 1.8) + 2; };
+  SC.quota = function (left, r) {   // r = [setsToWin, points, tie-break points, …, all sets]
+    var max = r[0] * 2 - 1, need = 5;
+    for (var i = 1; i <= max; i++) need += SC.setCost(max > 1 && i === max ? r[2] : r[1]);
+    return { level: left <= 5 ? "none" : left < need ? "short" : "ok", left: left, need: need, sets: Math.floor(Math.max(0, left - 5) / SC.setCost(r[1])) };
+  };
+  function quotaLeft() {
+    var ctl = window.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ctl) ctl.abort(); }, 6000);
+    return fetch(VSP.NTFY + "/v1/account", { cache: "no-store", signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { clearTimeout(tm); var n = j && j.stats && j.stats.messages_remaining; return typeof n === "number" ? n : null; }, function () { clearTimeout(tm); return null; });
+  }
+  /** Checks and starts; with little left it asks first (unknown = starts, as before). */
+  function checkAndStart(m) {
+    var msg = $("sc-msg"); $("sc-go").disabled = true; msg.textContent = T("lq.checking");
+    quotaLeft().then(function (left) {
+      var q = left === null ? null : SC.quota(left, m.r.split(",").map(Number));
+      if (!q || q.level === "ok") { start(m); return; }
+      $("sc-go").disabled = false;
+      msg.innerHTML = '<b class="err">' + esc(q.level === "none" ? T("lq.none") : T("lq.short", q.left, q.need, q.sets)) + "</b><br>" + esc(T("lq.tip")) +
+        '<br><button type="button" class="btn primary small" id="lq-again">' + esc(T("lq.again")) + '</button> <button type="button" class="btn ghost small" id="lq-any">' + esc(T("lq.anyway")) + "</button>";
+      $("lq-again").onclick = function () { checkAndStart(m); };
+      $("lq-any").onclick = function () { start(m); };
+    });
+  }
+
   function start(m) {
     var topic = SC.newTopic();
     var day = new Date(m.st); day = day.getFullYear() + "-" + VSP.pad(day.getMonth() + 1) + "-" + VSP.pad(day.getDate());
@@ -436,7 +464,7 @@
       var p = PRESETS.filter(function (x) { return x.k === $("sc-r").value; })[0] || PRESETS[0];
       var f = (document.querySelector('input[name="sc-f"]:checked') || {}).value === "A" ? "A" : "H";
       var now = Date.now();
-      start({ id: now, st: now, h: h.slice(0, 60), a: a.slice(0, 60), c: $("sc-c").value.trim().slice(0, 80), r: p.r.join(","), f: f, e: "", isq: sel.isq, team: sel.team });
+      checkAndStart({ id: now, st: now, h: h.slice(0, 60), a: a.slice(0, 60), c: $("sc-c").value.trim().slice(0, 80), r: p.r.join(","), f: f, e: "", isq: sel.isq, team: sel.team });
     };
   }
 

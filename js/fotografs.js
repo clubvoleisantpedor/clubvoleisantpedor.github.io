@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var VSP = window.VSP, $ = VSP.$, esc = VSP.esc, T = function () { return VSP.t.apply(null, arguments); };
-  var PHOTO = { MAX_SIDE: 1280, THUMB_SIDE: 360, MAX_BYTES: 250000 }   // vsp-v100: was 1600 px / 550 KB, DAY = 24 * 3600 * 1000;
+  var PHOTO = { MAX_SIDE: 1280, THUMB_SIDE: 360, MAX_BYTES: 250000 }, DAY = 24 * 3600 * 1000;   // vsp-v100: was 1600 px / 550 KB
 
   // ---- pure (tested)
   VSP.phScale = function (w, h, max) { var s = Math.min(1, max / Math.max(w, h)); return [Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))]; };
