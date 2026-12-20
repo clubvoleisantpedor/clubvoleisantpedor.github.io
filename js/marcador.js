@@ -240,7 +240,13 @@
   }
 
   /** Lists the match (directes + lock) with the editor or an approved-member session; resolves the kind, or null. */
-  function list(m, topic, pub, lock) {
+  function list(m, topic, pub, lock, by) {
+    // 🎙️ vsp-v104 with the name; without it if the database rules do not know it yet
+    function put(kind, data) {
+      var path = "directes/" + topic;
+      if (!by) return fsSet(kind, path, data);
+      return fsSet(kind, path, Object.assign({ qui: by }, data)).catch(function (e) { if (e && e.status === 403) return fsSet(kind, path, data); throw e; });
+    }
     var base = { pub: pub, h: m.h.slice(0, 60), a: m.a.slice(0, 60), c: (m.c || "").slice(0, 80), t: Date.now() };
     function claim(kind) {
       return uidOf(kind).then(function (uid) {
@@ -255,7 +261,7 @@
       });
     }
     return editor().then(function (ed) {
-      if (ed) return fsSet("ed", "directes/" + topic, Object.assign({ owner: ed.uid }, base)).then(function () { return claim("ed"); });
+      if (ed) return put("ed", Object.assign({ owner: ed.uid }, base)).then(function () { return claim("ed"); });
       var teams = [];
       if (m.team != null) teams.push(Number(m.team));
       approvedTeams().forEach(function (t) { if (teams.indexOf(t) < 0) teams.push(t); });
@@ -264,7 +270,7 @@
         if (i >= teams.length) return null;
         var t = teams[i++];
         return VSP.token().then(function () {
-          return fsSet("anon", "directes/" + topic, Object.assign({ owner: VSP.uid(), equip: t }, base));
+          return put("anon", Object.assign({ owner: VSP.uid(), equip: t }, base));
         }).then(function () { return claim("anon"); }, function (e) { if (e && (e.ended || e.taken)) throw e; return next(); });
       }
       return next();
@@ -314,7 +320,7 @@
       return SC.newKeys();
     }).then(function (keys) {
       key = keys.key;
-      return list(m, topic, keys.pub, lock).catch(function (e) { if (e && (e.ended || e.taken)) throw e; return null; })
+      return list(m, topic, keys.pub, lock, VSP.store("sc_by") === "0" ? null : VSP.scorerName(VSP.member.name())).catch(function (e) { if (e && (e.ended || e.taken)) throw e; return null; })
         .then(function (who) {
           M = { m: m, topic: topic, jwk: keys.jwk, kind: who && who.kind, uid: who && who.uid, lock: who ? lock : null, listed: !!who, end: 0 };
           save();
@@ -440,11 +446,38 @@
       .sort(function (a, b) { return (favs.indexOf(b.team) >= 0) - (favs.indexOf(a.team) >= 0) || String(a.time || "").localeCompare(String(b.time || "")); });
   }
 
+  // 🔄 vsp-v104 pulling the list down (or ↻): the live matches now, and today's matches at most every 15 minutes (few reads)
+  var agendaAt = Date.now(), refreshing = null, drawToday = null;
+  function refreshList() {
+    if (refreshing) return refreshing;
+    var b = $("sc-refresh"); if (b) b.disabled = true;
+    var agenda = Date.now() - agendaAt < 15 * 60000 || !VSP.data ? Promise.resolve() : VSP.fs.list("agenda").then(function (l) {
+      agendaAt = Date.now(); VSP.data.agenda = l; VSP.setupMatches(l, VSP.data.amistosos, VSP.data.convocatories);
+    }, function () {});
+    refreshing = Promise.all([VSP.refreshLive(), agenda]).then(function () {}, function () {}).then(function () {
+      refreshing = null;
+      if ($("sc-refresh")) $("sc-refresh").disabled = false;
+      if (!M && drawToday && $("sc-today")) drawToday();
+      VSP.toast(T("sc.refreshed"), 1500);
+    });
+    return refreshing;
+  }
+  // A web app opened from the iPhone's home screen has no pull to refresh of its own (Safari and Android do)
+  var pullY = null;
+  function listOpen() { return !M && /^#marcador/.test(location.hash) && navigator.standalone === true; }
+  document.addEventListener("touchstart", function (ev) { pullY = listOpen() && window.scrollY <= 0 && ev.touches.length === 1 ? ev.touches[0].clientY : null; }, { passive: true });
+  document.addEventListener("touchend", function (ev) {
+    var y = pullY; pullY = null;
+    if (y !== null && listOpen() && window.scrollY <= 0 && ev.changedTouches[0] && ev.changedTouches[0].clientY - y > 90) refreshList();
+  }, { passive: true });
+
   function setup(el, pre) {
     var ms = todayMatches(), chosen = pre ? VSP.matchById[pre] : null;
     el.innerHTML =
       '<section><p>' + esc(T("sc.intro")) + '</p><div id="sc-who" class="meta"></div></section>' +
-      (ms.length ? '<section><h2>' + esc(T("sc.today")) + '</h2><div id="sc-today"></div></section>' : "") +
+      '<section><h2><span class="live-dot" aria-hidden="true"></span> ' + esc(T("idx.live_now")) + ' <button type="button" class="btn ghost small" id="sc-refresh" style="float:right">' + esc(T("common.update")) + "</button></h2>" +
+      '<div id="sc-live">' + (VSP.liveHtml || '<div class="empty">' + esc(T(VSP.liveHtml === undefined ? "common.loading" : "home.no_live")) + "</div>") + "</div></section>" +
+      '<section id="sc-today-sec"' + (ms.length ? "" : " hidden") + '><h2>' + esc(T("sc.today")) + '</h2><div id="sc-today"></div></section>' +
       '<section class="form"><h2>' + esc(T("sc.match")) + '</h2>' +
       '<label for="sc-h">' + esc(T("sc.home")) + '</label><input id="sc-h" maxlength="60" autocomplete="off">' +
       '<label for="sc-a">' + esc(T("sc.away")) + '</label><input id="sc-a" maxlength="60" autocomplete="off">' +
@@ -452,6 +485,7 @@
       '<label for="sc-r">' + esc(T("sc.format")) + '</label><select id="sc-r">' + PRESETS.map(function (p) { return '<option value="' + p.k + '">' + esc(T("sc.f_" + p.k)) + "</option>"; }).join("") + "</select>" +
       '<fieldset><legend>' + esc(T("sc.first")) + '</legend><label class="check"><input type="radio" name="sc-f" value="H" checked> <span>' + esc(T("sc.first_h")) + '</span></label>' +
       '<label class="check"><input type="radio" name="sc-f" value="A"> <span>' + esc(T("sc.first_a")) + "</span></label></fieldset>" +
+      (VSP.scorerName(VSP.member.name()) ? '<label class="check"><input type="checkbox" id="sc-by"' + (VSP.store("sc_by") === "0" ? "" : " checked") + '> <span>' + esc(T("sc.by", VSP.scorerName(VSP.member.name()))) + "</span></label>" : "") +
       '<p class="meta">' + esc(T("sc.keep_open")) + '</p>' +
       '<button class="btn primary" id="sc-go">📡 ' + esc(T("sc.go")) + '</button><p id="sc-msg" class="meta" aria-live="polite"></p></section>';
     var sel = { isq: null, team: null };
@@ -468,13 +502,16 @@
         if ($("sc-who")) $("sc-who").textContent = t;
       });
     }
-    if (ms.length) {
+    drawToday = function () {
+      ms = todayMatches(); $("sc-today-sec").hidden = !ms.length;
       $("sc-today").innerHTML = ms.map(function (x) {
-        return '<button class="btn ghost small tgroup" data-id="' + esc(x.id) + '">' + esc((x.time || "") + " · " + VSP.teamName(x.team)) + "<br><b>" +
+        return '<button class="btn ghost small tgroup' + (sel.isq === x.id ? " primary" : "") + '" data-id="' + esc(x.id) + '">' + esc((x.time || "") + " · " + VSP.teamName(x.team)) + "<br><b>" +
           esc(VSP.niceTeam(x.home) + " – " + VSP.niceTeam(x.away)) + "</b></button>";
       }).join("");
       VSP.each("#sc-today .btn", function (b) { b.onclick = function () { var x = VSP.matchById[b.getAttribute("data-id")]; if (x) pick(x); }; });
-    }
+    };
+    if ($("sc-by")) $("sc-by").onchange = function () { VSP.store("sc_by", this.checked ? "1" : "0"); };
+    drawToday(); $("sc-refresh").onclick = refreshList;
     ["sc-h", "sc-a"].forEach(function (id) { $(id).oninput = function () { if (sel.isq != null) { sel = { isq: null, team: null }; VSP.each("#sc-today .btn", function (b) { b.classList.remove("primary"); }); who(); } }; });
     if (chosen) pick(chosen); else who();
     $("sc-go").onclick = function () {

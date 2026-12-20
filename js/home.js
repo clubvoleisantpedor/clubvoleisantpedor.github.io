@@ -318,8 +318,8 @@
    * directes/{topic}) and with the newest score signed by them (js/livesign.js). "end" messages are
    * not trusted (anyone can post to the channel): the signed scores say when a match is over.
    */
-  function loadLive() {
-    lines(VSP.NTFY + "/" + VSP.CHANNEL + "/json?poll=1&since=12h").then(function (msgs) {
+  function loadLive(asked) {
+    return lines(VSP.NTFY + "/" + VSP.CHANNEL + "/json?poll=1&since=12h").then(function (msgs) {
       var seen = {}, active = [], now = Date.now();
       msgs.forEach(function (m) {
         try { var a = JSON.parse(m.message); if (a.v === 1 && a.k === "live" && /^vsp-[a-z0-9]{12}$/.test(a.topic || "") && !seen[a.topic]) { seen[a.topic] = 1; active.push(a); } } catch (e) {}
@@ -353,16 +353,21 @@
       }));
     }).then(function (live) { return { l: (live || []).filter(Boolean) }; }, function (e) { return { l: [], err: e }; }).then(function (r) {
       // 🛟 vsp-v103 and the ones whose scorer cannot reach the relay (js/reserva.js)
-      return VSP.reserve.discover().then(function (spare) {
-        Object.keys(spare).forEach(function (t) {
-          var d = spare[t], s = VSP.replay(d), old = r.l.filter(function (x) { return x.a.topic === t; })[0];
-          if ((d.end || 0) !== 0 || s.done || Date.now() - (d.t || 0) >= STALE || Date.now() - (d.st || d.id || 0) >= MAX_MATCH) return;
-          if (old) { if (d.t > old.d.t) { old.d = d; old.s = s; } return; }
-          r.l.push({ a: { topic: t, h: d.h, a: d.a, c: d.c }, d: d, s: s });
-          VSP.reserve.announce(t, d);
+      return VSP.reserve.discover(asked === true).then(function (spare) {
+        function on(d, s) { return (d.end || 0) === 0 && !s.done && Date.now() - (d.t || 0) < STALE && Date.now() - (d.st || d.id || 0) < MAX_MATCH; }
+        return Promise.all(Object.keys(spare).filter(function (t) { return on(spare[t], VSP.replay(spare[t])); }).map(function (t) {
+          var old = r.l.filter(function (x) { return x.a.topic === t; })[0];
+          return VSP.reserve.passOn(t, old && old.d, spare[t]).then(function (d) {
+            var s = d && VSP.replay(d);
+            if (!d || !on(d, s)) { r.l = r.l.filter(function (x) { return x !== old; }); return; }
+            if (old) { old.d = d; old.s = s; return; }
+            r.l.push({ a: { topic: t, h: d.h, a: d.a, c: d.c }, d: d, s: s });
+            VSP.reserve.announce(t, d);
+          });
+        })).then(function () {
+          if (r.err && !r.l.length) throw r.err;
+          return r.l;
         });
-        if (r.err && !r.l.length) throw r.err;
-        return r.l;
       });
     }).then(function (live) {
       $("live-sec").hidden = !live.length;
@@ -370,15 +375,19 @@
         var h = x.d ? x.d.h : x.a.h, aw = x.d ? x.d.a : x.a.a, c = (x.d && x.d.c) || x.a.c;
         var sc = x.s ? '<span class="lscore">' + x.s.sh + "-" + x.s.sa + '</span><span class="muted">' + esc(VSP.t("home.set_score", x.s.n, x.s.h + "-" + x.s.a)) + "</span>" : "";
         return '<a class="live" href="live/#' + esc(x.a.topic) + '"><span><b>' + (x.video ? '<span title="' + esc(VSP.t("home.has_video")) + '">🔴📺 </span>' : "") + VSP.crest(h) + esc(h) + " – " + VSP.crest(aw) + esc(aw) + "</b>" +
-          (c ? '<span class="muted">' + esc(c) + "</span>" : "") + sc + "</span><span>" + esc(VSP.t("home.follow")) + "</span></a>";
+          (c ? '<span class="muted">' + esc(c) + "</span>" : "") +
+          (VSP.liveBy[x.a.topic] ? '<span class="muted">🎙️ ' + esc(VSP.t("home.live_by", VSP.liveBy[x.a.topic])) + "</span>" : "") + sc + "</span><span>" + esc(VSP.t("home.follow")) + "</span></a>";
       }).join("");
       $("live").innerHTML = html;
+      VSP.liveHtml = html;
+      if ($("sc-live")) $("sc-live").innerHTML = html || '<div class="empty">' + esc(VSP.t("home.no_live")) + "</div>";   // 🔄 vsp-v104 #marcador
       // "Seguir un partit": the same list (or that nothing is live now), and the code box below it
       if ($("follow-live")) $("follow-live").innerHTML = html || '<div class="empty">' + esc(VSP.t("home.no_live")) + "</div>";
     }).catch(function () {
-      if ($("follow-live")) $("follow-live").innerHTML = '<div class="empty">' + esc(VSP.t("home.live_failed")) + "</div>";
+      ["follow-live", "sc-live"].forEach(function (id) { if ($(id)) $(id).innerHTML = '<div class="empty">' + esc(VSP.t("home.live_failed")) + "</div>"; });
     });
   }
+  VSP.refreshLive = function () { return loadLive(true); };
   VSP.initLive = function () {
     loadLive();
     setInterval(function () { if (!document.hidden) loadLive(); }, 60000);

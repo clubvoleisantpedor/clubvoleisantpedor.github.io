@@ -35,12 +35,21 @@
     return out;
   }
   var keys = {};
+  /** 🎙️ vsp-v104 who broadcasts each match (it comes with the key: no more reads). App: LiveBy in live/LiveSign.kt. */
+  VSP.liveBy = {};
+  VSP.cleanName = function (t) { return typeof t === "string" ? t.replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 24) || null : null; };
+  /** "Daniel Pericas Vila" → "Daniel P.": never the whole name. Pure. */
+  VSP.scorerName = function (full) {
+    var w = String(full || "").trim().split(/\s+/).filter(Boolean);
+    return w.length ? VSP.cleanName(w[0].slice(0, 18) + (w[1] ? " " + w[1].charAt(0).toUpperCase() + "." : "")) : null;
+  };
   /** The public key of a listed match (null = not in the club's list). Failures are not cached. */
   VSP.liveKey = function (topic) {
     if (keys[topic]) return keys[topic];
     if (!window.crypto || !crypto.subtle || !VSP.fs) return Promise.resolve(null);
     var p = VSP.fs.get("directes/" + topic).then(function (doc) {
       if (!doc || !doc.pub) return null;
+      VSP.liveBy[topic] = VSP.cleanName(doc.qui);
       return crypto.subtle.importKey("spki", unb64(doc.pub), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
     });
     keys[topic] = p;

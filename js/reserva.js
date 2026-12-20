@@ -55,9 +55,9 @@
       return VSP.fs.get("marcadors/" + topic).then(function (doc) { return doc ? snapOf(doc, topic) : null; }, function () { return null; });
     },
     /** Matches on the reserve route {topic: score}: asked at most every 5 minutes, usually one read. */
-    discover: function () {
+    discover: function (asked) {   // asked: somebody pulled the list down (at most every 30 s)
       var now = Date.now();
-      if (!VSP.fs || now - foundAt < DISCOVER) return Promise.resolve(found);
+      if (!VSP.fs || now - foundAt < (asked ? 30000 : DISCOVER)) return Promise.resolve(found);
       foundAt = now;
       return VSP.fs.query({ from: [{ collectionId: "marcadors" }], limit: 10,
         where: { fieldFilter: { field: { fieldPath: "t" }, op: "GREATER_THAN", value: { integerValue: String(now - FRESH) } } } }).then(function (l) {
@@ -68,6 +68,20 @@
       }, function () { return found; });
     },
     repost: function (topic, d) { return post(topic, d.h + " - " + d.a, JSON.stringify(d)); },
+    /**
+     * vsp-v104 Whoever looks at a list of live matches also passes their scores on, not only who has the match open: older
+     * apps see them only through the relay. relay = the newest score there (or null), found = the one discovered.
+     * At most one read, and only when the relay has nothing of the last 45 s. Resolves the newest.
+     */
+    passOn: function (topic, relay, found) {
+      var now = Date.now(), rt = relay ? relay.t : 0;
+      if (relay && now - rt <= 45000 && rt <= now + 60000) return Promise.resolve(relay);
+      return VSP.reserve.read(topic).then(function (d) {
+        var best = [relay, found, d].filter(Boolean).sort(function (a, b) { return b.t - a.t; })[0] || null;
+        if (best && best.t > rt) VSP.reserve.repost(topic, best);
+        return best;
+      });
+    },
     /** Tells the club channel about a match whose scorer could not (once per visit). */
     announce: function (topic, d) {
       if (told[topic]) return; told[topic] = 1;
