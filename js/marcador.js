@@ -187,8 +187,27 @@
   }
 
   function post(path, title, body) {
-    return fetch(VSP.NTFY + "/" + path + (title ? "?title=" + encodeURIComponent(title) + "&tags=volleyball" : ""), { method: "POST", body: body })
-      .then(function (r) { if (!r.ok) { var e = new Error(r.status === 429 ? T("sc.err_rate") : T("sc.err_server", r.status)); throw e; } });
+    var ctl = window.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
+    return fetch(VSP.NTFY + "/" + path + (title ? "?title=" + encodeURIComponent(title) + "&tags=volleyball" : ""), { method: "POST", body: body, signal: ctl ? ctl.signal : undefined })
+      .then(function (r) {
+        clearTimeout(tm);
+        if (!r.ok) { var e = new Error(r.status === 429 ? T("sc.err_rate") : T("sc.err_server", r.status)); e.limited = r.status === 429; throw e; }
+      }, function () { clearTimeout(tm); throw new Error(T("sc.err_relay")); });   // «Load failed» says nothing to anybody
+  }
+  // 🛟 vsp-v103 the relay or, while it fails, the club's database (js/reserva.js): only for listed matches
+  var route = VSP.sendRoute(), unannounced = null;
+  function deliver(cur, title, body, t) {
+    function relay() {
+      return post(cur.topic, title, body).then(function () {
+        route.ok();
+        if (unannounced) { var u = unannounced; unannounced = null; post(VSP.CHANNEL, u.title, u.body).catch(function () { unannounced = u; }); }
+      }, function (e) { route.failed(Date.now(), e.limited); throw e; });
+    }
+    function spare() {
+      return cur.listed && cur.uid ? fsSet(cur.kind, "marcadors/" + cur.topic, { owner: cur.uid, s: body, t: t }) : Promise.reject(new Error("private"));
+    }
+    if (route.due(Date.now())) return relay().catch(function (e) { return spare().catch(function () { throw e; }); });
+    return spare().catch(relay);
   }
   /** Sends the newest state: at most one message every MIN_GAP, retried until it gets through. */
   function push(end) {
@@ -196,8 +215,8 @@
     if (end !== undefined) M.end = end;
     if (sending) { dirty = true; return Promise.resolve(); }
     sending = true; dirty = false;
-    var m = M.m, topic = M.topic, s = SC.state(m), d = SC.snapshot(m, M.end || 0, Date.now());
-    var p = (key ? SC.sign(d, topic, key) : Promise.resolve(d)).then(function (d2) { return post(topic, SC.title(m, s, M.end || 0), JSON.stringify(d2)); });
+    var cur = M, end0 = M.end || 0, m = M.m, topic = M.topic, s = SC.state(m), d = SC.snapshot(m, end0, Date.now());
+    var p = (key ? SC.sign(d, topic, key) : Promise.resolve(d)).then(function (d2) { return deliver(cur, SC.title(m, s, end0), JSON.stringify(d2), d2.t); });
     return p.then(function () { lastSent = Date.now(); sendErr = ""; }, function (e) { sendErr = navigator.onLine === false ? T("sc.err_offline") : (e.message || "error"); dirty = true; })
       .then(function () {
         status();
@@ -209,7 +228,7 @@
     var s = SC.state(cur.m), tries = 0;
     function once() {
       var d = SC.snapshot(cur.m, endCode, Date.now());
-      return (k ? SC.sign(d, cur.topic, k) : Promise.resolve(d)).then(function (d2) { return post(cur.topic, SC.title(cur.m, s, endCode), JSON.stringify(d2)); })
+      return (k ? SC.sign(d, cur.topic, k) : Promise.resolve(d)).then(function (d2) { return deliver(cur, SC.title(cur.m, s, endCode), JSON.stringify(d2), d2.t); })
         .catch(function () { if (++tries < 4) return new Promise(function (r) { setTimeout(r, 2500 * tries); }).then(once); });
     }
     return once();
@@ -217,7 +236,7 @@
   function announce(live) {
     var m = M.m, body = JSON.stringify({ v: 1, k: live ? "live" : "end", topic: M.topic, h: m.h, a: m.a, c: m.c || "", t: Date.now() });
     var title = (live ? "En directe: " : "Final: ") + m.h + " - " + m.a, tries = 0;
-    (function go() { post(VSP.CHANNEL, title, body).catch(function () { if (++tries < 5) setTimeout(go, 3000 * tries); }); })();
+    (function go() { post(VSP.CHANNEL, title, body).catch(function () { if (++tries < 5) setTimeout(go, 3000 * tries); else if (live) unannounced = { title: title, body: body }; }); })();
   }
 
   /** Lists the match (directes + lock) with the editor or an approved-member session; resolves the kind, or null. */
@@ -273,7 +292,7 @@
       var q = left === null ? null : SC.quota(left, m.r.split(",").map(Number));
       if (!q || q.level === "ok") { start(m); return; }
       $("sc-go").disabled = false;
-      msg.innerHTML = '<b class="err">' + esc(q.level === "none" ? T("lq.none") : T("lq.short", q.left, q.need, q.sets)) + "</b><br>" + esc(T("lq.tip")) +
+      msg.innerHTML = '<b class="err">' + esc(q.level === "none" ? T("lq.none") : T("lq.short", q.left, q.need, q.sets)) + "</b><br>" + esc(T("lq.tip")) + "<br>" + esc(T("lq.reserve")) +
         '<br><button type="button" class="btn primary small" id="lq-again">' + esc(T("lq.again")) + '</button> <button type="button" class="btn ghost small" id="lq-any">' + esc(T("lq.anyway")) + "</button>";
       $("lq-again").onclick = function () { checkAndStart(m); };
       $("lq-any").onclick = function () { start(m); };
@@ -382,7 +401,7 @@
     el.className = "meta" + (sendErr ? " bad" : "");
     var v = viewers();
     el.textContent = (M.listed ? "🔴 " + T("sc.live_listed") : "🔗 " + T("sc.live_private")) + " · " +
-      (sendErr ? "⚠️ " + sendErr : ago === null ? T("sc.sending") : T("sc.sent_ago", ago)) +
+      (sendErr ? "⚠️ " + sendErr : ago === null ? T("sc.sending") : (route.on() ? "🛟 " + T("sc.reserve") + " · " : "") + T("sc.sent_ago", ago)) +
       (v ? " · 👀 " + v : "") + (crowd.claps ? " · 👏 " + crowd.claps : "");
   }
   setInterval(status, 5000);

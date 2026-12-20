@@ -383,20 +383,39 @@
     VSP.matches.forEach(function (m) {
       if (!m.venue) return;
       var k = VSP.venueKey(m.venue), v = by[k];
-      if (!v) v = by[k] = { key: k, name: m.venue, address: m.address, lat: m.lat, lon: m.lon, n: 0, home: false };
+      if (!v) v = by[k] = { key: k, name: m.venue, address: m.address, lat: m.lat, lon: m.lon, n: 0, home: false, teams: [] };
+      if (!m.homeIsClub && m.home && v.teams.indexOf(m.home) < 0) v.teams.push(m.home);
       v.n++; if (!v.address && m.address) v.address = m.address; if (v.lat == null && m.lat != null) { v.lat = m.lat; v.lon = m.lon; }
       if (/santpedor|rafa-martinez/.test(VSP.venueKey(m.venue + " " + m.address))) v.home = true;
     });
     return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return (b.home - a.home) || a.name.localeCompare(b.name, VSP.lang); });
   }
+  /** 📍 vsp-v103 a map link in a tip (only map sites: anybody writes tips), or null. Pure (app: VenueRepository.mapLink). */
+  VSP.mapLink = function (t) {
+    var m = /https:\/\/(?:maps\.app\.goo\.gl\/|goo\.gl\/maps\/|maps\.google\.(?:[a-z]{2,3}|com?\.[a-z]{2})\/|(?:www\.)?google\.(?:[a-z]{2,3}|com?\.[a-z]{2})\/maps|maps\.apple\.com\/|maps\.apple\/|(?:www\.)?waze\.com\/|(?:www\.)?openstreetmap\.org\/)[^\s<>"']*/i.exec(String(t || ""));
+    return m ? m[0].replace(/[.,;)!]+$/, "") : null;
+  };
+  /** 🔎 halls with every word of [q] in the name or the address. Pure. */
+  VSP.searchVenues = function (list, q) {
+    if (!String(q || "").trim()) return list;
+    var w = VSP.venueKey(q).split("-");
+    return list.filter(function (v) { var k = VSP.venueKey(v.name) + "-" + VSP.venueKey(v.address || "-") + "-" + (v.teams || []).map(VSP.venueKey).join("-"); return w.every(function (x) { return k.indexOf(x) >= 0; }); });
+  };
   VSP.pages.pavellons = { tab: "club", render: function (arg, el, title) {
     title(VSP.t("tips.title"));
     var list = venues();
     el.innerHTML = '<section><p class="muted">' + esc(VSP.t("tips.intro")) + "</p>" +
-      (list.length ? list.map(function (v) {
+      (list.length ? '<div class="form"><input id="ven-q" type="search" maxlength="60" placeholder="🔎 ' + esc(VSP.t("tips.search")) + '" aria-label="' + esc(VSP.t("tips.search")) + '"></div><div id="ven-l"></div>'
+        : '<div class="empty">' + esc(VSP.t("tips.no_halls")) + "</div>") + "</section>";
+    function draw() {
+      var shown = VSP.searchVenues(list, $("ven-q").value);
+      $("ven-l").innerHTML = shown.length ? shown.map(function (v) {
         return '<a class="linkrow" href="#pavello/' + esc(v.key) + '" data-href="#pavello/' + esc(v.key) + '"><span><b>' + (v.home ? "🏠 " : "🏟️ ") + esc(VSP.niceVenue(v.name)) + "</b>" +
+          (v.teams.length && !v.home ? '<span class="meta">🏐 ' + esc(v.teams.map(VSP.niceTeam).join(", ")) + "</span>" : "") +
           (v.address ? '<span class="meta">' + esc(VSP.niceVenue(v.address)) + "</span>" : "") + '</span><span aria-hidden="true">›</span></a>';
-      }).join("") : '<div class="empty">' + esc(VSP.t("tips.no_halls")) + "</div>") + "</section>";
+      }).join("") : '<div class="empty">' + esc(VSP.t("tips.search_none")) + "</div>";
+    }
+    if (list.length) { $("ven-q").oninput = draw; draw(); }
   } };
   VSP.pages.pavello = { tab: "club", render: function (key, el, title) {
     var v = venues().filter(function (x) { return x.key === key; })[0] || { key: key, name: key.replace(/-/g, " "), address: "" };
@@ -406,29 +425,39 @@
     el.innerHTML = '<section>' + (v.address ? "<p>📍 " + esc(VSP.niceVenue(v.address)) + "</p>" : "") +
       '<a class="btn ghost small" href="' + esc(maps) + '" target="_blank" rel="noopener">' + esc(VSP.t("common.directions")) + "</a></section>" +
       (tipsOn ? "<section><h2>" + esc(VSP.t("tips.families")) + '</h2><div id="tips"><div class="empty">' + esc(VSP.t("common.loading")) + "</div></div>" +
-        '<form class="form" id="tip-f"><h3 class="sub">' + esc(VSP.t("tips.add_title")) + '</h3><div class="chips" role="radiogroup" aria-label="' + esc(VSP.t("tips.kind")) + '">' +
+        '<form class="form" id="tip-f"><h3 class="sub" id="tip-h">' + esc(VSP.t("tips.add_title")) + '</h3><div class="chips" role="radiogroup" aria-label="' + esc(VSP.t("tips.kind")) + '">' +
         KIND_ORDER.map(function (k, i) { return '<button type="button" role="radio" class="chip' + (i === 0 ? " on" : "") + '" aria-checked="' + (i === 0) + '" data-kind="' + k + '">' + KINDS[k][0] + " " + esc(VSP.t(KINDS[k][1])) + "</button>"; }).join("") +
         "</div><label>" + esc(VSP.t("tips.tip")) + '<textarea id="tip-text" maxlength="300" rows="3" placeholder="' + esc(VSP.t("tips.placeholder")) + '" required></textarea></label>' +
         "<label>" + esc(VSP.t("common.your_name_opt")) + '<input id="tip-name" maxlength="40" value="' + esc(VSP.store("tip_name") || "") + '"></label>' +
-        '<div class="meta">' + esc(VSP.t("tips.public")) + '</div><button class="btn primary small" type="submit">' + esc(VSP.t("common.add")) + '</button><div class="err" id="tip-err" role="alert"></div></form></section>' : "");
+        '<div class="meta">' + esc(VSP.t("tips.public")) + '</div><button class="btn primary small" type="submit" id="tip-go">' + esc(VSP.t("common.add")) + '</button> <button type="button" class="btn ghost small" id="tip-x" hidden>' + esc(VSP.t("common.cancel")) + '</button><div class="err" id="tip-err" role="alert"></div></form></section>' : "");
     if (!tipsOn) return;
-    var kind = "parking", busy = false;
-    VSP.each("[data-kind]", function (b) {
-      b.onclick = function () {
-        kind = b.getAttribute("data-kind");
-        VSP.each("[data-kind]", function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); }, el);
-      };
-    }, el);
+    var kind = "parking", busy = false, editing = null;   // ✏️ vsp-v103 the tip being changed
+    function pickKind(k) {
+      kind = k;
+      VSP.each("[data-kind]", function (x) { var on = x.getAttribute("data-kind") === k; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); }, el);
+    }
+    VSP.each("[data-kind]", function (b) { b.onclick = function () { pickKind(b.getAttribute("data-kind")); }; }, el);
+    function edit(t) {
+      editing = t;
+      $("tip-h").textContent = VSP.t(t ? "tips.edit_title" : "tips.add_title");
+      $("tip-go").textContent = VSP.t(t ? "tips.save" : "common.add"); $("tip-x").hidden = !t; $("tip-err").textContent = "";
+      $("tip-text").value = t ? t.text : ""; $("tip-name").value = t ? t.nom || "" : VSP.store("tip_name") || "";
+      pickKind(t && KINDS[t.tipus] ? t.tipus : "parking");
+      if (t) { $("tip-f").scrollIntoView({ behavior: "smooth", block: "center" }); $("tip-text").focus({ preventScroll: true }); }
+    }
+    $("tip-x").onclick = function () { edit(null); };
     function load() {
       VSP.fs.list("pavellons/" + key + "/notes").then(function (l) {
         var me = VSP.uid();
         l.sort(function (a, b) { return (KIND_ORDER.indexOf(a.tipus) - KIND_ORDER.indexOf(b.tipus)) || String(b.created || "").localeCompare(String(a.created || "")); });
         $("tips").innerHTML = l.length ? l.map(function (t) {
-          var k = KINDS[t.tipus] || KINDS.altres;
-          return '<div class="item"><p>' + k[0] + " <b>" + esc(VSP.t(k[1])) + ":</b> " + esc(t.text) + "</p>" +
+          var k = KINDS[t.tipus] || KINDS.altres, link = VSP.mapLink(t.text), text = link ? t.text.replace(link, "").trim() : t.text;
+          return '<div class="item"><p>' + k[0] + " <b>" + esc(VSP.t(k[1])) + ":</b> " + esc(text) + "</p>" +
+            (link ? '<p><a class="btn ghost small" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + esc(VSP.t("tips.open_map")) + "</a></p>" : "") +
             '<div class="meta">' + (t.nom ? esc(t.nom) + " · " : "") + esc(VSP.fmtDate(String(t.created || "").slice(0, 10))) +
-            (t.owner && t.owner === me ? ' · <button class="linkbtn" data-deltip="' + esc(t.id) + '">' + esc(VSP.t("common.delete")) + "</button>" : "") + "</div></div>";
+            (t.owner && t.owner === me ? ' · <button class="linkbtn" data-edtip="' + esc(t.id) + '">' + esc(VSP.t("tips.edit")) + '</button> · <button class="linkbtn" data-deltip="' + esc(t.id) + '">' + esc(VSP.t("common.delete")) + "</button>" : "") + "</div></div>";
         }).join("") : '<div class="empty">' + esc(VSP.t("tips.none")) + "</div>";
+        VSP.each("[data-edtip]", function (b) { b.onclick = function () { edit(l.filter(function (t) { return t.id === b.getAttribute("data-edtip"); })[0]); }; }, el);
         VSP.each("[data-deltip]", function (b) {
           b.onclick = function () {
             if (!confirm(VSP.t("tips.delete_q"))) return;
@@ -441,11 +470,14 @@
       ev.preventDefault(); if (busy) return;
       var text = $("tip-text").value.trim().slice(0, 300), nom = $("tip-name").value.trim().slice(0, 40);
       if (!text) { $("tip-err").textContent = VSP.t("tips.err_text"); return; }
-      VSP.store("tip_name", nom); busy = true;
+      if (!editing) VSP.store("tip_name", nom);
+      busy = true;
+      var was = editing;
       VSP.token().then(function () {
+        if (was) return VSP.fs.update("pavellons/" + key + "/notes/" + was.id, { tipus: kind, text: text, nom: nom });
         return VSP.fs.add("pavellons/" + key + "/notes", { tipus: kind, text: text, nom: nom, owner: VSP.uid(),
           pavello: String(v.name).trim().slice(0, 120), created: new Date().toISOString() });
-      }).then(function () { busy = false; $("tip-text").value = ""; $("tip-err").textContent = ""; VSP.toast(VSP.t("tips.thanks")); load(); },
+      }).then(function () { busy = false; edit(null); VSP.toast(VSP.t(was ? "tips.saved" : "tips.thanks")); load(); },
         function (e) { busy = false; $("tip-err").textContent = VSP.errText(e); });
     };
     load();

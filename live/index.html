@@ -212,6 +212,7 @@
 
 <script src="../js/core.js"></script>
 <script src="../js/livesign.js"></script>
+<script src="../js/reserva.js"></script>
 <script src="../js/escuts.js"></script>
 <script>
 (function () {
@@ -463,9 +464,24 @@
   es.onmessage = function (ev) {
     var d; try { d = JSON.parse(JSON.parse(ev.data).message); } catch (e) { return; }
     var check = window.VSP && VSP.liveAccept ? VSP.liveAccept(d, topic) : Promise.resolve(true);
-    check.then(function (ok) { if (ok) { try { show(d); } catch (e) {} } });
+    check.then(function (ok) {
+      if (!ok) return;
+      if ((d.t || 0) > lastT) pace.onRelay(Date.now(), d.t);
+      try { show(d); } catch (e) {}
+    });
   };
-  es.onerror = function () { $("status").textContent = "Sense connexió amb el directe. Reintentant…"; };
+  // 🛟 vsp-v103 silence: maybe the scorer's phone cannot reach the relay (js/reserva.js)
+  var quiet = VSP.reserve.quiet(), pace = VSP.reservePace(quiet, Date.now() - quiet + 6000), looking = false;
+  setInterval(function () {
+    if (looking || matchOver || document.hidden || !pace.due(Date.now())) return;
+    looking = true;
+    VSP.liveKey(topic).then(function (k) { return k ? VSP.reserve.read(topic) : null; }).then(function (d) {
+      var isNew = !!d && (d.t || 0) > lastT;
+      pace.onCheck(Date.now(), isNew); looking = false;
+      if (isNew) { show(d); VSP.reserve.repost(topic, d); }
+    }, function () { pace.onCheck(Date.now(), false); looking = false; });
+  }, 2000);
+  es.onerror = function () { if (!pace.taking) $("status").textContent = "Sense connexió amb el directe. Reintentant…"; };
   setInterval(function () {
     if (!lastSent) return;
     var s = Math.round((Date.now() - lastSent) / 1000);

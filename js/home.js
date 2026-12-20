@@ -351,8 +351,20 @@
           }, function () { return x; });
         }, function () { return null; });
       }));
+    }).then(function (live) { return { l: (live || []).filter(Boolean) }; }, function (e) { return { l: [], err: e }; }).then(function (r) {
+      // 🛟 vsp-v103 and the ones whose scorer cannot reach the relay (js/reserva.js)
+      return VSP.reserve.discover().then(function (spare) {
+        Object.keys(spare).forEach(function (t) {
+          var d = spare[t], s = VSP.replay(d), old = r.l.filter(function (x) { return x.a.topic === t; })[0];
+          if ((d.end || 0) !== 0 || s.done || Date.now() - (d.t || 0) >= STALE || Date.now() - (d.st || d.id || 0) >= MAX_MATCH) return;
+          if (old) { if (d.t > old.d.t) { old.d = d; old.s = s; } return; }
+          r.l.push({ a: { topic: t, h: d.h, a: d.a, c: d.c }, d: d, s: s });
+          VSP.reserve.announce(t, d);
+        });
+        if (r.err && !r.l.length) throw r.err;
+        return r.l;
+      });
     }).then(function (live) {
-      live = (live || []).filter(Boolean);
       $("live-sec").hidden = !live.length;
       var html = live.map(function (x) {
         var h = x.d ? x.d.h : x.a.h, aw = x.d ? x.d.a : x.a.a, c = (x.d && x.d.c) || x.a.c;
