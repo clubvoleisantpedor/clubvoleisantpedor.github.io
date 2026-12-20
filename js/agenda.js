@@ -17,7 +17,7 @@
     return { id: String(p.id), team: t, date: f.slice(0, 10), time: time && time !== "00:00" ? time : null,
       home: String(p.l || "").trim(), away: String(p.v || "").trim(), homeIsClub: lid !== 0 && lid === t,
       played: /finali[tz]/i.test(st) || gl + gv > 0, hs: gl, as: gv, venue: String(p.c || "").trim(), address: String(p.d || "").trim(),
-      lat: isFinite(la) ? la : null, lon: isFinite(lo) ? lo : null, comp: p.co || "", round: Number(p.j || 0), friendly: false, rid: Number(p.rid || 0) };
+      lat: isFinite(la) ? la : null, lon: isFinite(lo) ? lo : null, comp: p.co || "", round: Number(p.j || 0), friendly: false, rid: Number(p.rid || 0), acta: p.ac || "" };
   }
   /** Same id as the app (ClubContent.parseFriendlies): negative, from the Java hash of the document id. */
   function friendlyId(o) {
@@ -419,6 +419,7 @@
       (maps ? '<a class="btn ghost small" href="' + esc(maps) + '" target="_blank" rel="noopener">' + esc(VSP.t("common.directions")) + "</a>" : "") +
       (m.venue && VSP.featureOn("consells") ? '<a class="btn ghost small" href="#pavello/' + esc(VSP.venueKey(m.venue)) + '" data-href="#pavello/' + esc(VSP.venueKey(m.venue)) + '">' + esc(VSP.t("ag.btn_hall")) + "</a>" : "") +
       (alb ? '<a class="btn ghost small" href="#album/fs-' + esc(alb.id) + '" data-href="#album/fs-' + esc(alb.id) + '">' + esc(VSP.t("gal.photos")) + "</a>" : "") +
+      '<span id="m-acta" hidden></span>' +
       (m.tournament ? "" : '<a class="btn ghost small" href="#rival/' + esc(m.id) + '" data-href="#rival/' + esc(m.id) + '">🛡️ ' + esc(VSP.t("rv.btn")) + "</a>") +
       '<a class="btn ghost small" href="#equip/' + m.team + '" data-href="#equip/' + m.team + '">' + esc(VSP.t("ag.btn_team")) + "</a>" +
       (VSP.scorerFor && VSP.scorerFor(m) ? '<a class="btn ghost small" href="#marcador/' + esc(m.id) + '" data-href="#marcador/' + esc(m.id) + '">' + esc(VSP.t("sc.match_btn")) + "</a>" : "") +
@@ -427,6 +428,11 @@
       "</div></section>" +
       (conv ? '<section id="conv-sec"></section>' : "") +
       (carpool ? '<section id="cp-sec"><h2>' + esc(VSP.t("cp.title")) + '</h2><div id="cp"><div class="empty">' + esc(VSP.t("common.loading")) + "</div></div></section>" : "");
+    // 📋 vsp-v105 the digital match sheet, if this match has one (js/actes.js)
+    if (m.played && !m.friendly && VSP.actes) VSP.actes.ids().then(function (l) {
+      var s = el.querySelector("#m-acta");
+      if (s && l.indexOf(String(m.id)) >= 0) s.outerHTML = '<a class="btn ghost small" href="#acta/' + esc(m.id) + '" data-href="#acta/' + esc(m.id) + '">📋 ' + esc(VSP.t("ac.title")) + "</a>";
+    });
     if ($("m-ics")) $("m-ics").onclick = function () {
       VSP.download("partit-" + m.date + ".ics", "text/calendar;charset=utf-8", VSP.ics(m));
     };

@@ -491,3 +491,15 @@ details.fold .step { font-weight:700; margin:12px 14px 4px; }
 .inn-news b, .inn-news span { display:block; } .inn-news span { margin-top:4px; }
 html.inn-flip body { transform:rotate(180deg); transition:transform .45s; }
 html body { transition:transform .45s; }
+/* 📋 digital match sheet (js/actes.js) */
+.center { text-align:center; }
+.ac-score { display:flex; align-items:center; gap:8px; margin:12px 0; text-align:center; } .ac-score > div { flex:1; min-width:0; overflow-wrap:anywhere; } .ac-score > span { flex:none; }
+.ac-score .crest { display:block; width:56px; height:56px; margin:0 auto 6px; padding:4px; border:1px solid var(--line); }
+.ac-t { width:100%; border-collapse:collapse; font-size:calc(14px * var(--fs)); } .ac-t th, .ac-t td { padding:6px 3px; text-align:center; } .ac-t th { color:var(--muted); font-weight:400; }
+.ac-t tr + tr td { border-top:1px solid var(--line); } .ac-t td:first-child { text-align:left; } .ac-t td b { color:var(--ok); }
+.ac-t i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; } .ac-t i.us, .ac-c.us span { background:#1e8c34; } .ac-t i.them, .ac-c.them span { background:#1f4fa8; }
+.ac-d summary { font-weight:800; cursor:pointer; } .ac-d summary span { float:right; }
+.ac-two { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:10px; font-size:calc(14px * var(--fs)); } .ac-two p { margin:8px 0 0; } .ac-n { display:block; margin-bottom:6px; }
+.ac-c { display:grid; grid-template-columns:repeat(3, 1fr); gap:3px; border-top:3px solid var(--text); padding-top:3px; max-width:260px; }
+.ac-c span { color:#fff; text-align:center; padding:5px 0; border-radius:5px; font-weight:800; } .ac-c small { display:block; font-weight:400; font-size:10px; line-height:12px; }
+.ac-w { border-left:5px solid var(--warn); } .ac-b { justify-content:center; margin-top:14px; }

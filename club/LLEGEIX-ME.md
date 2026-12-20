@@ -94,3 +94,7 @@ Escola (-2), Escola Aleví (-1), Màsters (-3) o qualsevol equip. Surten a l'Age
 }
 ```
 - `local`: true si es juga a casa. Per posar el resultat, afegiu `sets_club` i `sets_rival`.
+
+## actes/ — Actes digitals dels partits
+`actes/llista.json` (partits que en tenen) i `actes/{partit}.json`. No s'editen a mà: les fa `tools/actes/actes.py publica`
+del repositori de l'app a partir de l'acta oficial. Només hi ha dorsals, mai noms.
