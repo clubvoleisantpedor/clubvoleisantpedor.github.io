@@ -98,3 +98,5 @@ Escola (-2), Escola Aleví (-1), Màsters (-3) o qualsevol equip. Surten a l'Age
 ## actes/ — Actes digitals dels partits
 `actes/llista.json` (partits que en tenen) i `actes/{partit}.json`. No s'editen a mà: les fa `tools/actes/actes.py publica`
 del repositori de l'app a partir de l'acta oficial. Només hi ha dorsals, mai noms.
+`actes/equips.json` és l'anàlisi de cada equip, i `noves` a la llista serveix per a l'avís d'acta nova. Els noms dels dorsals
+no són aquí: els posa l'entrenador/a des de l'app i es poden treure quan calgui.

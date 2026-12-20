@@ -210,6 +210,13 @@
 <div class="wave" id="wave" hidden aria-hidden="true"></div>
 <div class="card" id="card" hidden aria-live="polite"></div>
 
+<script>
+  // 🤝 vsp-v106 a QR that passes the scoreboard to this phone (js/marcador.js): the code goes out of the address at once
+  if (/[?&]pas=1\b/.test(location.search)) {
+    try { sessionStorage.setItem("sc_offer", location.hash); } catch (e) {}
+    location.replace("../#marcador/relleu");
+  }
+</script>
 <script src="../js/core.js"></script>
 <script src="../js/livesign.js"></script>
 <script src="../js/reserva.js"></script>
@@ -492,13 +499,13 @@
   function rid(n) { var a = "abcdefghijkmnpqrstuvwxyz23456789", s = ""; for (var i = 0; i < n; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
   var me = rid(16);
   function post(t, body) { return fetch(RELAY + t, { method: "POST", body: body }).catch(function () {}); }
-  // 👀 viewers: everybody pings "-p" every minute; seen in the last 150 s = following now
+  // 👀 viewers: everybody pings "-p" every 4 minutes (vsp-v106, it was 1: the relay allows 250 messages a day per connection); seen in the last 9 = following now
   var seen = {};
-  function countViewers() { var now = Date.now() / 1000, n = 0; for (var k in seen) if (now - seen[k] <= 150) n++; $("vn").textContent = Math.max(n, 1); $("viewers").hidden = false; }
-  var pv = new EventSource(RELAY + topic + "-p/sse?since=3m");
+  function countViewers() { var now = Date.now() / 1000, n = 0; for (var k in seen) if (now - seen[k] <= 540) n++; $("vn").textContent = Math.max(n, 1); $("viewers").hidden = false; }
+  var pv = new EventSource(RELAY + topic + "-p/sse?since=9m");
   pv.onmessage = function (ev) { try { var o = JSON.parse(ev.data), m = JSON.parse(o.message); if (m.v === 1 && m.id) { seen[m.id] = Math.max(seen[m.id] || 0, o.time); countViewers(); } } catch (e) {} };
   function ping() { post(topic + "-p", JSON.stringify({ v: 1, id: me })); }
-  ping(); setInterval(ping, 60000); setInterval(countViewers, 15000);
+  ping(); setInterval(ping, 240000); setInterval(countViewers, 15000);
   // 👏 claps and 🥁 drum: taps sent together every 1.5 s (at most 50 per message)
   function sender(t, kind, counterId) {
     var pending = 0, timer = null, opened = Date.now() / 1000, total = 0;

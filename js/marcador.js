@@ -42,7 +42,7 @@
   };
   /** The wire snapshot (LiveCodec.encode), without the signature. */
   SC.snapshot = function (m, end, now) {
-    return { v: 1, id: m.id, h: m.h, a: m.a, r: m.r, f: m.f, e: m.e, x: "", st: m.st, c: m.c || "", end: end, t: now };
+    return { v: 1, id: m.id, h: m.h, a: m.a, r: m.r, f: m.f, e: m.e, x: m.x || "", st: m.st, c: m.c || "", end: end, t: now };
   };
   /** The title on the relay (LiveCodec.title), in Catalan like the app. */
   SC.title = function (m, s, end) {
@@ -97,8 +97,51 @@
     if ((ev === "T" && s.toH >= s.R.to) || (ev === "t" && s.toA >= s.R.to) || (ev === "C" && s.suH >= s.R.subs) || (ev === "c" && s.suA >= s.R.subs)) return false;
     m.e += ev; return true;
   };
-  /** Undo the last event (line-ups in brackets are not added by the web). */
-  SC.undo = function (m) { if (m.e) m.e = m.e.slice(0, -1); };
+  /** How many events the log has: a line-up in brackets (a match taken from the app) counts as one. */
+  SC.count = function (e) { return String(e || "").replace(/\[[^\]]*\]/g, "L").length; };
+  function parts(m) { return String(m.x || "").split(";").filter(Boolean); }
+  /** Undo the last event, and what was noted after it (the ⭐ of that point, the names of that substitution). */
+  SC.undo = function (m) {
+    if (!m.e) return;
+    m.e = /\]$/.test(m.e) ? m.e.slice(0, m.e.lastIndexOf("[")) : m.e.slice(0, -1);
+    var n = SC.count(m.e);
+    m.x = parts(m).filter(function (p) { return parseInt(p, 10) <= n; }).join(";");
+  };
+  /** ⭐ vsp-v106 The moment marked right now (nothing has happened since), as in the app's Event.Star: "events before:*:time in base 36". */
+  SC.starred = function (m) { var p = parts(m), l = p.length ? p[p.length - 1].split(":") : []; return l.length === 3 && l[1] === "*" && Number(l[0]) === SC.count(m.e); };
+  SC.star = function (m, now) {
+    var p = parts(m);
+    if (SC.starred(m)) p.pop();
+    else if (p.filter(function (x) { return x.split(":")[1] === "*"; }).length < 30) p.push(SC.count(m.e) + ":*:" + now.toString(36));
+    m.x = p.join(";");
+  };
+  /** 🐢 vsp-v106 Messages the rest of the match may use, and the least time between two so that the day's ones last (LiveQuota). */
+  SC.need = function (r, sets, points) {
+    var max = r[0] * 2 - 1, n = 0;
+    for (var i = sets + 1; i <= max; i++) n += SC.setCost(max > 1 && i === max ? r[2] : r[1]);
+    return Math.max(0, n - points) + 5;
+  };
+  SC.gap = function (left, need) { return left === null || left === undefined || left >= need ? MIN_GAP : Math.min(40000, Math.max(28000, 25000 * need / Math.max(1, left))); };
+  /** 🚦 ✅ 🐢 🛟 ❌ how it is going, for the scorer (the app's LiveState). */
+  SC.health = function (s) { return s.err ? "bad" : !s.sent ? "start" : s.reserve ? "reserve" : s.saving ? "saving" : "ok"; };
+  /** 🤝 vsp-v106 The QR that passes the scoreboard to another phone (the app's live/Handover.kt). All of it after the «#». */
+  SC.passUrl = function (origin, o) { return origin + "/live/?pas=1#" + [o.topic, o.key || "0", o.code || "0", o.isq || "0"].join("."); };
+  SC.passOf = function (hash) {
+    var p = String(hash || "").replace(/^#/, "").split(".");
+    if (p.length !== 4 || !/^vsp-[a-z0-9]{6,32}$/.test(p[0])) return null;
+    var key = p[1] === "0" ? null : p[1], code = p[2] === "0" ? null : p[2];
+    if (!key !== !code || (key && !/^[A-Za-z0-9_-]{43}$/.test(key)) || (code && !/^[a-z0-9]{20,64}$/.test(code))) return null;
+    return { topic: p[0], key: key, code: code, isq: /^\d{1,12}$/.test(p[3]) && p[3] !== "0" ? Number(p[3]) : null };
+  };
+  SC.hash = function (code) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(code)).then(function (h) { return btoa(String.fromCharCode.apply(null, new Uint8Array(h))); });
+  };
+  /** The private key from its number (d) and the public key of the list (SPKI: its last 64 bytes are x and y). */
+  SC.jwkOf = function (d, pub) {
+    var b = atob(String(pub).replace(/-/g, "+").replace(/_/g, "/")), raw = [];
+    for (var i = b.length - 64; i < b.length; i++) raw.push(b.charCodeAt(i));
+    return { kty: "EC", crv: "P-256", d: d, x: b64u(raw.slice(0, 32)), y: b64u(raw.slice(32)), key_ops: ["sign"], ext: true };
+  };
   /** resultats/{topic} (results/ResultsPublisher.kt). */
   SC.result = function (m, s, at) {
     var d = new Date(at);
@@ -178,6 +221,7 @@
 
   // ---------------------------------------------------------------- the broadcast
   var M = null;          // { m: match, topic, jwk, kind, lock, listed, uid }
+  var left = null, leftAt = 0, urgent = false, minorTimer = null, passing = null;   // 🐢 🤝 vsp-v106
   var key = null, sending = false, dirty = false, lastSent = 0, sendErr = "", beatTimer = null, wake = null;
   function save() { if (M) VSP.store(STORE, JSON.stringify(M)); else try { localStorage.removeItem(STORE); } catch (e) {} }
   function load() {
@@ -199,28 +243,52 @@
   function deliver(cur, title, body, t) {
     function relay() {
       return post(cur.topic, title, body).then(function () {
+        count(cur, "ok"); if (left !== null) left = Math.max(0, left - 1);
         route.ok();
         if (unannounced) { var u = unannounced; unannounced = null; post(VSP.CHANNEL, u.title, u.body).catch(function () { unannounced = u; }); }
-      }, function (e) { route.failed(Date.now(), e.limited); throw e; });
+      }, function (e) { count(cur, e.limited ? "limit" : "xarxa"); route.failed(Date.now(), e.limited); throw e; });
     }
     function spare() {
-      return cur.listed && cur.uid ? fsSet(cur.kind, "marcadors/" + cur.topic, { owner: cur.uid, s: body, t: t }) : Promise.reject(new Error("private"));
+      return cur.listed && cur.uid ? fsSet(cur.kind, "marcadors/" + cur.topic, { owner: cur.uid, s: body, t: t }).then(function () {
+        if (!count(cur, "reserva")) saveHealth(cur, false);
+      }) : Promise.reject(new Error("private"));
     }
     if (route.due(Date.now())) return relay().catch(function (e) { return spare().catch(function () { throw e; }); });
     return spare().catch(relay);
+  }
+  /** 🩺 vsp-v106 How the messages went (the app's LiveHealth): counted here, left in salut/{topic} at the end and when the reserve starts. */
+  function count(cur, k) { var n = cur.n = cur.n || {}, was = n[k] || 0; n[k] = was + 1; return was; }
+  function saveHealth(cur, fi) {
+    if (!cur.listed || !cur.uid) return;
+    var n = cur.n || {};
+    fsSet(cur.kind, "salut/" + cur.topic, { owner: cur.uid, t: Date.now(), os: /iPhone|iPad/.test(navigator.userAgent) ? "iphone" : "web", h: cur.m.h.slice(0, 60), a: cur.m.a.slice(0, 60),
+      ok: n.ok || 0, reserva: n.reserva || 0, limit: n.limit || 0, xarxa: n.xarxa || 0, perduts: n.perduts || 0, fi: fi }).catch(function () {});
+  }
+  function askLeft() { if (Date.now() - leftAt < 600000) return; leftAt = Date.now(); quotaLeft().then(function (n) { if (n !== null) left = n; }); }
+  function gapNow() {
+    if (!M || route.on()) return MIN_GAP;   // the reserve route has no daily limit
+    var s = SC.state(M.m); return SC.gap(left, SC.need(M.m.r.split(",").map(Number), s.sets.length, s.done ? 0 : s.h + s.a));
+  }
+  /** Waits the time between two messages; something important (end of a set, set point) cuts it short. */
+  function pause(ms) {
+    var until = Date.now() + ms;
+    return new Promise(function (res) {
+      setTimeout(function look() { if (Date.now() >= until || urgent) res(); else setTimeout(look, 500); }, Math.min(ms, MIN_GAP));
+    });
   }
   /** Sends the newest state: at most one message every MIN_GAP, retried until it gets through. */
   function push(end) {
     if (!M) return Promise.resolve();
     if (end !== undefined) M.end = end;
     if (sending) { dirty = true; return Promise.resolve(); }
-    sending = true; dirty = false;
+    clearTimeout(minorTimer);
+    sending = true; dirty = false; urgent = false;
     var cur = M, end0 = M.end || 0, m = M.m, topic = M.topic, s = SC.state(m), d = SC.snapshot(m, end0, Date.now());
     var p = (key ? SC.sign(d, topic, key) : Promise.resolve(d)).then(function (d2) { return deliver(cur, SC.title(m, s, end0), JSON.stringify(d2), d2.t); });
-    return p.then(function () { lastSent = Date.now(); sendErr = ""; }, function (e) { sendErr = navigator.onLine === false ? T("sc.err_offline") : (e.message || "error"); dirty = true; })
+    return p.then(function () { lastSent = Date.now(); sendErr = ""; }, function (e) { sendErr = navigator.onLine === false ? T("sc.err_offline") : (e.message || "error"); dirty = true; count(cur, "perduts"); })
       .then(function () {
-        status();
-        return new Promise(function (res) { setTimeout(res, sendErr ? 4000 : MIN_GAP); });
+        save(); status(); askLeft();
+        return sendErr ? new Promise(function (res) { setTimeout(res, 4000); }) : pause(gapNow());
       }).then(function () { sending = false; if (dirty && M) return push(); });
   }
   /** The last message (finished / stopped): sent on its own, a few retries, whatever the queue is doing. */
@@ -322,6 +390,7 @@
       key = keys.key;
       return list(m, topic, keys.pub, lock, VSP.store("sc_by") === "0" ? null : VSP.scorerName(VSP.member.name())).catch(function (e) { if (e && (e.ended || e.taken)) throw e; return null; })
         .then(function (who) {
+          left = null; leftAt = 0;
           M = { m: m, topic: topic, jwk: keys.jwk, kind: who && who.kind, uid: who && who.uid, lock: who ? lock : null, listed: !!who, end: 0 };
           save();
           if (who) { announce(true); beat(); }
@@ -344,7 +413,10 @@
       if (!M || !M.listed) return;
       fsGet(M.kind, "retransmissions/" + M.lock).then(function (l) {
         if (!M) return;
-        if (!l || l.owner !== M.uid || l.topic !== M.topic) { stopped(); return; }
+        if (!l || l.owner !== M.uid || l.topic !== M.topic) {
+          // 🤝 passed on with the QR: it did not stop, it is on another phone
+          return fsGet(M.kind, "directes/" + M.topic).catch(function () { return null; }).then(function (d) { if (!M) return; if (d && d.owner && d.owner !== M.uid) letGo(); else stopped(); });
+        }
         return fsUpdate(M.kind, "retransmissions/" + M.lock, { viu: Date.now() }).then(beat);
       }, function (e) { if (e && (e.status === 403 || e.status === 404)) stopped(); else beat(); });
     }, document.hidden ? 15000 : BEAT_MS);
@@ -366,6 +438,7 @@
     M = null; key = null; save();
     var pSend = finalSend(cur, k, endCode);
     if (cur.listed) {
+      saveHealth(cur, true);
       announce(false);
       var lockPath = "retransmissions/" + cur.lock;
       fsGet(cur.kind, lockPath).then(function (l) {
@@ -384,6 +457,93 @@
     return pSend;
   }
 
+  // ---------------------------------------------------------------- 🤝 vsp-v106 another phone goes on with the match
+  /** This phone lets the match go: nobody is told that it ended. */
+  function letGo() {
+    if (!M) return;
+    var cur = M;
+    clearTimeout(beatTimer); clearInterval(passing); passing = null;
+    M = null; key = null; save(); sleepAgain();
+    alert(T("ho.gone", cur.m.h + " – " + cur.m.a));
+    if (/^#marcador/.test(location.hash)) render($("page-body"));
+  }
+  /** The QR for the other phone, in [box]. */
+  function offerPass(box) {
+    if (passing) { closePass(box); return; }
+    box.hidden = false; box.innerHTML = '<p class="meta">' + esc(T("ho.preparing")) + "</p>";
+    var cur = M, code = null, ready = Promise.resolve();
+    if (cur.listed) {
+      code = ""; var rnd = new Uint32Array(32); crypto.getRandomValues(rnd);
+      for (var i = 0; i < 32; i++) code += ALPHABET[rnd[i] % ALPHABET.length];
+      ready = SC.hash(code).then(function (h) { return fsUpdate(cur.kind, "directes/" + cur.topic, { relleu: h, relleuFins: Date.now() + 600000 }); });
+    }
+    passing = setInterval(function () {
+      if (!cur.listed) return;
+      fsGet(cur.kind, "directes/" + cur.topic).then(function (d) { if (M === cur && d && d.owner && d.owner !== cur.uid) letGo(); }, function () {});
+    }, 4000);
+    urgent = true;   // the last point must be out before the other phone asks for it
+    ready.then(function () { return window.QRCode ? null : VSP.need("js/vendor/qrcode.min.js"); }).then(function () {
+      if (M !== cur || !passing) return;
+      box.innerHTML = "<p><b>🤝 " + esc(T("ho.menu")) + "</b></p>";
+      new QRCode(box, { text: SC.passUrl(location.origin, { topic: cur.topic, key: cur.listed ? cur.jwk.d : null, code: code, isq: cur.m.isq }), width: 250, height: 250, correctLevel: QRCode.CorrectLevel.L });
+      var c = document.createElement("div"); c.className = "meta"; c.textContent = T(cur.listed ? "ho.text" : "ho.text_private"); box.appendChild(c);
+      if (!cur.listed) { var b = document.createElement("button"); b.className = "btn small"; b.textContent = T("ho.done"); b.onclick = letGo; box.appendChild(b); }
+    }).catch(function () { clearInterval(passing); passing = null; box.innerHTML = '<p class="meta bad">' + esc(T("ho.failed")) + "</p>"; });
+  }
+  function closePass(box) {
+    clearInterval(passing); passing = null; box.hidden = true; box.innerHTML = "";
+    if (M && M.listed) fsUpdate(M.kind, "directes/" + M.topic, { relleu: "", relleuFins: 0 }).catch(function () {});
+  }
+  function latest(topic) {
+    return fetch(VSP.NTFY + "/" + topic + "/json?poll=1&since=latest").then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+      return t.split("\n").map(function (l) { try { var o = JSON.parse(l); return o.event === "message" ? JSON.parse(o.message) : null; } catch (e) { return null; } }).filter(Boolean).pop() || null;
+    }, function () { return null; });
+  }
+  /** This phone goes on with the match of the QR. */
+  function take(o) {
+    var who, pub, snap, lock;
+    return Promise.all([latest(o.topic), o.key ? VSP.reserve.read(o.topic) : null, o.key ? fsGet("anon", "directes/" + o.topic) : null]).then(function (r) {
+      pub = r[2] && r[2].pub;
+      if (o.key && !pub) throw { why: "expired" };
+      return Promise.all([r[0], r[1]].filter(Boolean).map(function (d) {
+        return o.key ? VSP.liveVerified(d, o.topic).then(function (ok) { return ok ? d : null; }, function () { return null; }) : d;
+      }));
+    }).then(function (l) {
+      snap = l.filter(Boolean).sort(function (a, b) { return b.t - a.t; })[0];
+      if (!snap) throw { why: "offline" };
+      if (snap.end) throw { why: "expired" };
+      if (!o.key) return null;
+      return editor().then(function (ed) { return ed ? { kind: "ed", uid: ed.uid } : VSP.token().then(function () { return { kind: "anon", uid: VSP.uid() }; }); });
+    }).then(function (w) {
+      who = w; if (!who) return;
+      return fsUpdate(who.kind, "directes/" + o.topic, { owner: who.uid, clau: o.code, relleu: "" }).catch(function (e) { throw { why: e && (e.status === 403 || e.status === 404) ? "expired" : "offline" }; });
+    }).then(function () {
+      var d = new Date(snap.st);
+      return SC.lockKey(o.isq, snap.h, snap.a, d.getFullYear() + "-" + VSP.pad(d.getMonth() + 1) + "-" + VSP.pad(d.getDate()));
+    }).then(function (k) {
+      lock = k; var now = Date.now();
+      if (who) return fsSet(who.kind, "retransmissions/" + lock, { owner: who.uid, topic: o.topic, h: snap.h, a: snap.a, t: now, viu: now }).catch(function () {});
+    }).then(function () {
+      var jwk = who ? SC.jwkOf(o.key, pub) : null;
+      return (jwk ? SC.importKey(jwk) : Promise.resolve(null)).then(function (k) {
+        key = k; left = null; leftAt = 0;
+        M = { m: { id: snap.id, st: snap.st, h: snap.h, a: snap.a, c: snap.c || "", r: snap.r, f: snap.f, e: snap.e, x: snap.x || "", isq: o.isq, team: null },
+          topic: o.topic, jwk: jwk, kind: who && who.kind, uid: who && who.uid, lock: who ? lock : null, listed: !!who, end: 0 };
+        save(); beat(); push();
+      });
+    });
+  }
+  function takeScreen(el, o) {
+    scoring(false);
+    el.innerHTML = "<section><h2>🤝 " + esc(T("ho.take_title")) + "</h2><p>" + esc(T(M ? "ho.busy" : "ho.take_text")) + '</p><p id="ho-msg" class="meta" aria-live="polite"></p><div class="row">' +
+      (M ? "" : '<button class="btn primary" id="ho-yes">' + esc(T("ho.take_yes")) + "</button>") + '<button class="btn ghost" id="ho-no">' + esc(T("common.cancel")) + "</button></div></section>";
+    $("ho-no").onclick = function () { VSP.replace("#marcador"); };
+    if ($("ho-yes")) $("ho-yes").onclick = function () {
+      $("ho-yes").disabled = true; $("ho-msg").textContent = T("common.loading");
+      take(o).then(function () { VSP.replace("#marcador"); }, function (e) { $("ho-yes").disabled = false; $("ho-msg").textContent = T(e && e.why === "expired" ? "ho.expired" : "ho.offline"); });
+    };
+  }
+
   // ---------------------------------------------------------------- screens
   // 👀👏 01.62.02 who follows and the claps, as on the app's scoreboard (same channels as live/index.html)
   var crowd = { topic: null, seen: {}, claps: 0, srcs: [] };
@@ -393,21 +553,23 @@
     crowd = { topic: M.topic, seen: {}, claps: 0, srcs: [] };
     if (!window.EventSource) return;
     var opened = Date.now() / 1000;
-    var pv = new EventSource(VSP.NTFY + "/" + M.topic + "-p/sse?since=3m");
+    var pv = new EventSource(VSP.NTFY + "/" + M.topic + "-p/sse?since=9m");
     pv.onmessage = function (ev) { try { var o = JSONparse(ev.data), m = JSONparse(o.message); if (m.v === 1 && m.id) crowd.seen[m.id] = Math.max(crowd.seen[m.id] || 0, o.time); } catch (e) {} };
     var cl = new EventSource(VSP.NTFY + "/" + M.topic + "-a/sse?since=latest");
     cl.onmessage = function (ev) { try { var o = JSONparse(ev.data), m = JSONparse(o.message); if (m.v === 1 && m.n > 0 && m.n <= 50 && o.time >= opened - 10) { crowd.claps += m.n; status(); } } catch (e) {} };
     crowd.srcs = [pv, cl];
   }
   function JSONparse(t) { return JSON.parse(t); }
-  function viewers() { var now = Date.now() / 1000, n = 0; for (var k in crowd.seen) if (now - crowd.seen[k] <= 150) n++; return n; }
+  function viewers() { var now = Date.now() / 1000, n = 0; for (var k in crowd.seen) if (now - crowd.seen[k] <= 540) n++; return n; }
   function status() {
     var el = $("sc-status"); if (!el || !M) return;
     var ago = lastSent ? Math.round((Date.now() - lastSent) / 1000) : null;
-    el.className = "meta" + (sendErr ? " bad" : "");
+    // 🚦 vsp-v106 ✅ 🐢 🛟 ❌ at a glance whether the followers get it
+    var st = SC.health({ err: sendErr, sent: lastSent, reserve: route.on(), saving: gapNow() > MIN_GAP });
+    el.className = "meta sc-st " + st + (sendErr ? " bad" : "");
     var v = viewers();
     el.textContent = (M.listed ? "🔴 " + T("sc.live_listed") : "🔗 " + T("sc.live_private")) + " · " +
-      (sendErr ? "⚠️ " + sendErr : ago === null ? T("sc.sending") : (route.on() ? "🛟 " + T("sc.reserve") + " · " : "") + T("sc.sent_ago", ago)) +
+      (st === "bad" ? "❌ " + T("sc.st_bad") + " · " + sendErr : st === "start" ? T("sc.sending") : T("sc.st_" + st) + " · " + T("sc.sent_ago", ago)) +
       (v ? " · 👀 " + v : "") + (crowd.claps ? " · 👏 " + crowd.claps : "");
   }
   setInterval(status, 5000);
@@ -559,20 +721,31 @@
       '<div class="sc-ctls">' + ctl("H") + ctl("A") + "</div>" +
       '<div class="chips">' + s.sets.map(function (x, i) { return '<span class="chip">S' + (i + 1) + " " + x[0] + "-" + x[1] + "</span>"; }).join("") + "</div>" +
       '<div class="row"><button class="btn ghost small" id="sc-undo"' + (m.e ? "" : " disabled") + ">↶ " + esc(T("sc.undo")) + "</button>" +
+      '<button class="btn ghost small' + (SC.starred(m) ? " primary" : "") + '" id="sc-star"' + (m.e ? "" : " disabled") + ' aria-pressed="' + SC.starred(m) + '">⭐ ' + esc(T("sc.star")) + "</button>" +
       '<button class="btn ghost small" id="sc-serve"' + (s.done ? " disabled" : "") + ">🏐 " + esc(T("sc.change_server")) + "</button>" +
       '<button class="btn ghost small" id="sc-share">🔗 ' + esc(T("sc.share")) + "</button>" +
       '<button class="btn ghost small" id="sc-qr">🔳 QR</button>' +
       '<a class="btn ghost small" href="#inici" data-href="#inici">📋 ' + esc(T("sc.other_live")) + "</a></div>" +
-      '<div id="sc-qrbox" hidden style="text-align:center;margin-top:10px"></div></section>' +
+      '<div id="sc-qrbox" hidden style="text-align:center;margin-top:10px"></div><div id="sc-passbox" class="sc-pass" hidden></div></section>' +
       '<section><div class="row">' +
       (s.done ? '<button class="btn primary" id="sc-finish">🏁 ' + esc(T("sc.finish_done")) + "</button>"
         : '<button class="btn ghost" id="sc-finish">🏁 ' + esc(T("sc.finish")) + "</button>") +
+      (s.done ? "" : '<button class="btn ghost" id="sc-pass">🤝 ' + esc(T("ho.menu")) + "</button>") +
       '<button class="btn danger" id="sc-stop">⏹ ' + esc(T("sc.stop")) + "</button></div>" +
       '<p class="meta">' + esc(T("sc.keep_open")) + "</p></section>";
     status();
-    function changed() { save(); push(); board(el); }
+    function changed(minor) {
+      if (passing) closePass($("sc-passbox"));
+      var n = SC.state(M.m);
+      if (n.done || n.sets.length !== s.sets.length || (!minor && (n.setPoint("H") || n.setPoint("A")))) urgent = true;
+      save(); board(el);
+      // 🐢 a time-out, a substitution or a star goes with the next point, if it comes within 12 s
+      if (minor && !urgent) { clearTimeout(minorTimer); minorTimer = setTimeout(function () { push(); }, 12000); } else push();
+    }
+    if ($("sc-pass")) $("sc-pass").onclick = function () { offerPass($("sc-passbox")); };
+    $("sc-star").onclick = function () { SC.star(M.m, Date.now()); if (SC.starred(M.m)) VSP.toast(T("sc.star_on"), 2500); changed(true); };
     VSP.each(".sc-team", function (b) { b.onclick = function () { if (SC.add(M.m, b.getAttribute("data-p"))) { if (navigator.vibrate) navigator.vibrate(30); changed(); } }; }, el);
-    VSP.each(".sc-ctl .btn", function (b) { b.onclick = function () { if (SC.add(M.m, b.getAttribute("data-ev"))) changed(); }; }, el);
+    VSP.each(".sc-ctl .btn", function (b) { b.onclick = function () { if (SC.add(M.m, b.getAttribute("data-ev"))) changed(true); }; }, el);
     // ↶ undoing the point that closed a set (or the match) reopens it: ask first
     $("sc-undo").onclick = function () {
       var before = SC.state(M.m), copy = { r: M.m.r, f: M.m.f, e: M.m.e.slice(0, -1) };
@@ -587,7 +760,7 @@
       if (window.QRCode) draw();
       else { var sc = document.createElement("script"); sc.src = "js/vendor/qrcode.min.js"; sc.onload = draw; document.head.appendChild(sc); }
     };
-    $("sc-serve").onclick = function () { SC.add(M.m, s.server === "H" ? "v" : "V") && changed(); };
+    $("sc-serve").onclick = function () { SC.add(M.m, s.server === "H" ? "v" : "V") && changed(true); };
     $("sc-share").onclick = function () {
       var url = location.origin + "/live/#" + M.topic, text = "🏐 " + T("sc.share_text", m.h + " - " + m.a) + "\n" + url;
       if (navigator.share) navigator.share({ title: m.h + " - " + m.a, text: text, url: url }).catch(function () {});
@@ -597,6 +770,8 @@
     $("sc-stop").onclick = function () { if (confirm(T("sc.stop_q"))) end(false); };
   }
 
+  /** The QR's content, left by live/index.html for this page only (it never stays in the address). */
+  function takeOffer() { try { var o = sessionStorage.getItem("sc_offer"); sessionStorage.removeItem("sc_offer"); return o; } catch (e) { return null; } }
   function render(el, arg) {
     if (!el) return;
     if (!M) {
@@ -607,6 +782,8 @@
         beat();
       }
     }
+    var offer = arg === "relleu" ? SC.passOf(takeOffer()) : null;
+    if (offer) { takeScreen(el, offer); return; }
     if (M) { keepAwake(); watchCrowd(); board(el); } else { scoring(false); setup(el, arg); }
   }
 

@@ -84,7 +84,8 @@
       var locked = !squad.length && VSP.member.approved().indexOf(t.id) < 0 && t.id !== -3;
       el.innerHTML =
         '<section class="team-head"><div><div class="meta">' + esc(VSP.teamSub(t)) + "</div>" +
-        (st ? '<div class="meta">👤 ' + esc(st) + "</div>" : "") + "</div>" + star(t.id) + "</section>" +
+        (st ? '<div class="meta">👤 ' + esc(st) + "</div>" : "") +
+        (t.fed ? '<a class="btn ghost small" href="#analisi/' + t.id + '" data-href="#analisi/' + t.id + '">📊 ' + esc(VSP.t("ta.button")) + "</a>" : "") + "</div>" + star(t.id) + "</section>" +
         "<section><h2>" + esc(VSP.t("teams.next_matches")) + "</h2>" + (next.length ? next.map(function (m) {
           return '<div class="day-head">' + esc(VSP.fmtDate(m.date)) + "</div>" + VSP.matchRow(m);
         }).join("") : '<div class="empty">' + esc(VSP.t("teams.no_next")) + "</div>") + "</section>" +

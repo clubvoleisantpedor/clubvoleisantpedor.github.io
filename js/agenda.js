@@ -380,7 +380,8 @@
       "<section><h2>" + esc(VSP.t("rv.us", VSP.teamName(m.team))) + "</h2>" +
       (i.past.length ? "<p><b>" + esc(VSP.t("rv.summary", i.wins, i.losses)) + "</b></p>" + i.past.map(function (x) {
         return row(x, '<span class="rvv" data-v="' + esc(x.id) + '"></span><span class="score ' + (i.won(x) ? "win" : "loss") + '">' + esc(x.homeIsClub ? x.hs + "-" + x.as : x.as + "-" + x.hs) + "</span>");
-      }).join("") : "<p>" + esc(VSP.t("rv.first")) + "</p>") + '</section><p class="meta">' + esc(VSP.t("rv.note")) + "</p>";
+      }).join("") : "<p>" + esc(VSP.t("rv.first")) + "</p>") + '</section><section id="rv-actes" hidden></section><p class="meta">' + esc(VSP.t("rv.note")) + "</p>";
+    if (VSP.actes && i.past.length) VSP.actes.rival(i.past, $("rv-actes"));   // 🧩 vsp-v106 how they played, by the match sheets
     // ▶️ the recordings of the last matches (only when this page is opened)
     var same = function (a, b) { return VSP.crests.norm(a) === VSP.crests.norm(b); }, days = {};
     i.past.slice(0, 4).forEach(function (x) { (days[x.date] = days[x.date] || []).push(x); });

@@ -338,6 +338,36 @@ def plan_albums(state, albums, subs):
     return out, [a["id"] for a in with_photos][-KEEP:]
 
 
+def acta_payload(n):
+    return {"title": "📋 Ja hi ha l'acta · " + TEAMS.get(n.get("t"), "Vòlei Santpedor"),
+            "body": short("%s %s %s" % (nice_team(n.get("l")), n.get("r") or "-", nice_team(n.get("v")))), "url": "/#acta/%d" % n["id"], "tag": "acta-%d" % n["id"]}
+
+
+def plan_actes(state, news, subs, today):
+    """vsp-v106: the digital match sheet of a ★ team is new (club/actes/llista.json «noves», app 01.77.02 ActesNews): once, and
+    only within a week of its publication. First look only records. Returns (messages, ids)."""
+    out = []
+    news = [n for n in news if isinstance(n, dict) and isinstance(n.get("id"), int)]
+    if "actes" in state:
+        seen = set(str(x) for x in state.get("actes") or [])
+        limit = (datetime.date(*[int(x) for x in today.split("-")]) - datetime.timedelta(days=7)).isoformat()
+        for n in news:
+            if str(n["id"]) in seen or str(n.get("p") or "") < limit:
+                continue
+            p = acta_payload(n)
+            for s in subs:
+                if s.get("avisos", True) and n.get("t") in (s.get("equips") or []):
+                    out.append((s, p))
+    return out, [str(n["id"]) for n in news][-KEEP:]
+
+
+def read_actes():
+    """The list in this same checkout (no network, no database reads)."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "club", "actes", "llista.json")
+    with open(path, encoding="utf-8") as f:
+        return json.load(f).get("noves") or []
+
+
 # ---------------------------------------------------------------- Firestore REST
 
 def http(method, url, body=None, token=None, form=False):
@@ -512,6 +542,14 @@ def main():
         new_state["albums"] = aids
     elif "albums" in state:
         new_state["albums"] = state["albums"]
+    try:
+        cmsgs, cids = plan_actes(state, read_actes(), subs, today)
+        messages += cmsgs
+        new_state["actes"] = cids
+    except Exception as e:
+        print("match sheets not read (%s)" % type(e).__name__)
+        if "actes" in state:
+            new_state["actes"] = state["actes"]
     if tours is not None:
         tmsgs, tsigs = plan_tournaments(state, tours, subs, today)
         messages += tmsgs
@@ -650,6 +688,14 @@ def selftest():
     albs[2]["fotos"] = ["f9"]
     m, _ = plan_albums({"albums": ids}, albs, subs)
     assert sorted(x["id"] for x, _ in m) == ["b"], "an empty album is told when its photos are in (to its teams)"
+    # vsp-v106: match sheets
+    news = [{"id": 7, "t": 3633, "l": "VOLEI SANTPEDOR N", "v": "CV ENCAMP", "r": "3-1", "p": "2026-12-20"}, {"id": 8, "t": 3631, "l": "A", "v": "B", "r": "3-1", "p": "2026-12-20"},
+            {"id": 9, "t": 3633, "l": "A", "v": "B", "r": "3-1", "p": "2026-12-01"}]
+    m, ids = plan_actes({}, news, subs, "2026-12-21")
+    assert m == [] and ids == ["7", "8", "9"], "first look only records"
+    m, _ = plan_actes({"actes": []}, news, subs, "2026-12-21")
+    assert [(s["id"], p["url"]) for s, p in m] == [("a", "/#acta/7")] and m[0][1]["body"] == "Santpedor N 3-1 CV Encamp", m
+    assert plan_actes({"actes": ids}, news, subs, "2026-12-21")[0] == [], "never twice"
     print("selftest OK")
     return 0
 
