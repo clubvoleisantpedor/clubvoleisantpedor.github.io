@@ -63,7 +63,7 @@
     if ("sala" in q && S) { S.renderRoom(root, true); return; }
     if ("joc" in q) {
       document.title = t("hub.doc_title", P.title(q.joc));
-      VSPG.openGame(root, q.joc, { variant: q.v || "NORMAL", daily: q.diari === "1" }, hub.back);
+      VSPG.openGame(root, q.joc, { variant: q.v || "NORMAL", daily: q.diari === "1", week: q.repte === "1", vs: Number(q.vs) || 0, s: q.s }, hub.back);
       window.scrollTo(0, 0);
       return;
     }
@@ -71,8 +71,11 @@
     if ("medalles" in q) { renderMedals(); return; }
     if ("missions" in q) { renderMissions(); return; }
     if ("album" in q) { renderAlbum(); return; }
+    // 🔤🏐 J9/J10 (app 01.80.00) the word of the day and the club quiz (together.js)
+    if ("paraula" in q && VSPG.together) { VSPG.together.renderWord(); return; }
+    if ("quizclub" in q && VSPG.together) { VSPG.together.renderQuiz(); return; }
     if ("pili" in q) { renderPet(); return; }
-    renderHub();
+    renderHub(q.tab);
   };
 
   function page(title, bodyHtml) {
@@ -89,22 +92,6 @@
 
   // ---------------------------------------------------------------- hub
 
-  function stageCard(num, emoji, category, g, bests, lockedText, today) {
-    var open = P.unlocked(g, bests) && !lockedText;
-    var best = bests[g] || 0, st = P.stars(g, best), need = P.requirement(g);
-    var sub;
-    if (lockedText) sub = '<span class="jg-lock">' + esc(lockedText) + "</span>";
-    else if (!open && need) sub = '<span class="jg-lock">' + esc(t("hub.locked_need", P.title(need))) + "</span>";
-    else sub = '<span class="jg-stars" aria-label="' + esc(t("hub.stars_aria", st)) + '">' + stars(st) + "</span>";
-    var clickable = open || !!lockedText;
-    return '<button type="button" class="jg-card' + (open ? "" : " locked") + '" data-game="' + esc(g) + '"' + (clickable ? "" : " disabled") + ">" +
-      (num != null ? '<span class="jg-num">' + num + "</span>" : "") +
-      '<span class="jg-emoji" aria-hidden="true">' + (open || lockedText ? emoji : "🔒") + "</span>" +
-      '<span class="jg-cmain">' + (category ? '<span class="jg-cat">' + esc(category.toUpperCase()) + "</span>" : "") +
-      "<b>" + esc(P.title(g)) + "</b>" + sub + "</span>" +
-      (open ? '<span class="jg-cbest"><b>' + best + "</b><small>" + esc(t("hub.record")) + "</small></span>" : "") + "</button>";
-  }
-
   function tile(emoji, title, sub, hash, id) {
     return '<button type="button" class="jg-tile"' + (id ? ' id="' + id + '"' : "") + ' data-go="' + esc(hash) + '"><span class="jg-emoji" aria-hidden="true">' + emoji +
       '</span><b class="grow">' + esc(title) + '</b><span class="jg-tsub">' + esc(sub) + "</span></button>";
@@ -114,8 +101,7 @@
   function weekCard(today, bests) {
     var ch = P.challenge, left = ch.daysLeft(today), body, wg = ch.game(today);
     if (ch.done(today)) body = '<p class="jg-acc"><b>' + esc(t("hub.week_done")) + "</b></p>";
-    else if (!P.unlocked(wg, bests)) body = "<p>" + esc(t("hub.week_locked_g", P.title(wg))) + "</p>";
-    else body = '<div class="jg-row between"><span class="jg-acc">' + esc(left <= 1 ? t("hub.week_last") : t("hub.week_left", left)) + "</span>" +
+    else body = (!P.unlocked(wg, bests) ? '<p class="jg-small">' + esc(t("g5.week_locked_play", P.title(wg))) + "</p>" : "") + '<div class="jg-row between"><span class="jg-acc">' + esc(left <= 1 ? t("hub.week_last") : t("hub.week_left", left)) + "</span>" +
       '<button type="button" class="jg-btn primary" id="jg-week-play">' + esc(t("fr.play")) + "</button></div>";
     var mine = P.weekRank.best(today);
     return '<section class="jg-daily jg-week"><h2>🏅 ' + esc(t("hub.week_title")) + "</h2>" +
@@ -132,23 +118,46 @@
       (on ? "" : '<path d="M2.5 2.5l19 19" stroke="#0d3b1e" stroke-width="6"/><path d="M2.5 2.5l19 19"/>') + "</svg>";
   }
 
-  function renderHub() {
+  // 🎮 J1 (app 01.80.00) the four tabs of the hub: #tab=reptes|equips|colleccio (none: «Juga»)
+  var TABS = [["juga", "🏐", "g5.tab_play"], ["reptes", "🎯", "g5.tab_challenges"], ["equips", "🤝", "g5.tab_teams"], ["colleccio", "🃏", "g5.tab_collection"]];
+  // «all the games»: open from the start, then as they open, then the seasonal one
+  function hubOrder() { return P.OPEN_FROM_START.concat(P.STARS_TO_OPEN.map(function (x) { return x[0]; })).concat(["temporada"]); }
+
+  /** 🎨 J4 a game: its picture, name and stars; locked, dimmed with the stars that open it. */
+  function gameTile(g, bests, look) {
+    var open = P.unlocked(g, bests), st = P.stars(g, bests);
+    var title = g === "temporada" ? look.title : P.title(g);
+    return '<button type="button" class="jg-gt' + (open ? "" : " locked") + '" data-game="' + esc(g) + '">' +
+      '<span class="jg-gt-art">' + VSPG.art.game(g) + (open ? "" : '<span class="jg-gt-lock">' + esc(t("g5.locked_card", P.starsToOpen(g))) + "</span>") + "</span>" +
+      '<span class="jg-gt-txt"><b>' + esc(title) + '</b><span class="jg-stars" aria-label="' + esc(t("hub.stars_aria", st)) + '">' + stars(st) + "</span></span></button>";
+  }
+  function bar(frac) { return '<span class="jg-bar"><i style="width:' + Math.round(Math.max(.04, Math.min(1, frac)) * 100) + '%"></i></span>'; }
+  hub.bar = bar;
+
+  /** 🎮 J2 + J3 the «play» tab: the big card to go on, the next game to open, the last played and all the games. */
+  function playTab(bests, look) {
+    var last = P.lastGames(), main = P.nextGame(last, bests), st = P.stars(main, bests);
+    var left = P.toNextStar(P.thresholds(main), bests[main] || 0), next = P.nextToOpen(bests);
+    var recent = last.filter(function (g) { return g !== main && g !== "temporada" && P.unlocked(g, bests); }).slice(0, 2);
+    var rest = hubOrder().filter(function (g) { return g !== main && recent.indexOf(g) < 0; });
+    var need = next ? P.starsToOpen(next.game) : 1;
+    return '<button type="button" class="jg-go" data-game="' + esc(main) + '"><span class="jg-go-art">' + VSPG.art.game(main) + "</span>" +
+      '<span class="jg-go-txt"><span class="grow"><b>' + esc(t("g5.continue", P.title(main), st)) + "</b><small>" +
+      esc(!last.length ? t("g5.continue_first") : left != null ? t("g5.next_star", left) : t("g5.all_stars")) + "</small></span>" +
+      '<span class="jg-go-play">' + esc(t("fr.play")) + "</span></span></button>" +
+      '<div class="jg-open"><b>' + esc(next ? t("g5.to_open", next.left, P.title(next.game)) : t("g5.all_open")) + "</b>" + (next ? bar((need - next.left) / need) : "") + "</div>" +
+      (recent.length ? '<h2 class="jg-sec">' + esc(t("g5.last")) + '</h2><div class="jg-grid">' + recent.map(function (g) { return gameTile(g, bests, look); }).join("") + "</div>" : "") +
+      '<h2 class="jg-sec">' + esc(t("g5.all")) + '</h2><div class="jg-grid">' + rest.map(function (g) { return gameTile(g, bests, look); }).join("") + "</div>";
+  }
+
+  function renderHub(tab) {
+    tab = TABS.some(function (x) { return x[0] === tab; }) ? tab : "juga";
     document.title = t("hub.site_title");
     var bests = P.bests(), today = P.today(), look = P.seasonLook(today);
     var snd = VSPG.sfx && VSPG.sfx.soundsOn(), vib = !VSPG.sfx || VSPG.sfx.vibrationOn();
     var dGame = P.daily.game(today), dBest = P.dailyBest(today), streak = P.streak(today);
-    var unseen = P.unseenMedals(), nick = P.nickname();
-    var html = '<div class="jg-page"><header class="jg-head"><a class="jg-back" href="../#club" aria-label="' + esc(t("hub.back_site")) + '">←</a>' +
-      '<button type="button" class="jg-crest" id="jg-crest" aria-label="' + esc(t("sec.crest")) + '"><img src="../live/logo.jpg" alt=""></button>' +
-      "<h1>" + esc(t("hub.title")) + "</h1>" +
-      // 🔊📳 J-21/J-24 the games' sounds and vibration
-      '<span class="jg-hubsw"><button type="button" id="jg-snd" aria-pressed="' + !!snd + '" aria-label="' + esc(t(snd ? "hub.sounds_on" : "hub.sounds_off")) + '">' + swIcon("snd", snd) + "</button>" +
-      '<button type="button" id="jg-vib" aria-pressed="' + !!vib + '" aria-label="' + esc(t(vib ? "hub.vibration_on" : "hub.vibration_off")) + '">' + swIcon("vib", vib) + "</button>" +
-      // ⏰ app 01.74.01 break reminder every 10 minutes of play
-      '<button type="button" id="jg-pt" aria-pressed="' + VSPG.playTime.on() + '" aria-label="' + esc(t("pt.set")) + '" title="' + esc(t("pt.set")) + '">' + (VSPG.playTime.on() ? "⏰" : "🔕") + "</button></span>" +
-      '<span class="jg-total">' + esc(t("hub.stars", P.totalStars(bests), P.maxStars())) + "</span></header>" +
-      '<div class="jg-wrap">' +
-      '<div class="jg-hero"><div class="jg-hero-pili"></div><p>' + esc(t("hub.intro")) + "</p></div>" +
+    var unseen = P.unseenMedals(), nick = P.nickname(), body;
+    if (tab === "reptes") body =
       // daily challenge
       '<section class="jg-daily"><h2>' + esc(t("fr.daily_tag")) + "</h2>" +
       "<p>" + th("hub.daily_desc", "<b>" + esc(P.title(dGame)) + "</b>") + "</p>" +
@@ -161,42 +170,59 @@
       festiveCard() +
       // 🏐 N-4 a day the club plays
       (P.matchDay(today) ? '<section class="jg-daily jg-matchday"><h2>' + esc(t("hub.matchday_title")) + "</h2><p>" + esc(t("hub.matchday_text")) + "</p></section>" : "") +
-      // the path
-      '<h2 class="jg-sec">' + esc(t("hub.path")) + "</h2>" +
-      '<p class="jg-intro">' + esc(t("hub.path_intro")) + "</p>" +
-      P.STAGES.map(function (st, i) { return stageCard(i + 1, st.emoji, st.category, st.game, bests, null, today); }).join("") +
-      '<h2 class="jg-sec">' + esc(t("hub.more")) + "</h2>" +
-      stageCard(null, "🧠", null, "quiz", bests, null, today) +
-      stageCard(null, "🃏", null, "memoria", bests, null, today) +
-      stageCard(null, "🟨", null, "arbitre", bests, null, today) +
-      // 🗓️ J-17 always open: a festivity or the period of the volleyball year
-      stageCard(null, look.emoji, look.title, "temporada", bests, null, today) +
-      '<h2 class="jg-sec">' + esc(t("hub.collection")) + "</h2>" +
-      tile("🏅", t("hub.medals") + (unseen > 0 ? " •" : ""), t("hub.count", P.medals().length, P.MEDALS.length), "medalles") +
-      tile("🃏", t("hub.album"), t("hub.count", P.uniqueCromos(), P.REGULAR.length), "album") +
-      tile("🎯", t("mis.title"), t("mis.count", P.missionsDone(), P.IDS.length * 3), "missions") +
+      (VSPG.together ? VSPG.together.wordCard() + VSPG.together.quizCard() : "");
+    else if (tab === "equips") body =
+      (VSPG.together ? VSPG.together.goalCard() : "") +
       tile("🤝", t("hub.league"), t("league.my_points", P.leaguePoints()), "ranking=lliga") +
       '<button type="button" class="jg-btn primary wide big" data-go="ranking">' + esc(t("hub.ranking_btn")) + "</button>" +
       '<p class="jg-nick">' + (nick ? th("hub.playing_as", "<b>" + esc(nick) + "</b>") : esc(t("fr.nick_none"))) + "</p>" +
-      '<div class="jg-center"><button type="button" class="jg-link" id="jg-nick-edit">' + esc(nick ? t("hub.nick_edit") : t("hub.nick_set")) + "</button></div>" +
-      saveBoxHtml() +
-      langsHtml() +
-      '<p class="jg-foot">Club Vòlei Santpedor · <a href="../">' + esc(t("hub.foot_site")) + '</a> · <a href="../app/">' + esc(t("hub.foot_app")) + "</a></p>" +
-      "</div></div>";
+      '<div class="jg-center"><button type="button" class="jg-link" id="jg-nick-edit">' + esc(nick ? t("hub.nick_edit") : t("hub.nick_set")) + "</button></div>";
+    else if (tab === "colleccio") body =
+      '<div class="jg-hero"><div class="jg-hero-pili"></div></div>' +
+      tile("🐣", t("hub.pet"), "", "pili") +
+      tile("🏅", t("hub.medals") + (unseen > 0 ? " •" : ""), t("hub.count", P.medals().length, P.MEDALS.length), "medalles") +
+      tile("🃏", t("hub.album"), t("hub.count", P.uniqueCromos(), P.REGULAR.length), "album") +
+      tile("🎯", t("mis.title"), t("mis.count", P.missionsDone(), P.IDS.length * 3), "missions") +
+      // 🧒 J12 the little ones' mode
+      '<button type="button" class="jg-tile" id="jg-little" role="switch" aria-checked="' + (VSP.store("jocs_little") === "1") + '"><span class="jg-emoji" aria-hidden="true">🧒</span>' +
+      '<span class="grow"><b>' + esc(t("g5.little")) + '</b><br><small>' + esc(t("g5.little_text")) + '</small></span><span class="jg-tsub">' + (VSP.store("jocs_little") === "1" ? "✅" : "⬜") + "</span></button>" +
+      saveBoxHtml() + langsHtml();
+    else body = playTab(bests, look);
+    var html = '<div class="jg-page jg-hub"><header class="jg-head"><a class="jg-back" href="../#club" aria-label="' + esc(t("hub.back_site")) + '">←</a>' +
+      '<button type="button" class="jg-crest" id="jg-crest" aria-label="' + esc(t("sec.crest")) + '"><img src="../live/logo.jpg" alt=""></button>' +
+      "<h1>" + esc(t("g5.short_title")) + "</h1>" +
+      // 🔊📳 J-21/J-24 the games' sounds and vibration
+      '<span class="jg-hubsw"><button type="button" id="jg-snd" aria-pressed="' + !!snd + '" aria-label="' + esc(t(snd ? "hub.sounds_on" : "hub.sounds_off")) + '">' + swIcon("snd", snd) + "</button>" +
+      '<button type="button" id="jg-vib" aria-pressed="' + !!vib + '" aria-label="' + esc(t(vib ? "hub.vibration_on" : "hub.vibration_off")) + '">' + swIcon("vib", vib) + "</button>" +
+      // ⏰ app 01.74.01 break reminder every 10 minutes of play
+      '<button type="button" id="jg-pt" aria-pressed="' + VSPG.playTime.on() + '" aria-label="' + esc(t("pt.set")) + '" title="' + esc(t("pt.set")) + '">' + (VSPG.playTime.on() ? "⏰" : "🔕") + "</button></span>" +
+      '<span class="jg-total" aria-label="' + esc(t("hub.stars", P.totalStars(bests), P.maxStars())) + '">⭐ ' + P.totalStars(bests) + "</span></header>" +
+      '<div class="jg-wrap">' + body +
+      '<p class="jg-foot">Club Vòlei Santpedor · <a href="../">' + esc(t("hub.foot_site")) + '</a> · <a href="../app/">' + esc(t("hub.foot_app")) + "</a></p></div>" +
+      '<nav class="jg-tabbar" role="tablist">' + TABS.map(function (x) {
+        return '<button type="button" role="tab" data-tab="' + x[0] + '" aria-selected="' + (x[0] === tab) + '"><i aria-hidden="true">' + x[1] + "</i>" + esc(t(x[2])) + "</button>";
+      }).join("") + "</nav></div>";
     root.innerHTML = html;
-    VSPG.piliWidget(root.querySelector(".jg-hero-pili"), 96, { mood: "cheer", style: "spiker", prop: VSPG.propFor(look.festivity) });
-    VSP.each(".jg-card[data-game]", function (b) { b.onclick = function () { openGame(b.getAttribute("data-game")); }; }, root);
+    if (tab === "colleccio") VSPG.piliWidget(root.querySelector(".jg-hero-pili"), 120, { mood: "cheer", style: "spiker", prop: VSPG.propFor(look.festivity) });
+    VSP.each("[data-game]", function (b) { b.onclick = function () { openGame(b.getAttribute("data-game")); }; }, root);
     VSP.each("[data-go]", function (b) { b.onclick = function () { hub.go(b.getAttribute("data-go")); }; }, root);
-    VSP.$("jg-daily-play").onclick = function () { hub.go("joc=" + dGame + "&diari=1"); };
-    if (VSP.$("jg-week-play")) VSP.$("jg-week-play").onclick = function () { openGame(P.challenge.game(P.today())); };
-    if (VSP.$("jg-snd")) VSP.$("jg-snd").onclick = function () { VSPG.sfx.setSounds(!VSPG.sfx.soundsOn()); renderHub(); };
-    if (VSP.$("jg-vib")) VSP.$("jg-vib").onclick = function () { VSPG.sfx.setVibration(!VSPG.sfx.vibrationOn()); renderHub(); };
-    if (VSP.$("jg-pt")) VSP.$("jg-pt").onclick = function () { VSPG.playTime.setOn(!VSPG.playTime.on()); renderHub(); };
-    VSP.$("jg-nick-edit").onclick = function () { nicknameDialog(renderHub); };
+    VSP.each("[data-tab]", function (b) {
+      b.onclick = function () { var x = b.getAttribute("data-tab"); history.replaceState(null, "", x === "juga" ? location.pathname + location.search : "#tab=" + x); renderHub(x); window.scrollTo(0, 0); };
+    }, root);
+    if (VSP.$("jg-daily-play")) VSP.$("jg-daily-play").onclick = function () { hub.go("joc=" + dGame + "&diari=1"); };
+    if (VSP.$("jg-week-play")) VSP.$("jg-week-play").onclick = function () { hub.go("joc=" + P.challenge.game(P.today()) + "&repte=1"); };
+    if (VSP.$("jg-snd")) VSP.$("jg-snd").onclick = function () { VSPG.sfx.setSounds(!VSPG.sfx.soundsOn()); renderHub(tab); };
+    if (VSP.$("jg-vib")) VSP.$("jg-vib").onclick = function () { VSPG.sfx.setVibration(!VSPG.sfx.vibrationOn()); renderHub(tab); };
+    if (VSP.$("jg-pt")) VSP.$("jg-pt").onclick = function () { VSPG.playTime.setOn(!VSPG.playTime.on()); renderHub(tab); };
+    if (VSP.$("jg-nick-edit")) VSP.$("jg-nick-edit").onclick = function () { nicknameDialog(function () { renderHub(tab); }); };
     VSP.$("jg-crest").onclick = crestTap;
-    bindFestive();
-    bindSaveBox();
-    VSP.each("[data-lang]", function (b) { b.onclick = function () { setLang(b.getAttribute("data-lang")); }; }, root);
+    if (tab === "reptes") bindFestive();
+    if (tab === "equips" && VSPG.together) VSPG.together.bindGoal(root);
+    if (tab === "colleccio") {
+      VSP.$("jg-little").onclick = function () { VSP.store("jocs_little", VSP.store("jocs_little") === "1" ? null : "1"); rerenderKeepingScroll(); };
+      bindSaveBox();
+      VSP.each("[data-lang]", function (b) { b.onclick = function () { setLang(b.getAttribute("data-lang")); }; }, root);
+    }
   }
 
   // ---- 🪵 caga tió (24-25 December) and 🍇 the 12 grapes (31 December 23:55 – 00:05), as in the app (Eggs4.kt)
@@ -305,6 +331,11 @@
   /** Opens a game of the hub: the variant chooser when it has variants unlocked. */
   function openGame(g) {
     var bests = P.bests();
+    // 🎮 J3 a locked game says how many stars open it
+    if (!P.unlocked(g, bests)) {
+      VSPG.modal(t("g5.locked_title"), "<p>" + esc(t("g5.locked_text", P.title(g), P.starsToOpen(g), P.totalStars(bests))) + "</p>");
+      return;
+    }
     if (P.hasVariants(g, bests) && P.unlocked(g, bests)) { variantDialog(g, bests); return; }
     hub.go("joc=" + g);
   }
@@ -383,7 +414,7 @@
   }
   function rerenderKeepingScroll() {
     var y = window.pageYOffset;
-    renderHub();
+    renderHub(parseHash().tab);
     window.scrollTo(0, y);
   }
   function bindSaveBox() {
@@ -775,8 +806,9 @@
       clearTimeout(pend);
       pend = setTimeout(function () {
         var q = parseHash();
-        if (!Object.keys(q).length && root.querySelector(".jg-hero")) {
-          var y = window.pageYOffset; renderHub(); window.scrollTo(0, y);
+        var keys = Object.keys(q);
+        if ((!keys.length || (keys.length === 1 && "tab" in q)) && root.querySelector(".jg-hub")) {
+          var y = window.pageYOffset; renderHub(q.tab); window.scrollTo(0, y);
         }
       }, 50);
     });

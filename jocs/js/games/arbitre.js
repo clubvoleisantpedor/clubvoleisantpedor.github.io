@@ -9,7 +9,7 @@
   // ------------------------------------------------------------------ logic (RefereeLogic)
   var LEVELS = 4;
   var QUESTIONS = 10;
-  var PASS = 8;
+  var PASS = 7;   // J6 (app 01.80.00): it was 8, nobody passed the 3rd level
   var POINTS_PER_LEVEL = 25;
   var PERFECT = 110;
   var MIN_BANK = 15;

@@ -318,16 +318,16 @@
 
   function pathHtml() {
     var bests = S.bests();
-    var rows = S.GAMES.map(function (g, i) {
+    // 🎮 app 01.80.00 cards with a picture, as the hub: night and gold; locked ones only a silhouette with a «?»
+    var rows = '<div class="jg-grid">' + S.GAMES.map(function (g) {
       var open = S.open(g, bests), st = S.stars(g, bests[g.field] || 0);
-      return '<button type="button" class="jg-sgrow' + (open ? "" : " locked") + '" data-sg="' + g.field + '"' + (open ? "" : " disabled") + ">" +
-        '<span class="jg-emoji" aria-hidden="true">' + (open ? g.emoji : "🔒") + "</span>" +
-        '<span class="jg-cmain"><span class="jg-steam">' + esc(S.teamName(g)) + "</span><b>" + esc(g.title) + "</b>" +
-        (open ? "" : '<span class="jg-lock">' + esc(t("sec.locked", S.GAMES[i - 1].title)) + "</span>") + "</span>" +
-        '<span class="jg-sstars" aria-label="' + esc(t("hub.stars_aria", st)) + '">' + starStr(st) + "</span>" +
-        (open && bests[g.field] > 0 ? '<span class="jg-cbest"><b>' + bests[g.field] + "</b><small>" + esc(t("hub.record")) + "</small></span>" : "") +
-        "</button>";
-    }).join("");
+      return '<button type="button" class="jg-gt jg-sgc' + (open ? "" : " locked") + '" data-sg="' + g.field + '"' + (open ? "" : " disabled") + ">" +
+        '<span class="jg-gt-art">' + VSPG.art.secret(g.base, open) +
+        (!open ? '<span class="jg-sgq" aria-hidden="true">?</span>' : !g.base ? '<span class="jg-sgq emoji" aria-hidden="true">' + g.emoji + "</span>" : "") + "</span>" +
+        '<span class="jg-gt-txt"><span class="jg-steam">' + esc(S.teamName(g) || "Pili") + "</span>" +
+        (open ? "<b>" + esc(g.title) + '</b><span class="jg-sstars" aria-label="' + esc(t("hub.stars_aria", st)) + '">' + starStr(st) + "</span>"
+          : '<span class="jg-lock">' + esc(t("g5.secret_locked")) + "</span>") + "</span></button>";
+    }).join("") + "</div>";
     return card("🗺️", t("sec.path_title"), '<p class="jg-small">' + esc(t("sec.path_intro", S.totalStars(bests), S.maxStars())) + "</p>" + rows);
   }
 

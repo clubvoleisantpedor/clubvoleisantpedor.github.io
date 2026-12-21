@@ -283,3 +283,78 @@ button, a[aria-label] { -webkit-touch-callout:none; }
 .jg-grape { width:52px; height:52px; border-radius:50%; border:0; font-size:24px; background:rgba(124,179,66,.25); cursor:pointer; }
 .jg-grape.lit { background:#FFD54F; font-size:32px; }
 .jg-grape:disabled { cursor:default; }
+
+/* 🎮 J1–J5 (app 01.80.00) the new hub: four tabs at the bottom, the big «continue» card, games with a picture */
+.jg-hub .jg-wrap { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+.jg-total { background:rgba(0,0,0,.25); border-radius:99px; padding:4px 10px; color:var(--jg-gold); font-weight:900; white-space:nowrap; }
+.jg-tabbar { position:fixed; left:0; right:0; bottom:0; z-index:6; display:grid; grid-template-columns:repeat(4,1fr); gap:4px;
+  background:#06250f; padding:6px 6px calc(8px + env(safe-area-inset-bottom)); max-width:560px; margin:0 auto; }
+.jg-tabbar button { background:none; border:0; color:rgba(255,255,255,.72); font:700 13px system-ui,sans-serif; border-radius:14px; min-height:54px; padding:6px 2px; cursor:pointer; }
+.jg-tabbar i { display:block; font-style:normal; font-size:22px; line-height:1.2; }
+.jg-tabbar [aria-selected="true"] { background:rgba(255,255,255,.14); color:#fff; }
+.jg-go { display:block; width:100%; padding:0; border:0; border-radius:26px; overflow:hidden; text-align:left; color:#fff; cursor:pointer; margin-top:10px; background:#000; }
+.jg-go-art svg, .jg-gt-art svg { display:block; width:100%; height:100%; }
+.jg-go-art { display:block; height:170px; }
+.jg-go-txt { display:flex; align-items:center; gap:10px; padding:12px 16px 14px; background:rgba(0,0,0,.55); }
+.jg-go-txt b { display:block; font-size:19px; font-weight:900; }
+.jg-go-txt small { font-size:14px; opacity:.92; }
+.jg-go-play { background:var(--jg-gold); color:#222; font-weight:900; font-size:17px; border-radius:99px; padding:9px 18px; }
+.jg-open { background:var(--jg-card); border-radius:18px; padding:14px; margin-top:12px; }
+.jg-bar { display:block; width:100%; height:14px; background:rgba(0,0,0,.35); border-radius:99px; overflow:hidden; margin:8px 0 4px; }
+.jg-bar i { display:block; height:100%; background:#ffd23f; border-radius:99px; }
+.jg-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.jg-gt { display:block; padding:0; border:0; border-radius:20px; overflow:hidden; text-align:left; color:#fff; background:rgba(0,0,0,.3); cursor:pointer; min-width:0; }
+.jg-gt-art { display:block; position:relative; height:92px; }
+.jg-gt.locked .jg-gt-art svg { opacity:.35; }
+.jg-gt-lock { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,.55); border-radius:99px; padding:4px 12px; font-weight:900; font-size:18px; white-space:nowrap; }
+.jg-gt-txt { display:block; padding:8px 11px 10px; }
+.jg-gt-txt b { display:block; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.jg-gt .jg-stars { color:#ffd54f; font-size:15px; }
+.jg-gt:active, .jg-go:active { transform:scale(.99); }
+/* the secret path: night and gold */
+.jg-sgc { background:#0b1a2e; box-shadow:inset 0 0 0 2px rgba(255,193,7,.9); }
+.jg-sgc.locked { box-shadow:inset 0 0 0 2px rgba(255,193,7,.3); cursor:default; }
+.jg-sgc.locked .jg-gt-art svg { opacity:1; }
+.jg-sgq { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#ffc107; font-size:40px; font-weight:900; }
+.jg-sgq.emoji { font-size:44px; }
+.jg-sgc .jg-steam { display:block; color:#ffc107; font-size:12px; font-weight:700; }
+.jg-sgc .jg-sstars { color:#ffc107; }
+.jg-sgc .jg-lock { display:block; font-size:12px; opacity:.75; }
+/* J5 the end of a game */
+.jg-bigscore { font-size:60px; font-weight:900; line-height:1; color:var(--jg-accent); margin:2px 0 !important; }
+.jg-bigscore small { display:block; font-size:14px; font-weight:700; color:rgba(255,255,255,.85); margin-top:2px; }
+.jg-starrow { font-size:28px; letter-spacing:2px; margin:4px 0 0 !important; }
+.jg-starrow i { font-style:normal; opacity:.22; filter:grayscale(1); }
+.jg-starrow i.on { opacity:1; filter:none; }
+.jg-enough { display:block; margin:4px auto 0; color:rgba(255,255,255,.85); }
+/* 🤝 J7–J10 playing together */
+.jg-teamrow { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto; gap:8px; align-items:center; font-size:13px; }
+.jg-teamrow span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.jg-teamrow .jg-bar { margin:0; height:12px; }
+.jg-spinner.small { width:24px; height:24px; margin:10px auto; border-width:3px; }
+.jg-vs { font-weight:900; color:var(--jg-gold); font-size:17px; }
+.jg-word { display:grid; gap:14px; justify-items:center; padding-top:8px; }
+.jg-wgrid { display:grid; gap:6px; }
+.jg-wgrid div { display:flex; gap:6px; }
+.jg-wgrid i { width:50px; height:50px; border-radius:10px; border:2px solid rgba(255,255,255,.35); display:grid; place-items:center; font:900 24px system-ui,sans-serif; font-style:normal; }
+.jg-wgrid .g, .jg-kb .g { background:#35a853; border-color:#35a853; }
+.jg-wgrid .y, .jg-kb .y { background:#d9a406; border-color:#d9a406; }
+.jg-wgrid .n { background:#2b3a31; border-color:#2b3a31; }
+.jg-wmsg { font-weight:700; text-align:center; min-height:44px; margin:0; }
+.jg-kb { display:grid; gap:5px; width:100%; max-width:480px; }
+.jg-kb div { display:flex; gap:4px; }
+.jg-kb button { flex:1; min-width:0; height:50px; border:0; border-radius:8px; background:rgba(255,255,255,.16); color:#fff; font:900 18px system-ui,sans-serif; cursor:pointer; padding:0; }
+.jg-kb .n { background:#0a2513; color:rgba(255,255,255,.4); }
+.jg-kb .w { flex:1.6; font-size:13px; }
+.jg-kb .ok { background:var(--jg-accent); color:#111; }
+.jg-cq { display:grid; gap:10px; padding-top:8px; }
+.jg-cqq { font-size:20px; text-align:center; margin:4px 0 8px; }
+.jg-cqo { width:100%; text-align:left; padding:16px; border:0; border-radius:14px; background:rgba(255,255,255,.14); color:#fff; font:700 17px system-ui,sans-serif; cursor:pointer; }
+.jg-cqo.ok { background:#35a853; } .jg-cqo.ko { background:#b3261e; } .jg-cqo.off { opacity:.5; }
+/* 🧒 J12 the big «Juga» of the little ones' mode; 🎉 J13 confetti */
+.jg-btn.jg-huge { font-size:26px; padding:18px 48px; min-height:72px; }
+.jg-confetti { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:4; }
+.jg-confetti i { position:absolute; top:-12px; width:12px; height:6px; border-radius:2px; animation:jg-fall 2.6s linear forwards; }
+@keyframes jg-fall { to { transform:translateY(110vh) rotate(720deg); opacity:.2; } }
+@media (prefers-reduced-motion: reduce) { .jg-confetti { display:none; } }
+.jg-tile small { font-size:13px; font-weight:400; opacity:.8; }

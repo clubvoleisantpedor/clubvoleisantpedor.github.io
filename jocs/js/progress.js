@@ -60,7 +60,7 @@
 
   P.REFEREE_PERFECT = 110;
   var THRESHOLDS = {
-    toquets: [5, 10, 18, 30, 45],   // J-10 (app 01.68.02): it was 8-15-25-40-60, nobody on the leaderboard had reached 25
+    toquets: [5, 10, 18, 26, 38],   // J6 (app 01.80.00): it was 5-10-18-30-45, nobody had the 4th; J-10: 8-15-25-40-60
     recepcio: [6, 12, 20, 30, 45], servei: [6, 12, 20, 30, 45], colocacio: [6, 12, 20, 30, 45],
     bloqueig: [6, 12, 20, 30, 45], rematada: [6, 12, 20, 30, 45],
     rotacions: [2, 4, 6, 8, 12],
@@ -187,11 +187,27 @@
   function opens(from, to, bests) { var n = P.stars(from, bests); return n >= P.OPEN_STARS || (n >= P.DONE_STARS && Number((bests || {})[to]) > 0); }
   P.stageOpen = function (i, bests) { return i <= 0 || opens(P.STAGES[i - 1].game, P.STAGES[i].game, bests); };
   /** The path stage is open; the referee card needs 3 ⭐ in the quiz; quiz, memory and the seasonal game: always (the seasonal one also depends on the date). */
+  /** 🎮 J3 (app 01.80.00) open from the first day; the others open with the stars of all the games together, in this order. */
+  P.OPEN_FROM_START = ["toquets", "recepcio", "quiz", "memoria"];
+  P.STARS_TO_OPEN = [["servei", 3], ["colocacio", 6], ["bloqueig", 9], ["arbitre", 12], ["rematada", 15], ["rotacions", 18], ["platja", 21]];
+  function starsToOpen(g) { for (var i = 0; i < P.STARS_TO_OPEN.length; i++) if (P.STARS_TO_OPEN[i][0] === g) return P.STARS_TO_OPEN[i][1]; return 0; }
+  P.starsToOpen = starsToOpen;
+  /** Open: from the start, with enough stars in total, or as the path opened it until vsp-v110 (nobody loses a game). */
   P.unlocked = function (g, bests) {
+    var need = starsToOpen(g);
+    if (!need || P.totalStars(bests) >= need) return true;
     var i = P.stageIndex(g);
     if (i >= 0) return P.stageOpen(i, bests);
-    if (g === "arbitre") return opens("quiz", g, bests);
-    return true;
+    return g === "arbitre" && opens("quiz", g, bests);
+  };
+  /** {game, left}: the next locked game and the stars still missing, or null when all are open. */
+  P.nextToOpen = function (bests) {
+    var total = P.totalStars(bests);
+    for (var i = 0; i < P.STARS_TO_OPEN.length; i++) {
+      var x = P.STARS_TO_OPEN[i];
+      if (!P.unlocked(x[0], bests)) return { game: x[0], left: Math.max(1, x[1] - total) };
+    }
+    return null;
   };
   /** The game that needs 3 ⭐ to open [g], or null. */
   P.requirement = function (g) {
@@ -199,6 +215,23 @@
     if (i > 0) return P.STAGES[i - 1].game;
     if (g === "arbitre") return "quiz";
     return null;
+  };
+  // ---------------------------------------------------------------- 🎮 J2 the last games played (app LastGames)
+  P.LAST_MAX = 4;
+  P.lastGames = function () {
+    var v = VSP.store("jocs_last");
+    var out = [];
+    String(v || "").split(",").forEach(function (g) { if (P.IDS.indexOf(g) >= 0 && out.indexOf(g) < 0 && out.length < P.LAST_MAX) out.push(g); });
+    return out;
+  };
+  P.touchLast = function (g) {
+    if (P.IDS.indexOf(g) < 0) return;
+    VSP.store("jocs_last", [g].concat(P.lastGames().filter(function (x) { return x !== g; })).slice(0, P.LAST_MAX).join(","));
+  };
+  /** The game of the big «continue» card: the last one played that is open, or the first game. */
+  P.nextGame = function (last, bests) {
+    for (var i = 0; i < last.length; i++) if (last[i] !== "temporada" && P.unlocked(last[i], bests)) return last[i];
+    return "toquets";
   };
   P.isAction = function (g) { return P.ACTION.indexOf(g) >= 0; };
   P.variantUnlocked = function (v, g, bests) {
@@ -443,7 +476,8 @@
     sp("sec_vent", "🌬️"), sp("sec_senyals", "🟨"), sp("sec_trenca", "🧱"), sp("sec_libero", "🦸"), sp("sec_triple", "🚧"),
     sp("sec_forat", "🎯"), sp("sec_llegenda", "👑"),
     sp("codi_campions", "🏆"),
-    sp("dia_partit", "🏐"),   // 🏐 app 01.68.02: a game on a day the club plays (web since vsp-v89: P.matchDay)
+    sp("dia_partit", "🏐"),
+    sp("club_unit", "🤝"),   // 🤝 J7 (app 01.80.00) the goal of the whole club reached (together.js)   // 🏐 app 01.68.02: a game on a day the club plays (web since vsp-v89: P.matchDay)
     // 🥚 app 01.68.04: the caga tió, the 12 grapes (web since vsp-v90: P.eggs4) and the app's manual read to the end
     sp("tio_nadal", "🪵"), sp("any_nou", "🍇"), sp("rata_biblioteca", "🤓")
   ];
@@ -1115,7 +1149,8 @@
     var before = P.bests();
     // the daily challenge (or the secret weekly one) may be a game still locked in the path: then it
     // only counts for the day / the week
-    var counts = !((mode.daily || mode.weekly) && !P.unlocked(g, before));
+    var counts = !((mode.daily || mode.weekly || mode.week || mode.vs) && !P.unlocked(g, before));
+    P.touchLast(g);   // 🎮 J2 «continue» and «last played»
     var record = counts ? P.submit(g, score) : false;
     if (counts) P.recordMonth(g, score);
     var after = P.bests();
@@ -1141,6 +1176,7 @@
     }
     // 🏅 J-18 this week's challenge (if [g] is this week's game) and 📈 J-25 today's best
     if (!mode.weekly) { P.challenge.record(g, score, today); P.weekRank.record(g, score, today); }
+    if (!mode.weekly && VSPG.together) VSPG.together.goal.record(g, score, today);   // 🤝 J7 the goal of the whole club
     P.recordToday(g, score, today);
     // 🎯 missions (not in the secret weekly challenge, as the app)
     var missions = mode.weekly ? [] : P.missionsAfter(g, score, mode.variant);

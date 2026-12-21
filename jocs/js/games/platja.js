@@ -45,7 +45,9 @@
       me: 0, pili: 0, set: 1, score: 0, lastTouch: null, touches: 0, cpuGoal: B.PILI_HOME, cpuDelay: 0,
       cpuSpike: false, pause: 0, pointTo: null, setWon: false, server: "ME", over: false,
       // secret version "Final contra la Pili Llegenda": quicker, she spikes from the first set, sets to 7
-      legend: false
+      legend: false,
+      // 👥 J11 (app 01.80.00) two players on one phone: the right side is a person, not the Pili's AI; sets to 5, the best of 3
+      duo: false, meSets: 0, piliSets: 0, winner: null
     }, p || {});
   };
   /** Level of the rival: the set, a few sets ahead against the Pili Llegenda. */
@@ -160,7 +162,12 @@
   };
 
   // ---- game flow
-  B.start = function (rnd, legend) { return B.serve(B.state({ legend: !!legend }), rnd); };
+  B.start = function (rnd, legend, duo) { return B.serve(B.state({ legend: !!legend, duo: !!duo }), rnd); };
+  B.DUO_POINTS = 5;
+  B.DUO_SETS = 2;
+  function mirror(b) { return ball(1 - b.x, b.y, -b.vx, b.vy); }
+  /** 👥 the player on the right hits as the one on the left, mirrored. */
+  B.p2Hit = function (b, cx, cj) { return mirror(B.myHit(mirror(b), 1 - cx, cj)); };
 
   /** The server serves: an easy ball to the other side. */
   B.serve = function (s, rnd) {
@@ -178,6 +185,13 @@
     var me = s.me + (to === "ME" ? 1 : 0);
     var pili = s.pili + (to === "PILI" ? 1 : 0);
     var base = ext(s, { me: me, pili: pili, pointTo: to, server: to, pause: B.POINT_PAUSE, lastTouch: null });
+    if (s.duo) {
+      var won = me >= B.DUO_POINTS ? "ME" : pili >= B.DUO_POINTS ? "PILI" : null;
+      if (!won) return base;
+      var ms = s.meSets + (won === "ME" ? 1 : 0), ps = s.piliSets + (won === "PILI" ? 1 : 0);
+      if (ms >= B.DUO_SETS || ps >= B.DUO_SETS) return ext(base, { meSets: ms, piliSets: ps, over: true, winner: won, pause: B.SET_PAUSE });
+      return ext(base, { meSets: ms, piliSets: ps, setWon: true, pause: B.SET_PAUSE });
+    }
     if (me >= B.setPoints(s)) return ext(base, { score: s.score + 1, setWon: true, pause: B.SET_PAUSE });
     if (pili >= B.setPoints(s)) return ext(base, { over: true });
     return base;
@@ -201,7 +215,7 @@
   }
 
   /** Advances dt s. targetX: where the player is dragging to (null: stay); jump: the player tapped to jump. */
-  B.step = function (s, dt, targetX, jump, rnd) {
+  B.step = function (s, dt, targetX, jump, rnd, p2) {
     var pj, pv, cj, cv, r;
     if (s.pause > 0) {
       var pause = s.pause - dt;
@@ -209,7 +223,7 @@
       var settled = ext(s, { pJump: a[0], pVy: a[1], cJump: c[0], cVy: c[1] });
       if (pause > 0) return ext(settled, { pause: pause });
       if (s.over) return ext(settled, { pause: 0 });
-      var next = s.setWon ? ext(settled, { me: 0, pili: 0, set: s.set + 1, setWon: false, server: "ME" }) : settled;
+      var next = s.setWon ? ext(settled, { me: 0, pili: 0, set: s.set + 1, setWon: false, server: s.duo ? s.server : "ME" }) : settled;
       return B.serve(next, rnd);
     }
     if (s.over) return s;
@@ -218,12 +232,14 @@
     r = jumpStep(s.pJump, s.pVy, dt); pj = r[0]; pv = r[1];
     if (jump && s.pJump <= 0) { pj = 0.001; pv = B.JUMP_V; }
     // the Pili
-    var delay = Math.max(0, s.cpuDelay - dt);
-    var cx = delay <= 0 ? clamp(towards(s.cx, s.cpuGoal, B.cpuSpeed(B.level(s)) * dt), B.NET_X + NET_GAP, 1.02) : s.cx;
+    var delay = Math.max(0, s.cpuDelay - dt), cx;
+    if (s.duo) cx = p2 && p2.x !== null && p2.x !== undefined ? clamp(towards(s.cx, p2.x, B.ME_SPEED * dt), B.NET_X + NET_GAP, 0.97) : s.cx;
+    else cx = delay <= 0 ? clamp(towards(s.cx, s.cpuGoal, B.cpuSpeed(B.level(s)) * dt), B.NET_X + NET_GAP, 1.02) : s.cx;
     r = jumpStep(s.cJump, s.cVy, dt); cj = r[0]; cv = r[1];
+    if (s.duo && p2 && p2.jump && s.cJump <= 0) { cj = 0.001; cv = B.JUMP_V; }
     var b0 = s.ball;
     var above = b0.y - B.BODY_H;
-    if (s.cpuSpike && s.cJump <= 0 && s.lastTouch === "ME" && b0.x > B.NET_X && b0.vy < 0 &&
+    if (!s.duo && s.cpuSpike && s.cJump <= 0 && s.lastTouch === "ME" && b0.x > B.NET_X && b0.vy < 0 &&
         Math.abs(b0.x - cx) < 0.1 && above >= 0.08 && above <= 0.25) { cj = 0.001; cv = B.JUMP_V; }
     // the ball
     var b = ball(b0.x + b0.vx * dt, b0.y + b0.vy * dt - B.G * dt * dt / 2, b0.vx, b0.vy - B.G * dt);
@@ -232,7 +248,10 @@
     var st = ext(s, { ball: b, px: px, pJump: pj, pVy: pv, cx: cx, cJump: cj, cVy: cv, cpuDelay: delay });
     // touches
     if (st.lastTouch !== "ME" && b.x < B.NET_X && B.gap(b, px, pj) <= 0) {
-      st = B.plan(ext(st, { ball: B.myHit(b, px, pj), lastTouch: "ME", touches: st.touches + 1 }), rnd);
+      st = ext(st, { ball: B.myHit(b, px, pj), lastTouch: "ME", touches: st.touches + 1 });
+      if (!st.duo) st = B.plan(st, rnd);
+    } else if (st.duo && st.lastTouch !== "PILI" && b.x >= B.NET_X && B.gap(b, cx, cj) <= 0) {
+      st = ext(st, { ball: B.p2Hit(b, cx, cj), lastTouch: "PILI", touches: st.touches + 1 });
     } else if (st.lastTouch !== "PILI" && b.x >= B.NET_X && B.gap(b, cx, cj) <= 0) {
       st = ext(st, { ball: B.piliHit(st, b, rnd), lastTouch: "PILI", touches: st.touches + 1,
         cpuGoal: B.PILI_HOME, cpuDelay: 0.2, cpuSpike: false });
@@ -363,12 +382,13 @@
     c.textAlign = "center"; c.textBaseline = "top";
     c.fillStyle = DARK;
     c.font = "bold 16px " + FONT;
-    c.fillText(tr("bch.set", st.set), w / 2, 8);
+    c.fillText(st.duo ? tr("g5.duo_sets", st.meSets, st.piliSets) : tr("bch.set", st.set), w / 2, 8);
     c.font = "900 26px " + FONT;
     c.fillText(tr("bch.board", st.me, st.pili), w / 2, 28);
     if (st.pause > 0 && st.pointTo) {
       var msg, col;
-      if (st.setWon) { msg = tr("bch.set_won"); col = GREEN; }
+      if (st.duo) { col = st.pointTo === "ME" ? GREEN : "#1565C0"; msg = tr(st.over ? "g5.duo_won" : st.setWon ? "g5.duo_set" : "g5.duo_point", tr(st.pointTo === "ME" ? "g5.duo_left" : "g5.duo_right")); }
+      else if (st.setWon) { msg = tr("bch.set_won"); col = GREEN; }
       else if (st.over) { msg = tr("bch.set_lost"); col = RED; }
       else if (st.pointTo === "ME") { msg = tr("bch.point"); col = GREEN; }
       else { msg = tr("bch.point_pili"); col = RED; }
@@ -389,7 +409,10 @@
     var rnd = api.rnd;
     // secret version "Final contra la Pili Llegenda" (llegenda)
     var legend = !!(api.mode && api.mode.secret === "llegenda");
-    var state = B.start(rnd, legend);
+    var duo = !!(api.mode && api.mode.duo);
+    var state = B.start(rnd, legend, duo);
+    // 👥 two players: each half of the screen is a player (drag to move, tap to jump)
+    var p2 = { x: null, jump: false }, sides = {};
     var playing = true, alive = true, raf = 0, last = -1, lastScore = -1;
     var dragX = null, jumpReq = false;
     // pointer: the first finger drags (or taps to jump), any other finger jumps
@@ -420,8 +443,8 @@
       var dt = Math.min(Math.max(0, (now - last) / 1000), 0.033) * (api.speed || 1);
       last = now;
       if (playing) {
-        var s = state, next = B.step(s, dt, dragX, jumpReq, rnd);
-        jumpReq = false;
+        var s = state, next = B.step(s, dt, dragX, jumpReq, rnd, duo ? p2 : null);
+        jumpReq = false; p2.jump = false;
         if (next.touches !== s.touches && next.lastTouch === "ME") api.haptic(15);
         if (next.pointTo !== null && s.pointTo === null) api.haptic(40);
         state = next;
@@ -429,6 +452,7 @@
         if (next.over && next.pause <= 0) {
           playing = false;
           draw();
+          if (duo) { api.endDuo(tr(next.winner === "ME" ? "g5.duo_left" : "g5.duo_right")); return; }
           api.end(next.score);
           return;
         }
@@ -440,12 +464,25 @@
     function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
     function onDown(ev) {
       ev.preventDefault();
+      if (duo) {
+        var right = api.point(ev, cv).x > W / 2;
+        sides[ev.pointerId] = { right: right, at: now(), x: ev.clientX, y: ev.clientY, moving: false };
+        try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+        return;
+      }
       if (main === null) {
         main = ev.pointerId; downAt = now(); downX = ev.clientX; downY = ev.clientY; moving = false;
         try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
       } else jumpReq = true;   // a second finger jumps too
     }
     function onMove(ev) {
+      var sd = sides[ev.pointerId];
+      if (duo && sd) {
+        ev.preventDefault();
+        if (!sd.moving && (Math.abs(ev.clientX - sd.x) + Math.abs(ev.clientY - sd.y) > SLOP || now() - sd.at > TAP_MS)) sd.moving = true;
+        if (sd.moving && playing) { var wx = V.worldX(api.point(ev, cv).x, W); if (sd.right) p2.x = wx; else dragX = wx; }
+        return;
+      }
       if (ev.pointerId !== main) return;
       ev.preventDefault();
       var dx = ev.clientX - downX, dy = ev.clientY - downY;
@@ -453,6 +490,12 @@
       if (moving && playing) dragX = V.worldX(api.point(ev, cv).x, W);
     }
     function onUp(ev) {
+      var sd = sides[ev.pointerId];
+      if (duo && sd) {
+        if (ev.type === "pointerup" && !sd.moving && now() - sd.at <= TAP_MS) { if (sd.right) p2.jump = true; else jumpReq = true; }
+        delete sides[ev.pointerId];
+        return;
+      }
       if (ev.pointerId !== main) return;
       if (ev.type === "pointerup" && !moving && now() - downAt <= TAP_MS) jumpReq = true;
       main = null;
@@ -495,6 +538,7 @@
     help: tr("help.platja"),
     lives: 0,
     action: true,
+    duo: true,   // 👥 J11 two players on one phone
     start: start
   });
 })();

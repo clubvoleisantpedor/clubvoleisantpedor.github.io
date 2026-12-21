@@ -200,12 +200,19 @@
     var challenge = !sec && mode && mode.weekly && SEC ? SEC.challenge(today) : null;
     var weekly = !!challenge && challenge.game === id;
     var daily = !sec && !weekly && !!(mode && mode.daily) && P.daily.game(today) === id;
+    // 🎮 J3 the weekly challenge of the hub: playable even if its game is still locked (then it only counts for the week)
+    var week = !sec && !weekly && !daily && !!(mode && mode.week) && P.challenge.game(today) === id;
+    // 📨 J8 a challenge received (#joc=<g>&vs=<points>[&s=<seed>]): the score to beat, and the same game when the seed came
+    var vs = !sec && !weekly && !daily && mode && Number(mode.vs) > 0 ? Math.min(P.MAX_SCORE, Math.floor(Number(mode.vs))) : 0;
+    // 🧒 J12 (app 01.80.00) the little ones' mode: 15 % slower and only «Juga» before playing (not in the challenges)
+    var little = VSP.store("jocs_little") === "1" && !sec && !daily && !weekly && !week && !vs;
+    var vsSeed = vs && /^\d{1,12}$/.test(String(mode.s || "")) ? Number(mode.s) : null;
     var variant = (mode && mode.variant) || "NORMAL";
     if (weekly) variant = challenge.variant;   // the week's twist, unlocked or not (as the app)
     else if (sec || daily || !P.variantUnlocked(variant, id, bests)) variant = "NORMAL";
     var v = P.variant(variant);
-    var m = { variant: variant, seed: daily ? P.daily.seed(today) : weekly ? SEC.seed(today) : null, daily: daily, weekly: weekly,
-      secret: sec ? sec.field : null };
+    var m = { variant: variant, seed: daily ? P.daily.seed(today) : weekly ? SEC.seed(today) : vsSeed, daily: daily, weekly: weekly, vs: vs,
+      secret: sec ? sec.field : null, week: week };
     var title = sec ? sec.title : info ? info.title : (def && def.title) || id;
     var night = variant === "NIT", mirror = variant === "MIRALL";
     function bestNow() { return sec ? SEC.best(sec.field) : P.best(id); }
@@ -240,11 +247,11 @@
     var c = current = { id: id, def: def, run: null, lives: lives };
     if (mirror) stageBox.classList.add("mirror");
 
-    function panel(html, piliMood) {
+    function panel(html, piliMood, size) {
       closeOverlay();
       panelWrap.hidden = false;
       panelWrap.innerHTML = '<div class="jg-panel"><div class="jg-panel-pili"></div>' + html + "</div>";
-      VSPG.piliWidget(panelWrap.querySelector(".jg-panel-pili"), 110, { mood: piliMood || "happy", style: "spiker", shadow: true });
+      VSPG.piliWidget(panelWrap.querySelector(".jg-panel-pili"), size || 110, { mood: piliMood || "happy", style: "spiker", shadow: true });
       return panelWrap.querySelector(".jg-panel");
     }
 
@@ -347,7 +354,7 @@
       if (!SEC.open(sec, sb)) { backPanel(t("fr.not_yet"), t("sec.locked", SEC.GAMES[si - 1].title), "focus"); return; }
     } else {
       if (id === "temporada" && !P.seasonOpen(today)) { backPanel(t("fr.not_yet"), t("hub.season_off"), "sleep"); return; }
-      if (!daily && !weekly && !P.unlocked(id, bests)) { backPanel(t("fr.not_yet"), t("hub.locked_need", P.title(P.requirement(id))), "focus"); return; }
+      if (!daily && !weekly && !week && !vs && !P.unlocked(id, bests)) { backPanel(t("fr.not_yet"), t("g5.locked_text", P.title(id), P.starsToOpen(id), P.totalStars(bests)), "focus"); return; }
     }
 
     // lives: a number, or a function of the mode (a secret version may play with other lives)
@@ -356,25 +363,54 @@
     lives.set(initialLives, initialLives);
 
     function startPanel() {
-      var p = panel("<p>" + esc(help) + "</p>" +
+      var p = panel((little ? "" : "<p>" + esc(help) + "</p>") +
         (daily ? '<p class="jg-small">' + th("fr.daily_same", "<b>" + P.dailyBest(today) + "</b>") + "</p>" : "") +
         (weekly ? '<p class="jg-small">' + esc(t("sec.best", SEC.weeklyBest(today))) + "</p>" : "") +
-        '<button type="button" class="jg-btn primary jg-play">' + esc(t("fr.play")) + "</button>", "happy");
-      p.querySelector(".jg-play").onclick = play;
+        (vs ? '<p class="jg-vs">' + esc(t("g5.vs_start", vs)) + "</p>" : "") +
+        '<button type="button" class="jg-btn primary jg-play' + (little ? " jg-huge" : "") + '">' + esc(t("fr.play")) + "</button>" +
+        (duoOk ? '<button type="button" class="jg-btn outline jg-duo">' + esc(t("g5.duo_btn")) + '</button><p class="jg-small">' + esc(t("g5.duo_help")) + "</p>" : ""), "happy");
+      p.querySelector(".jg-play").onclick = function () { m.duo = false; play(); };
+      if (p.querySelector(".jg-duo")) p.querySelector(".jg-duo").onclick = function () { m.duo = true; play(); };
       try { p.querySelector(".jg-play").focus(); } catch (e) {}
+    }
+
+    // 👥 J11 two players on one phone (Platja): no records, no stars; who won and play again
+    var duoOk = !!(def && def.duo) && !sec && !daily && !weekly && !week && !vs;
+    function duoPanel(winner) {
+      var p = panel('<h3 class="jg-over">' + esc(t("g5.duo_won", winner)) + '</h3><div class="jg-row"><button type="button" class="jg-btn primary jg-play">' + esc(t("fr.again")) +
+        '</button></div><button type="button" class="jg-link jg-enough">' + esc(t("g5.enough")) + "</button>", "cheer", 72);
+      p.querySelector(".jg-play").onclick = function () { m.duo = true; play(); };
+      p.querySelector(".jg-enough").onclick = function () { onBack(); };
     }
 
     function overPanel(score, r) {
       var lines = P.rewardLines(r);
-      var html = '<h3 class="jg-over">' + esc(t("fr.over")) + '</h3><p class="jg-points">' + esc(t("fr.points", score)) + "</p>" +
-        (r.record ? '<p class="jg-record">' + esc(t("fr.record")) + "</p>" : "") +
+      var vsOk = !sec && P.isAction(id) && !!VSPG.together;   // 📨 J8 «Repta algú» in the action games
+      // 🎮 J5 (app 01.80.00) the same end in every game: the points big, the stars, the bar and «Prou per avui»
+      var html = '<h3 class="jg-over">' + esc(t("fr.over")) + '</h3><p class="jg-bigscore">' + score + "<small>" + esc(t("g5.points")) + "</small></p>" +
+        (vs ? '<p class="jg-vs">' + esc(score > vs ? t("g5.vs_won") : t("g5.vs_left", vs - score + 1)) + "</p>" : "") +
+        (r.record ? '<p class="jg-record">' + esc(t("fr.record")) + '</p><p class="jg-small">' + esc(t("g5.cheer")) + "</p>" : "") +
         (r.record && !P.nickname() ? '<p class="jg-small">' + esc(t("fr.nick_none")) + "</p>" : "") +
         (lines.length ? '<div class="jg-rewards">' + lines.map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("") + "</div>" : "") +
         hintsHtml() +
         '<div class="jg-row"><button type="button" class="jg-btn primary jg-play">' + esc(t("fr.again")) + "</button>" +
-        (score > 0 ? '<button type="button" class="jg-btn ghost jg-share">' + esc(t("fr.share")) + "</button>" : "") + "</div>";
-      var p = panel(html, r.record ? "cheer" : "sad");
+        (score > 0 ? '<button type="button" class="jg-btn ghost jg-share">' + esc(t(vsOk ? "g5.vs_btn" : "fr.share")) + "</button>" : "") + "</div>" +
+        '<button type="button" class="jg-link jg-enough">' + esc(t("g5.enough")) + "</button>";
+      var p = panel(html, r.record ? "cheer" : "sad", 72);
+      // 🎉 J13 a record or a new star: confetti and the crowd cheers
+      if (r.record || r.newStars > 0) {
+        var cf = document.createElement("div");
+        cf.className = "jg-confetti"; cf.setAttribute("aria-hidden", "true");
+        for (var k = 0; k < 40; k++) {
+          var i = document.createElement("i");
+          i.style.left = (k * 37 % 100) + "%"; i.style.animationDelay = (k % 8) * 0.12 + "s"; i.style.background = ["#ffd23f", "#1e8c34", "#fff", "#b9f6c0"][k % 4];
+          cf.appendChild(i);
+        }
+        panelWrap.appendChild(cf);
+        setTimeout(function () { if (cf.parentNode) cf.parentNode.removeChild(cf); }, 3200);
+      }
       p.querySelector(".jg-play").onclick = play;
+      p.querySelector(".jg-enough").onclick = function () { onBack(); };
       // 🏆 N-6 the final passed: its image to share
       if (sec && sec.field === "llegenda" && VSPG.logic && VSPG.logic.final && score >= VSPG.logic.final.ROUNDS.length && VSPG.finalImage) {
         VSPG.finalImage(P.nickname(), today, function (cv) {
@@ -390,15 +426,19 @@
       }
       var sh = p.querySelector(".jg-share");
       if (sh) sh.onclick = function () {
-        VSPG.share(sec ? t("sec.share_text", score, title, VSPG.SITE_URL) : t("fr.share_text", score, title, VSPG.SITE_URL));
+        VSPG.share(vsOk ? VSPG.together.challengeText(id, score, c.lastSeed) : sec ? t("sec.share_text", score, title, VSPG.SITE_URL) : t("fr.share_text", score, title, VSPG.SITE_URL));
       };
     }
 
     /** 📈 J-25 «N points for the next ⭐» and «your best today». */
     function hintsHtml() {
-      var th0 = sec ? sec.thresholds : P.thresholds(id), left = P.toNextStar(th0, bestNow());
+      var th0 = sec ? sec.thresholds : P.thresholds(id), best = bestNow(), left = P.toNextStar(th0, best);
       var tb = P.todayBest(sec ? "sg_" + sec.field : id);
-      return '<p class="jg-hint">' + esc(left != null ? t("fr.next_star", left) : t("fr.all_stars")) + "</p>" +
+      var n = th0.filter(function (x) { return best >= x; }).length, i, row = "";
+      for (i = 0; i < th0.length; i++) row += '<i class="' + (i < n ? "on" : "") + '">⭐</i>';
+      return '<p class="jg-starrow" aria-label="' + esc(t("hub.stars_aria", n)) + '">' + row + "</p>" +
+        (left != null && VSPG.hub && VSPG.hub.bar ? VSPG.hub.bar(best / th0[n]) : "") +
+        '<p class="jg-hint">' + esc(left != null ? t("fr.next_star", left) : t("fr.all_stars")) + "</p>" +
         (tb > 0 ? '<p class="jg-small">' + esc(t("fr.today_best", tb)) + "</p>" : "");
     }
 
@@ -421,9 +461,9 @@
       var api = {
         /** true while the pause overlay is shown: the game loops must not advance (nor their timers). */
         paused: false,
-        mode: { variant: m.variant, seed: m.seed, daily: m.daily, weekly: m.weekly, secret: m.secret },
-        rnd: P.mulberry32(m.seed != null ? m.seed : P.randomSeed()),
-        speed: v.speed,
+        mode: { variant: m.variant, seed: m.seed, daily: m.daily, weekly: m.weekly, secret: m.secret, duo: !!m.duo },
+        rnd: P.mulberry32(c.lastSeed = (m.seed != null ? m.seed : P.randomSeed())),
+        speed: v.speed * (little ? 0.85 : 1),
         best: bestNow(),
         colors: VSPG.COLORS,
         setScore: function (n) {
@@ -450,6 +490,13 @@
           return { x: x, y: y };
         },
         haptic: function (ms) { if (VSPG.sfx) VSPG.sfx.vibrate(ms || 15); else try { if (navigator.vibrate) navigator.vibrate(ms || 15); } catch (e) {} },
+        endDuo: function (winner) {
+          if (run.ended || current !== c || c.run !== run) return;
+          run.ended = true; api.paused = false; closeOverlay();
+          if (VSPG.sfx) VSPG.sfx.play(VSPG.sfx.endKind(true, 0));
+          setTimeout(function () { stopRun({ run: run }); }, 0);
+          duoPanel(winner);
+        },
         end: function (score) {
           if (run.ended || current !== c || c.run !== run) return;
           run.ended = true;
