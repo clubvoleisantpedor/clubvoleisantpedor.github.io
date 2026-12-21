@@ -82,6 +82,67 @@
       return order.map(function (k) { return by[k]; });
     },
     freeSlot: function (uid, ids) { for (var n = 0; n < 6; n++) { if (ids.indexOf(uid + "_" + n) < 0) return uid + "_" + n; } return null; },
+    /** 🖼️ vsp-v108 (app 01.78.02 TournamentImage) What goes on the picture to share, [style, text, space above], from top to
+     *  bottom: the card of the page and, if the notes do not already tell the timetable or there are results, teams and matches. Pure: tested. */
+    imageLines: function (t) {
+      var times = String(t.notes || "").match(/\b\d{1,2}[:.h]\d{2}\b/g) || [], ms = T.sorted(t), out = [];
+      var place = [t.lloc, t.adreca].filter(function (x) { return x; }).join(" · "), dot = function (g) { return g && EMOJI[g.color] ? EMOJI[g.color] + " " : ""; };
+      var day = function (d) { return VSP.fmtDate(d, true).replace(/^./, function (x) { return x.toUpperCase(); }); };
+      out.push(["title", "🏆 " + t.nom, 0]);
+      out.push(["big", "📅 " + day(t.data) + (T.lastDay(t) !== t.data ? " – " + day(T.lastDay(t)) : "") + (t.hora ? " · " + t.hora : "") + (t.horaFi ? " – " + t.horaFi : ""), 20]);
+      if (place) out.push(["big", "📍 " + place, 14]);
+      if (t.organitzador) out.push(["small", VSP.t("tor.organiser", t.organitzador), 20]);
+      if ((t.equips || []).length) out.push(["small", "🏐 " + t.equips.map(function (x) { return VSP.teamName(Number(x)); }).join(", "), 14]);
+      if (t.notes) out.push(["text", String(t.notes).trim(), 26]);
+      if (!ms.length || (times.length >= 3 && !ms.some(T.played))) return out;
+      if ((t.grups || []).length) out.push(["head", VSP.t("tor.groups"), 34]);
+      (t.grups || []).forEach(function (g) { out.push(["row", dot(g) + g.nom + ((g.jugadors || []).length ? ": " + g.jugadors.join(", ") : ""), 10]); });
+      out.push(["head", VSP.t("tor.matches"), 34]);
+      var last = "";
+      ms.forEach(function (m) {
+        var d = m.data || t.data, g = T.group(t, m.grup);
+        if (T.lastDay(t) !== t.data && d !== last) { last = d; out.push(["small", day(d), 18]); }
+        out.push(["row", [m.hora || "--:--", g ? dot(g) + g.nom + " – " + dot(T.rivalGroup(t, m)) + m.rival : "⏳ " + m.rival + " · " + VSP.t("tor.tbd"), m.pista, m.fase].filter(function (x) { return x; }).join(" · ") +
+          (T.played(m) ? "  →  " + m.sets_club + "-" + m.sets_rival + (m.punts ? " (" + m.punts + ")" : "") : ""), 10]);
+      });
+      return out;
+    },
+    /** The picture: 1080 px wide and as tall as it needs. Returns a promise of a canvas. */
+    image: function (t) {
+      var W = 1080, PAD = 72, FOOT = 128, SIZE = { title: 62, big: 44, small: 34, text: 39, head: 44, row: 37 };
+      var cv = document.createElement("canvas"), c = cv.getContext("2d"), y = PAD, rows = [];
+      var font = function (s) { return (s === "title" || s === "head" ? "800 " : "400 ") + SIZE[s] + "px Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif"; };
+      T.imageLines(t).forEach(function (l) {
+        c.font = font(l[0]); y += l[2];
+        l[1].split("\n").forEach(function (par) {
+          var cur = "", put = function () { y += SIZE[l[0]] * 1.32; rows.push([l[0], cur, y - SIZE[l[0]] * 0.32]); };
+          par.split(" ").forEach(function (w) { var n = cur ? cur + " " + w : w; if (cur && c.measureText(n).width > W - 2 * PAD) { put(); cur = w; } else cur = n; });
+          put();
+        });
+      });
+      var H = Math.ceil(y + 56 + FOOT); cv.width = W; cv.height = H;
+      c.fillStyle = "#0f5a1e"; c.fillRect(0, 0, W, H); c.fillStyle = "#b9f6c0";
+      rows.forEach(function (r) { c.font = font(r[0]); c.fillText(r[1], PAD, r[2]); });
+      c.fillStyle = "#0b0d0c"; c.fillRect(0, H - FOOT, W, FOOT);
+      return new Promise(function (ok) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = "live/logo.jpg"; }).then(function (logo) {
+        var m = H - FOOT / 2, x = PAD;
+        if (logo) { c.save(); c.beginPath(); c.arc(PAD + 44, m, 44, 0, 7); c.clip(); c.drawImage(logo, PAD, m - 44, 88, 88); c.restore(); x += 108; }
+        c.fillStyle = "#fff"; c.font = "800 34px Roboto, system-ui, sans-serif"; c.fillText("Club Vòlei Santpedor", x, m + 12);
+        c.fillStyle = "#b9f6c0"; c.font = "400 27px Roboto, system-ui, sans-serif"; c.textAlign = "right"; c.fillText("clubvoleisantpedor.github.io", W - PAD, m + 12);
+        return cv;
+      });
+    },
+    /** Shares the picture (or saves it, on a computer); as text only if it could not be made. */
+    share: function (t) {
+      return T.image(t).then(function (cv) { return new Promise(function (ok) { cv.toBlob(ok, "image/png"); }); }).then(function (blob) {
+        if (!blob) throw new Error("png");
+        return VSP.shareImage(blob, "torneig-" + t.data + ".png", t.nom);
+      }).catch(function () {
+        var text = T.shareText(t);
+        if (navigator.share) return navigator.share({ text: text }).catch(function () {});
+        window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+      });
+    },
     /** The schedule as a WhatsApp message (same as the app's TournamentText.share). Pure. */
     shareText: function (t) {
       var s = "🏆 " + t.nom + "\n" + T.whenWhere(t) + "\n" + (t.adreca ? "📍 " + t.adreca + "\n" : "");
@@ -210,11 +271,7 @@
       VSP.each("[data-sdel]", function (b) {
         b.onclick = function (ev) { ev.stopPropagation(); VSP.token().then(function () { return VSP.fs.del(path + "/" + b.getAttribute("data-sdel")); }).then(loadSignups, function (e) { VSP.toast(VSP.errText(e)); }); };
       }, el);
-      el.querySelector("#tor-share").onclick = function () {
-        var text = T.shareText(t);
-        if (navigator.share) navigator.share({ text: text }).catch(function () {});
-        else window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
-      };
+      el.querySelector("#tor-share").onclick = function () { var b = this; b.disabled = true; T.share(t).then(function () { b.disabled = false; }); };
     }
     draw();
     loadSignups();

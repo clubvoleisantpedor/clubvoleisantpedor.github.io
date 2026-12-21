@@ -107,14 +107,19 @@
       return new Promise(function (ok) { cv.toBlob(ok, "image/png"); });
     }).then(function (blob) {
       if (!blob) throw new Error("png");
-      var name = "partit-" + m.date + (story ? "-story" : "") + ".png";
+      return VSP.shareImage(blob, "partit-" + m.date + (story ? "-story" : "") + ".png", VSP.teamName(m.team));
+    });
+  };
+
+  /** A picture to the phone's share sheet, or saved where that is not possible (also js/tornejos.js). */
+  VSP.shareImage = function (blob, name, title) {
       var file = typeof File === "function" ? new File([blob], name, { type: "image/png" }) : null;
       if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-        return navigator.share({ files: [file], title: VSP.teamName(m.team) }).catch(function () {});
+        return navigator.share({ files: [file], title: title }).catch(function () {});
       }
       var a = document.createElement("a"), url = URL.createObjectURL(blob);
       a.href = url; a.download = name; document.body.appendChild(a); a.click();
       setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
-    });
+      return Promise.resolve();
   };
 })();

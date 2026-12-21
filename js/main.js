@@ -130,6 +130,28 @@
     setTimeout(function () { VSP.toast(VSP.t("mud.welcome"), 9000); }, 1200);
   }
 
+  /** vsp-v108 Everything that shows the club's content, again: something was published while the web was open. */
+  function repaint(d) {
+    VSP.setupMatches(d.agenda, d.amistosos, d.convocatories);
+    VSP.setupTrainings(d.horarisWeb, d.horaris);
+    VSP.renderNotices(d.avisos); VSP.renderActivities(d.activitats); VSP.renderResults(d.resultats);
+    VSP.renderTrainings(); VSP.renderTeams(); VSP.renderAgendaTab(); VSP.renderToday(); VSP.renderNext(); VSP.renderFriendlies();
+    balanceSoon();
+  }
+  // back to the web (an iPhone keeps it open for days): one read of the club's change mark, at most every 5 minutes; everything
+  // is loaded again only if it moved after the last load
+  var loadedAt = Date.now(), lookedAt = Date.now();
+  VSP.contentMoved = function (t, at) { return typeof t === "number" && t > at - 120000; };
+  VSP.lookAgain = function () {
+    lookedAt = Date.now();
+    return VSP.fs.get("canvis/contingut").then(function (m) {
+      if (!m || !VSP.contentMoved(m.t, loadedAt)) return false;
+      loadedAt = Date.now();
+      return VSP.load().then(function (d) { repaint(d); return true; });
+    }).catch(function () { return false; });
+  };
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && Date.now() - lookedAt > 300000) VSP.lookAgain(); });
+
   VSP.loaded = VSP.load().then(function (d) {
     VSP.renderBanner();
     VSP.setupMatches(d.agenda, d.amistosos, d.convocatories);
