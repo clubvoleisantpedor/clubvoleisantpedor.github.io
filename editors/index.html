@@ -753,6 +753,7 @@
       <section>
         <h2>📜 Registre d'activitat <span class="spacer"></span><button class="btn ghost small" type="button" id="r-reload">Actualitza</button></h2>
         <label class="f" for="r-filter">Filtra</label>
+        <select id="r-who" aria-label="De qui" style="margin-bottom:8px"><option value="">👥 Tothom</option></select>
         <input id="r-filter" type="search" placeholder="Nom, acció, col·lecció, títol…">
         <p class="muted small" id="r-count"></p>
         <div id="r-list" style="overflow-x:auto"><div class="empty">Carregant…</div></div>
@@ -917,7 +918,7 @@
     }
     function editorName(me) { return String((me && (String(me.nom || "").trim() || me.email)) || "").slice(0, 60); }
     // ---- activity log entry (same as the app's AuditLog)
-    var SKIP_LOG = ["registre", "errors", "installs", "estadistiques"];
+    var SKIP_LOG = ["registre", "errors", "installs", "estadistiques", "canvis"];
     function titleOf(data) {
       if (!data) return "";
       var t = "";
@@ -930,8 +931,25 @@
       var col = String(path).split("/")[0];
       if (SKIP_LOG.indexOf(col) >= 0 || !uid) return null;
       if (["create", "update", "delete"].indexOf(op) < 0) return null;
+      if (col === "fotos" && op === "create") return null;   // the album's entry says how many it has
+      var n = col === "albums" && data && Array.isArray(data.fotos) ? data.fotos.length : 0;
       return { autor: uid, nom: String(name || "").slice(0, 60), accio: op, col: col.slice(0, 40),
-               cami: String(path).slice(0, 200), titol: titleOf(data), created: nowIso };
+               cami: String(path).slice(0, 200), titol: n ? titleOf(data).slice(0, 68) + " · 📷 " + n : titleOf(data), created: nowIso };
+    }
+    /** 📜 vsp-v110 The log (newest first) as it is shown (same as the app's AuditLogText.rows): no internal marks, and the photos
+     *  of one job in one line, with how many ([n]) and their album. */
+    function logLines(list) {
+      var T = 30 * 60000, at = function (e) { return Date.parse(e.created) || 0; }, l = list.filter(function (e) { return e.col !== "canvis"; }), out = [], i = 0;
+      while (i < l.length) {
+        var e = l[i], n = 1;
+        if (e.col !== "fotos") { out.push({ e: e, n: 1, album: "" }); i++; continue; }
+        while (i + n < l.length && l[i + n].col === "fotos" && l[i + n].autor === e.autor && l[i + n].accio === e.accio && at(l[i + n - 1]) - at(l[i + n]) <= T) n++;
+        var first = at(l[i + n - 1]), last = at(e);
+        var al = l.filter(function (x) { return x.col === "albums" && x.autor === e.autor && at(x) >= first - T && at(x) <= last + T; })
+          .sort(function (x, y) { return Math.abs(at(x) - last) - Math.abs(at(y) - last); })[0];
+        out.push({ e: e, n: n, album: al ? al.titol || "" : "" }); i += n;
+      }
+      return out;
     }
     // ---- members
     function normName(s) { return String(s || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " "); }
@@ -1833,7 +1851,7 @@
              NEW_ED: NEW_ED, validEditorEmail: validEditorEmail, validEditorName: validEditorName, provisionalPassword: provisionalPassword,
              isProvisional: isProvisional, daysSince: daysSince, newEditorDoc: newEditorDoc, welcomeSubject: welcomeSubject,
              welcomeBody: welcomeBody, welcomeMailto: welcomeMailto,
-             buildNotice: buildNotice, stamp: stamp, editorName: editorName, titleOf: titleOf, registreEntry: registreEntry,
+             buildNotice: buildNotice, stamp: stamp, editorName: editorName, titleOf: titleOf, registreEntry: registreEntry, logLines: logLines,
              normName: normName, duplicates: duplicates, sortMembers: sortMembers, groupMembers: groupMembers, errText: errText,
              cap: cap, lowerCap: lowerCap, uniqInts: uniqInts, addDays: addDays, localDay: localDay, normTime: normTime, sizeText: sizeText,
              b64Bytes: b64Bytes, scaleDims: scaleDims, PHOTO: PHOTO, MAX_PDF_BYTES: MAX_PDF_BYTES, PHOTO_SCHEME: PHOTO_SCHEME, FILE_SCHEME: FILE_SCHEME,
@@ -3120,7 +3138,30 @@
   // ---- activity log
   var logRows = [], logNext = null;   // 50 at a time: each entry is a Firestore read
   var ACC = { create: "crea", update: "modifica", "delete": "esborra" };
+  // 👤 vsp-v110: one person's actions, looked for in the whole log (up to 100; with more, page by page)
+  var logWho = "", logTheirs = null, logPeople = {};
+  function logPicker() {
+    var sel = $("r-who"), all = Object.assign({}, logPeople);
+    logRows.forEach(function (e) { if (e.autor && !all[e.autor]) all[e.autor] = e.nom || e.autor; });
+    sel.innerHTML = '<option value="">👥 Tothom</option>' + Object.keys(all).sort(function (a, b) { return all[a].localeCompare(all[b]); })
+      .map(function (k) { return '<option value="' + esc(k) + '"' + (k === logWho ? " selected" : "") + ">" + esc(all[k]) + "</option>"; }).join("");
+  }
+  function logPerson(uid) {
+    logWho = uid; logTheirs = null;
+    if (!uid) { renderLog(); return; }
+    $("r-list").innerHTML = '<div class="empty">Carregant…</div>';
+    api("POST", ":runQuery", { structuredQuery: { from: [{ collectionId: "registre" }], where: { fieldFilter: { field: { fieldPath: "autor" }, op: "EQUAL", value: { stringValue: uid } } }, limit: 101 } }).then(function (r) {
+      if (logWho !== uid) return;
+      var l = r.filter(function (x) { return x.document; }).map(function (x) { return H.doc(x.document).d; });
+      if (l.length <= 100) logTheirs = l.sort(function (a, b) { return a.created < b.created ? 1 : -1; });
+      renderLog();
+    }).catch(function (e) { $("r-list").innerHTML = '<div class="msg err">' + esc(errOf(e)) + "</div>"; });
+  }
   function loadLog(more) {
+    if (more !== true && !Object.keys(logPeople).length) api("GET", "editors", null, "pageSize=100").then(function (r) {
+      (r.documents || []).map(H.doc).forEach(function (x) { logPeople[x.path.split("/").pop()] = x.d.nom || x.d.email || "?"; }); logPicker();
+    }).catch(function () {});
+    if (more !== true && logWho) logPerson(logWho);
     var after = more === true ? logNext : null;
     if (after) { if ($("r-more")) $("r-more").disabled = true; } else $("r-list").innerHTML = '<div class="empty">Carregant…</div>';
     api("GET", "registre", null, "orderBy=" + encodeURIComponent("created desc") + "&pageSize=50" + (after ? "&pageToken=" + encodeURIComponent(after) : "")).then(function (r) {
@@ -3132,20 +3173,25 @@
   }
   function renderLog() {
     var q = H.normName($("r-filter").value);
-    var rows = logRows.filter(function (e) {
-      return !q || H.normName([e.nom, e.accio, ACC[e.accio], e.col, e.cami, e.titol].join(" ")).indexOf(q) >= 0;
+    logPicker();
+    var rows = H.logLines((logTheirs || logRows).filter(function (e) { return !logWho || e.autor === logWho; })).filter(function (r) {
+      var e = r.e; return !q || H.normName([e.nom, e.accio, ACC[e.accio], e.col, e.cami, e.titol, r.album].join(" ")).indexOf(q) >= 0;
     });
-    $("r-count").textContent = rows.length + " de " + logRows.length + " entrades carregades";
-    $("r-list").innerHTML = rows.length ? "<table><thead><tr><th>Quan</th><th>Qui</th><th>Què</th></tr></thead><tbody>" + rows.map(function (e) {
+    $("r-count").textContent = logTheirs ? rows.length + " línies: tot el que ha fet" : rows.length + " línies, de " + logRows.length + " accions carregades";
+    $("r-list").innerHTML = rows.length ? "<table><thead><tr><th>Quan</th><th>Qui</th><th>Què</th></tr></thead><tbody>" + rows.map(function (r) {
+      var e = r.e;
+      if (e.col === "fotos") return "<tr><td>" + esc(fmtStamp(e.created)) + "</td><td>" + esc(e.nom) + "</td><td><b>" + esc(ACC[e.accio] || e.accio) + "</b> " + r.n + (r.n === 1 ? " foto" : " fotos") +
+        (r.album ? '<div class="meta">🖼️ ' + esc(r.album) + "</div>" : "") + "</td></tr>";
       return "<tr><td>" + esc(fmtStamp(e.created)) + "</td><td>" + esc(e.nom) + "</td><td><b>" + esc(ACC[e.accio] || e.accio) + "</b> " + esc(e.titol || "") +
         '<div class="meta">' + esc(e.cami) + "</div></td></tr>";
     }).join("") + "</tbody></table>" : '<div class="empty">Cap entrada.</div>';
-    if (logNext) {
+    if (logNext && !logTheirs) {
       $("r-list").insertAdjacentHTML("beforeend", '<p><button type="button" class="btn ghost" id="r-more">Mostra\'n més</button></p><p class="meta">El cercador només mira les entrades ja carregades.</p>');
       $("r-more").onclick = function () { loadLog(true); };
     }
   }
   $("r-filter").oninput = renderLog;
+  $("r-who").onchange = function () { logPerson(this.value); };
   $("r-reload").onclick = loadLog;
 
   // =====================================================================
