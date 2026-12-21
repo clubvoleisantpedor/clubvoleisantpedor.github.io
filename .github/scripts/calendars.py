@@ -11,6 +11,7 @@ workflow commits only then. Without the secrets it does nothing and exits 0.
 Python 3.7+, standard library only (pure parts: python3 calendars.py --selftest).
 """
 import datetime
+import html
 import json
 import os
 import re
@@ -177,6 +178,49 @@ def calendar(team, team_name, matches):
     return "\r\n".join(body) + "\r\n"
 
 
+def day_words(iso):
+    y, m, d = (int(x) for x in iso.split("-"))
+    return "%s %d/%d/%d" % (W.WEEKDAYS[datetime.date(y, m, d).weekday()], d, m, y)
+
+
+def matches_page(by_team, today):
+    """vsp-v107 cal/partits.html: every match in one plain page, for search engines and AI assistants (llms.txt), which do
+    not run the web's scripts. Only what the web shows to everybody. It changes when a match does or its day has passed."""
+    def row(m):
+        h = html.escape
+        out = "<b>%s%s</b> · %s – %s" % (day_words(m["date"]), " · " + h(m["time"]) if m["time"] else " · hora per confirmar", h(nice_team(m["home"])), h(nice_team(m["away"])))
+        if m["played"]:
+            won = (m["hs"] > m["as"]) == m["home_club"]
+            return "<li>%s: <b>%d-%d</b> (%s)</li>" % (out, m["hs"], m["as"], "victòria" if won else "derrota")
+        place = ", ".join(x for x in [title_case(m["venue"]), m["address"]] if x)
+        return "<li>%s · %s%s</li>" % (out, "a casa" if m["home_club"] else "a fora", " · " + h(place) if place else "")
+    body = []
+    for t in sorted(by_team, key=lambda x: (x < 0, x)):
+        if t not in W.TEAMS or not by_team[t]:
+            continue
+        todo = [m for m in by_team[t] if not m["played"] and m["date"] >= today]
+        late = [m for m in by_team[t] if not m["played"] and m["date"] < today]   # postponed, or its result is not in yet
+        done = [m for m in by_team[t] if m["played"]]
+        body.append('<h2 id="e%d">%s</h2>' % (t, html.escape(W.TEAMS[t])))
+        if todo:
+            body.append("<h3>Per jugar</h3><ul>" + "".join(row(m) for m in todo) + "</ul>")
+        if late:
+            body.append("<h3>Ajornats o encara sense resultat</h3><ul>" + "".join(row(m) for m in late) + "</ul>")
+        if done:
+            body.append("<h3>Resultats</h3><ul>" + "".join(row(m) for m in reversed(done)) + "</ul>")
+    return """<!DOCTYPE html>
+<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Partits i resultats · Club Vòlei Santpedor</title>
+<meta name="description" content="Tots els partits i resultats dels equips del Club Vòlei Santpedor, amb dia, hora i pavelló.">
+<link rel="canonical" href="%s/cal/partits.html"><link rel="icon" href="/icons/icon-192.png">
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:52rem;margin:0 auto;padding:16px;color-scheme:light dark}h2{margin-top:2em}li{margin:.35em 0}</style></head>
+<body><h1>🏐 Partits i resultats del Club Vòlei Santpedor</h1>
+<p>Llista senzilla de tots els partits. S'actualitza sola. A <a href="/">la web del club</a> hi ha l'agenda, com arribar-hi i els directes.</p>
+%s
+</body></html>
+""" % (SITE, "\n".join(body))
+
+
 def write_if_changed(path, text):
     old = None
     if os.path.exists(path):
@@ -200,6 +244,7 @@ def build(agenda_docs, friendlies, out_dir):
             continue
         teams.append(t)
         changed += write_if_changed(os.path.join(out_dir, "%d.ics" % t), calendar(t, W.TEAMS[t], by_team[t]))
+    changed += write_if_changed(os.path.join(out_dir, "partits.html"), matches_page(by_team, datetime.date.today().isoformat()))
     changed += write_if_changed(os.path.join(out_dir, "index.json"), json.dumps({"teams": teams}) + "\n")
     return changed
 
@@ -235,7 +280,11 @@ def selftest():
     assert "DTSTAMP:20261124T141900Z" in ics and all(len(l.encode("utf-8")) <= 75 for l in ics.split("\r\n"))
     assert "#partit/101" in flat and "UID:101@voleisantpedor" in flat
     d = tempfile.mkdtemp()
-    assert build(agenda, friendlies, d) == 2 and build(agenda, friendlies, d) == 0, "unchanged data: no new files"
+    page = matches_page({3629: ms}, "2026-12-01")
+    assert "dissabte 21/11/2026 · 18:00" in page and "<b>1-3</b> (victòria)" in page and "diumenge 13/12/2026 · hora per confirmar" in page, page
+    assert page.index("Per jugar") < page.index("13/12/2026") < page.index("Ajornats") < page.index("29/11/2026") < page.index("Resultats")
+    assert "a casa · Pavelló Rafa Martínez, C. Major 1, Santpedor" in page
+    assert build(agenda, friendlies, d) == 3 and build(agenda, friendlies, d) == 0, "unchanged data: no new files"
     with open(os.path.join(d, "index.json")) as f:
         assert json.load(f) == {"teams": [3629]}
     print("selftest OK")

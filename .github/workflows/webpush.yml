@@ -1,12 +1,21 @@
 # 🔔 Web push: sends the club's new notices and call-ups to the browsers subscribed on the web
-# (iPhone with the web on the home screen, computers). Every 10 minutes (GitHub may run it a few
-# minutes late) and on demand from the Actions tab. Setup: see the secrets in the script header.
+# (iPhone with the web on the home screen, computers). Setup: see the secrets in the script header.
+# When it runs:
+#   · at once when somebody publishes (the app and the editors' zone ask for it);
+#   · the clock (origen=rellotge): the club's Apps Script every 10 minutes and, as a reserve, the editors' phones.
+#     GitHub's own schedule only runs a few times a day (measured in December 2026: every 7.5 h), so it is the last reserve.
+# A run of the clock costs 2 database reads when nothing changed.
 name: Avisos web (web push)
 
 on:
   schedule:
     - cron: "*/10 * * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      origen:
+        description: "rellotge = only look whether something changed; empty = read everything"
+        required: false
+        default: ""
 
 concurrency:
   group: webpush
@@ -31,4 +40,5 @@ jobs:
           WEBPUSH_SERVICE_PASSWORD: ${{ secrets.WEBPUSH_SERVICE_PASSWORD }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          ORIGEN: ${{ github.event_name == 'schedule' && 'rellotge' || inputs.origen }}
           VAPID_SUBJECT: mailto:voleisantpedor@hotmail.com

@@ -58,11 +58,13 @@
     });
   }
   function likeCounts() {
-    if (likes && Date.now() - likesAt < 600000) return Promise.resolve(likes);
+    // 📉 vsp-v107: kept between visits and read again every 6 hours
+    if (!likes) { var kept = VSP.storeJson("likes_n"); if (kept && kept.c && kept.at <= Date.now()) { likes = kept.c; likesAt = kept.at; } }
+    if (likes && Date.now() - likesAt < 6 * 3600000) return Promise.resolve(likes);
     return VSP.fs.list("agrada").then(function (docs) {
       var c = {};
       docs.forEach(function (d) { (d.fotos || []).filter(function (k, i, l) { return l.indexOf(k) === i; }).forEach(function (k) { c[k] = (c[k] || 0) + 1; }); });
-      likes = c; likesAt = Date.now(); return c;
+      likes = c; likesAt = Date.now(); VSP.storeJson("likes_n", { at: likesAt, c: c }); return c;
     });
   }
   /** The most liked photos of [list] (only with likes), best first: [{photo, n}]. */

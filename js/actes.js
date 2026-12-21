@@ -66,13 +66,60 @@
       return '<p class="meta">' + esc(t("ta.from", d.n, String(d.fins || "").split("-").reverse().join("/"))) + "</p><section><h2>🏐 " + esc(t("ta.results")) + '</h2><table class="ac-t ta">' +
         row(t("ta.games"), d.p) + row(t("ag.home"), d.casa) + row(t("ag.away"), d.fora) + row(t("ta.sets"), d.s) + (d.set || []).map(function (w, i) { return row("· Set " + (i + 1), w); }).join("") + "</table>" +
         "<p>" + esc(t("ta.points", dec((d.pt || [0, 0])[0]), dec((d.pt || [0, 0])[1]))) + "</p></section>" +
-        "<section><h2>🔥 " + esc(t("ta.key")) + '</h2><table class="ac-t ta">' + row(t("ta.tight"), d.aj) + (n(d.s5 || [0, 0]) ? row(t("ta.fifth"), d.s5) : "") + (n(d.rem || [0, 0]) ? row(t("ta.comebacks"), d.rem) : "") + "</table>" +
+        A.seasonHtml(d.ev) + "<section><h2>🔥 " + esc(t("ta.key")) + '</h2><table class="ac-t ta">' + row(t("ta.tight"), d.aj) + (n(d.s5 || [0, 0]) ? row(t("ta.fifth"), d.s5) : "") + (n(d.rem || [0, 0]) ? row(t("ta.comebacks"), d.rem) : "") + "</table>" +
         (d.tm && d.tm[1] !== null && d.tm[2] !== null ? "<p>⏱ " + esc(t("ta.timeouts", d.tm[0], d.tm[1], d.tm[2])) + "</p>" : "") +
         (d.min ? "<p>⌛ " + esc(d.durada ? t("ta.length", d.min, d.durada) : t("ta.length_set", d.min)) + "</p>" : "") + "</section>" +
         (d.f && d.f[1] > 1 ? "<section><h2>🧩 " + esc(t("ta.lineup")) + '</h2><p class="meta">' + esc(t("ta.lineup_times", d.f[1], d.f[2])) + '</p><div class="ta-c">' + A.courtHtml(d.f[0], "us", who) + "</div></section>" : "") +
         (d.j && d.j.length ? "<section><h2>👕 " + esc(t("ta.players")) + '</h2><table class="ac-t ta"><tr><th></th><th></th><th>' + esc(t("ta.games")) + "</th><th>" + esc(t("ta.starts")) + "</th><th>" + esc(t("ta.enters")) + "</th></tr>" +
           d.j.map(function (j) { return "<tr><td class=\"ta-n\"><b>" + Number(j[0]) + "</b></td><td>" + esc((who && who[j[0]]) || "") + "</td><td>" + Number(j[3]) + "</td><td>" + Number(j[1]) + "</td><td>" + Number(j[2]) + "</td></tr>"; }).join("") +
           '</table><p class="meta">' + esc(t("ta.players_note", d.llegits)) + "</p></section>" : "") + '<p class="meta center">' + esc(t("ta.note")) + "</p>";
+    },
+    /** vsp-v107 [wins in a row now, the longest run] of a season (ev, newest last). Pure: tested (app: TeamSeason.runs). */
+    runs: function (ev) {
+      var now = 0, best = 0;
+      (ev || []).forEach(function (e) { now = e[4] > e[5] ? now + 1 : 0; best = Math.max(best, now); });
+      return [now, best];
+    },
+    seasonHtml: function (ev) {
+      if (!ev || ev.length < 2) return "";
+      var r = A.runs(ev), top = Math.max.apply(null, ev.map(function (e) { return Math.max(e[4], e[5]); })) || 1;
+      return "<section><h2>" + esc(VSP.t("se.title")) + '</h2><div class="se-bars">' + ev.map(function (e) {
+        var w = e[4] > e[5], label = VSP.fmtDate(e[1]) + " · " + e[2] + " · " + e[4] + "-" + e[5];
+        return '<a href="#acta/' + Number(e[0]) + '" data-href="#acta/' + Number(e[0]) + '" title="' + esc(label) + '" aria-label="' + esc(label) + '" class="' + (w ? "w" : "l") + '"><i style="height:' +
+          Math.round(44 * e[4] / top) + 'px"></i><u style="height:' + Math.round(44 * e[5] / top) + 'px"></u><small>' + Number(e[4]) + "-" + Number(e[5]) + "</small></a>";
+      }).join("") + "</div><p>" + (r[0] > 1 ? "🔥 " + esc(VSP.t("se.now_win", r[0])) + (r[1] > r[0] ? "<br>" : "") : "") + (r[1] > 1 && r[1] > r[0] ? "🏅 " + esc(VSP.t("se.best", r[1])) : "") + "</p></section>";
+    },
+    /** "18:00" + minutes, to the nearest 5: "19:35". Pure: tested (app: MatchCard.ends). */
+    ends: function (time, min) {
+      var h = /^(\d{1,2}):(\d{2})$/.exec(time || ""); if (!h || !min) return null;
+      var t = Math.round((Number(h[1]) * 60 + Number(h[2]) + Number(min)) / 5) * 5;
+      return t >= 1440 ? null : VSP.pad(Math.floor(t / 60)) + ":" + VSP.pad(t % 60);
+    },
+    /** 🔮 Before a match / 🏁 after it, in its page (js/agenda.js): files of this web and what is already loaded, no reads. */
+    match: function (m, el) {
+      var t = VSP.t, show = function (h) { if (h && el.isConnected) { el.innerHTML = h; el.hidden = false; } };
+      if (m.friendly) return Promise.resolve();
+      if (m.played) return A.ids().then(function (l) {
+        if (l.indexOf(String(m.id)) < 0) return;
+        return VSP.getJson("club/actes/" + m.id + ".json").then(function (a) {
+          var c = String(a.cronica || "").split("\n").slice(2).filter(function (x) { return x && x.charAt(0) !== "#"; }).slice(0, 3);
+          show("<h2>" + esc(t("fx.after")) + '</h2><p class="se-sets">' + a.sets.map(function (s) { return "<b>" + Number(s.l) + "-" + Number(s.v) + "</b>"; }).join(" · ") + "</p>" +
+            (VSP.lang === "ca" ? c.map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("") : "") +
+            '<div class="row"><a class="btn ghost small" href="#analisi/' + Number(m.team) + '" data-href="#analisi/' + Number(m.team) + '">📊 ' + esc(t("ta.button")) + "</a></div>");
+        });
+      }).catch(function () {});
+      return A.teams().then(function (all) {
+        var d = (all || {})[m.team] || {}, end = A.ends(m.time, d.acaba), won = function (x) { return x.homeIsClub ? x.hs > x.as : x.as > x.hs; };
+        var i = VSP.rivalInfo(m, VSP.matches, VSP.today()), se = VSP.rivalSeason(m, VSP.rivalSeasons), p = i.past[0], dots = function (l) { return l.map(function (w) { return w ? "🟢" : "🔴"; }).join(" "); };
+        var us = VSP.matches.filter(function (x) { return x.team === m.team && x.played && !x.friendly && x.date < m.date; }).sort(function (x, y) { return x.date < y.date ? 1 : -1; }).slice(0, 5).map(won);
+        var rows = [];
+        if (end) rows.push("🕐 <b>" + esc(t("fx.ends", end)) + '</b> <span class="meta">' + esc(t("fx.ends_why", d.acaba)) + "</span>");
+        if (p) rows.push((won(p) ? "✅ " : "❌ ") + esc(t("fx.last", p.homeIsClub ? p.hs + "-" + p.as : p.as + "-" + p.hs, VSP.fmtDate(p.date))));
+        else rows.push("🆕 " + esc(t("rv.first")));
+        if (us.length) rows.push(esc(t("fx.form_us")) + " " + dots(us));
+        if (se && se.list.length) rows.push(esc(t("fx.form_them")) + " " + dots(se.form.slice(0, 5)));
+        show("<h2>" + esc(t("fx.before")) + "</h2>" + rows.map(function (r) { return "<p>" + r + "</p>"; }).join(""));
+      });
     },
     /** 🧩 How a rival played against us, for its card: past = our matches against them, newest first. Pure html of the sheets read. */
     rivalHtml: function (list) {

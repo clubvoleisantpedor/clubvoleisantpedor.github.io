@@ -57,7 +57,19 @@
   if (ios) $("android-app").hidden = true;
   if (ios && !standalone && VSP.store("ios-install-closed2") !== "1") $("ios-install").hidden = false;
   $("ios-close").onclick = function () { $("ios-install").hidden = true; VSP.store("ios-install-closed2", "1"); };
-  if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {} }
+  // vsp-v107: the web opens from its saved copy (sw.js). If a new version arrives while nobody has touched anything yet, it is
+  // shown at once; if not, the next time the web is opened (never in the middle of a scoreboard or a form)
+  VSP.showNewVersion = function (hadCopy, touched, ms, hash) { return hadCopy && !touched && ms < 15000 && !/^#(marcador|seguir|comentaris|inscripcio)/.test(hash || ""); };
+  if ("serviceWorker" in navigator) {
+    try {
+      var touched = false, openedAt = Date.now(), hadCopy = !!navigator.serviceWorker.controller;
+      ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function (n) { addEventListener(n, function () { touched = true; }, { once: true, passive: true }); });
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (VSP.showNewVersion(hadCopy, touched, Date.now() - openedAt, location.hash)) { hadCopy = false; location.reload(); }
+      });
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(function () {});
+    } catch (e) {}
+  }
 
   // ---------- wide screens: Inici and Club in two columns of about the same height (6.19). Each card
   // goes, in its order, to the shorter column; only on load, on resize and when a card appears or goes,

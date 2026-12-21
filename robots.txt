@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /editors/
+Allow: /
+
+Sitemap: https://clubvoleisantpedor.github.io/sitemap.xml

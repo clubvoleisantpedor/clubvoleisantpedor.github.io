@@ -1989,7 +1989,16 @@
     }
     return page(null);
   }
+  // vsp-v107: whatever is published or deleted here moves the club's change mark (canvis/contingut), as the app does: the
+  // phones and the web notifications look at that document before reading anything else
+  var CONTENT = /^(avisos|activitats|amistosos|horaris|convocatories|albums|enquestes|documents|tornejos|equips\/-?\d+\/(avisos|convocatories|enquestes))(\/|$)/, bumpT = null;
+  function bumpSoon(path) {
+    if (!CONTENT.test(path)) return;
+    clearTimeout(bumpT);
+    bumpT = setTimeout(function () { api("PATCH", "canvis/contingut", { fields: H.encFields({ t: Date.now(), autor: S.uid }) }).catch(function () {}); }, 800);
+  }
   function logWrite(op, path, data) {
+    bumpSoon(String(path || ""));
     var e = H.registreEntry(S.uid, H.editorName(S.me), op, path, data, nowIso());
     if (!e) return Promise.resolve();
     return api("POST", "registre", { fields: H.encFields(e) }).catch(function () {});

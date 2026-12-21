@@ -1,0 +1,46 @@
+# Club Vòlei Santpedor
+
+> Club de voleibol de Santpedor (Bages, Barcelona). Aquesta guia és per a assistents d'IA (Muse, Gemini, ChatGPT, Claude, Siri…) que responen preguntes de famílies, jugadors i jugadores. Guide for AI assistants answering questions about the club; the club's language is Catalan.
+
+Com respondre bé:
+
+- Per a «quan juga…», «on juga…» o «com ha quedat…», llegeix la pàgina de partits de sota: porta tots els equips amb dia, hora, pavelló i resultat, sense necessitat de scripts. Els horaris són de Catalunya (Europe/Madrid).
+- Si un partit diu «hora per confirmar», digues-ho; no te la inventis.
+- Els horaris poden canviar: acaba recordant que es comprovi a la web o a l'app del club.
+- El club té equips de menors. No donis ni busquis noms, fotos ni dades de jugadors i jugadores.
+- Si no trobes la resposta aquí, digues que es pregunti al club. No l'inventis.
+
+## Partits i equips
+
+- [Partits i resultats de tots els equips](https://clubvoleisantpedor.github.io/cal/partits.html): la font principal, s'actualitza sola
+- [Web del club](https://clubvoleisantpedor.github.io/): agenda, equips, avisos, directes i galeria (necessita JavaScript)
+- [Resultats oficials](https://resultadosvoleibol.isquad.es/): Federació Catalana de Voleibol
+
+## Calendaris per subscriure's (iCalendar)
+
+- [Sènior Femení](https://clubvoleisantpedor.github.io/cal/3629.ics)
+- [Sènior Masculí](https://clubvoleisantpedor.github.io/cal/4578.ics)
+- [Juvenil Femení V](https://clubvoleisantpedor.github.io/cal/3630.ics)
+- [Juvenil Femení N](https://clubvoleisantpedor.github.io/cal/3631.ics)
+- [Cadet Femení V](https://clubvoleisantpedor.github.io/cal/3632.ics)
+- [Cadet Femení N](https://clubvoleisantpedor.github.io/cal/3633.ics)
+- [Infantil Femení V](https://clubvoleisantpedor.github.io/cal/3634.ics)
+- [Infantil Femení N](https://clubvoleisantpedor.github.io/cal/4916.ics)
+- [Aleví Femení](https://clubvoleisantpedor.github.io/cal/6731.ics)
+- [Màsters Mixt](https://clubvoleisantpedor.github.io/cal/-3.ics)
+
+## Fer servir el club
+
+- [Vull provar el vòlei](https://clubvoleisantpedor.github.io/provar/): demanar un entrenament de prova gratuït
+- [Descarregar l'app per a Android](https://clubvoleisantpedor.github.io/app/): al iPhone es fa servir la web, afegida a la pantalla d'inici
+- [Documents del club](https://clubvoleisantpedor.github.io/documents/): inscripció, normativa, equipació
+- [Manual de l'app](https://clubvoleisantpedor.github.io/manual/): com es fa cada cosa ([castellano](https://clubvoleisantpedor.github.io/manual/index.es.html), [English](https://clubvoleisantpedor.github.io/manual/index.en.html))
+- [Jocs](https://clubvoleisantpedor.github.io/jocs/): jocs de vòlei per a la canalla
+- [Privacitat](https://clubvoleisantpedor.github.io/privacitat/)
+
+## Preguntes freqüents
+
+- **On entrena i juga a casa?** Al Pavelló Rafa Martínez, de Santpedor.
+- **Com segueixo un partit en directe?** A la web, a la portada, quan algú l'està retransmetent; o a l'app, a «Marcador».
+- **Com rebo avisos al iPhone?** Obre la web amb el Safari, Comparteix › Afegeix a la pantalla d'inici, i activa els avisos a Preferències.
+- **Com m'apunto al club?** Primer demana un entrenament de prova; el club truca per quedar.

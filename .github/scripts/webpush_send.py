@@ -361,6 +361,34 @@ def plan_actes(state, news, subs, today):
     return out, [str(n["id"]) for n in news][-KEEP:]
 
 
+# ---- vsp-v107: how often everything is read, and what was sent
+
+FULL_EVERY_S = 2 * 3600   # the clock reads everything at least this often (new match times come from the agenda)
+SENT_KEEP = 25            # deliveries remembered for the board (Administració › Avisos al web)
+
+
+def full_due(clock, state, mark, now):
+    """Must this run read everything? A run asked for by whoever has just published: always. One of the clock's: only
+    if the club's change mark (canvis/contingut) moved since the last full run, or that was [FULL_EVERY_S] ago."""
+    last = state.get("complet")
+    if not clock or not state.get("inicialitzat") or not isinstance(last, int):
+        return True
+    return mark is None or mark != state.get("marca") or not 0 <= now - last < FULL_EVERY_S
+
+
+def deliveries(sent, at):
+    """What was sent in a run, one row per notification: {tag, titol, quan, a, ok}. [sent]: (payload, ok) per browser.
+    The board's replies are personal: never listed (this document can be read by every phone of the club)."""
+    rows = {}
+    for p, ok in sent:
+        if p["tag"].startswith("resp-"):
+            continue
+        r = rows.setdefault(p["tag"], {"tag": p["tag"], "titol": short(p["title"], 90), "quan": at, "a": 0, "ok": 0})
+        r["a"] += 1
+        r["ok"] += 1 if ok else 0
+    return list(rows.values())
+
+
 def read_actes():
     """The list in this same checkout (no network, no database reads)."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "club", "actes", "llista.json")
@@ -369,6 +397,14 @@ def read_actes():
 
 
 # ---------------------------------------------------------------- Firestore REST
+
+def acta_ids():
+    """The ids [plan_actes] remembers, to know without the database whether a sheet is new; None if not readable."""
+    try:
+        return [str(n["id"]) for n in read_actes() if isinstance(n, dict) and isinstance(n.get("id"), int)][-KEEP:]
+    except Exception:
+        return None
+
 
 def http(method, url, body=None, token=None, form=False):
     data = None
@@ -403,6 +439,10 @@ def value(v):
 
 
 def to_value(x):
+    if x is None:
+        return {"nullValue": None}
+    if isinstance(x, dict):
+        return {"mapValue": {"fields": {k: to_value(v) for k, v in x.items()}}}
     if isinstance(x, bool):
         return {"booleanValue": x}
     if isinstance(x, int):
@@ -500,6 +540,17 @@ def main():
         if e.code != 404:
             raise
         state = {}
+    clock = (os.environ.get("ORIGEN") or "").strip() == "rellotge"
+    now_s = int(datetime.datetime.now(datetime.timezone.utc).timestamp())
+    try:
+        mark = doc(http("GET", BASE + "/canvis/contingut", token=token)).get("t")
+    except Exception as e:   # without the mark everything is read, as always
+        print("mark not read (%s)" % type(e).__name__)
+        mark = None
+    news_actes = acta_ids()
+    if news_actes == state.get("actes") and not full_due(clock, state, mark, now_s):
+        print("nothing changed since the last full look: done with 2 reads")
+        return 0
     avisos = list_all("avisos", token)
     convs = list_all("convocatories", token)
     subs = [s for s in list_all("webpush", token) if valid_sub(s)]
@@ -565,6 +616,9 @@ def main():
             new_state["horaris"] = prev_hours
         else:
             new_state.pop("horaris", None)
+    new_state["marca"] = mark
+    new_state["complet"] = now_s
+    new_state["enviats"] = state.get("enviats") or []
     print("subscriptions: %d · new messages: %d" % (len(subs), len(messages)))
     # remember what is being sent BEFORE sending: if anything fails half way, nothing is sent twice
     http("PATCH", BASE + "/config/webpush", {"fields": {k: to_value(v) for k, v in new_state.items()}}, token=token)
@@ -572,6 +626,7 @@ def main():
     if messages:
         from pywebpush import webpush, WebPushException   # only needed to send
         gone = set()
+        sent = []
         for s, payload in messages:
             if s["id"] in gone:
                 continue
@@ -579,7 +634,9 @@ def main():
                 webpush(subscription_info={"endpoint": s["endpoint"], "keys": {"p256dh": s["p256dh"], "auth": s["auth"]}},
                         data=json.dumps(payload, ensure_ascii=False), vapid_private_key=vapid,
                         vapid_claims={"sub": subject}, ttl=86400, timeout=10)
+                sent.append((payload, True))
             except WebPushException as e:
+                sent.append((payload, False))
                 code = getattr(getattr(e, "response", None), "status_code", None)
                 if code in (404, 410):   # the browser dropped the subscription: forget it
                     gone.add(s["id"])
@@ -587,8 +644,13 @@ def main():
                 else:
                     print("send failed (%s) for one subscription" % code)
             except Exception as e:   # bad keys, timeouts, network: skip this one, never stop the job
+                sent.append((payload, False))
                 print("send failed (%s) for one subscription" % type(e).__name__)
         print("removed expired subscriptions: %d" % len(gone))
+        rows = deliveries(sent, datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"))
+        if rows:   # the board sees when each notice went out and to how many browsers
+            http("PATCH", BASE + "/config/webpush?updateMask.fieldPaths=enviats",
+                 {"fields": {"enviats": to_value((new_state["enviats"] + rows)[-SENT_KEEP:])}}, token=token)
     return 0
 
 
@@ -696,6 +758,16 @@ def selftest():
     m, _ = plan_actes({"actes": []}, news, subs, "2026-12-21")
     assert [(s["id"], p["url"]) for s, p in m] == [("a", "/#acta/7")] and m[0][1]["body"] == "Santpedor N 3-1 CV Encamp", m
     assert plan_actes({"actes": ids}, news, subs, "2026-12-21")[0] == [], "never twice"
+    # vsp-v107: when everything is read, and the deliveries the board sees
+    st = {"inicialitzat": True, "complet": 1000, "marca": 5}
+    assert full_due(False, st, 5, 1100), "whoever publishes: always"
+    assert not full_due(True, st, 5, 1100), "the clock, nothing changed"
+    assert full_due(True, st, 6, 1100) and full_due(True, st, None, 1100) and full_due(True, {}, 5, 1100)
+    assert full_due(True, st, 5, 1000 + FULL_EVERY_S) and full_due(True, st, 5, 900), "too long ago, or the time went back"
+    dl = deliveries([({"tag": "avis-1", "title": "A"}, True), ({"tag": "avis-1", "title": "A"}, False),
+                     ({"tag": "resp-u_1", "title": "Maria"}, True)], "x")
+    assert dl == [{"tag": "avis-1", "titol": "A", "quan": "x", "a": 2, "ok": 1}], dl
+    assert value(to_value(dl)) == dl, "saved and read back"
     print("selftest OK")
     return 0
 

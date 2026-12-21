@@ -19,6 +19,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icons/icon-192.png">
+<link rel="help" type="text/plain" href="/llms.txt" title="Guia per a assistents d'IA">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#f6f7f8" media="(prefers-color-scheme: light)">
@@ -231,7 +232,7 @@
       <h2 data-i18n="idx.posters">📄 Per als pavellons i l’escola</h2>
       <div class="muted" data-i18n-html="idx.posters_text">📄 <a href="app/cartell.pdf">Cartell amb el codi QR de l’app (A4)</a> · <a href="app/">Pàgina de descàrrega</a> · <a href="app/#video">🎬 Coneix l’app (vídeo)</a></div>
     </section>
-    <footer>Club Vòlei Santpedor · <span id="year"></span> · <a href="manual/" style="color:var(--muted)" data-i18n="idx.f_manual">Manual</a> · <a href="privacitat/" style="color:var(--muted)" data-i18n="idx.f_privacy">Privacitat</a> · <a href="editors/" rel="nofollow" style="color:var(--muted)" data-i18n="idx.f_editors">Zona d’editors</a></footer>
+    <footer>Club Vòlei Santpedor · <span id="year"></span> · <a href="manual/" style="color:var(--muted)" data-i18n="idx.f_manual">Manual</a> · <a href="cal/partits.html" style="color:var(--muted)" data-i18n="idx.f_matches">Tots els partits</a> · <a href="privacitat/" style="color:var(--muted)" data-i18n="idx.f_privacy">Privacitat</a> · <a href="editors/" rel="nofollow" style="color:var(--muted)" data-i18n="idx.f_editors">Zona d’editors</a></footer>
   </div>
 
   <div id="page" hidden></div>
@@ -249,6 +250,7 @@
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <div id="print"></div>
 
+<script>(function () { var l = "ca"; try { var s = localStorage.getItem("lang"); if (s === "es" || s === "en") l = s; } catch (e) {} document.write('<script defer src="js/i18n/' + l + '.js"><\/script>'); })();</script>
 <script defer src="js/i18n.js"></script>
 <script defer src="js/core.js"></script>
 <script defer src="js/livesign.js"></script>

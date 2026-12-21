@@ -1,0 +1,8 @@
+# 🛡️ Versions noves de les accions de GitHub que fa servir el web (un cop al mes, agrupades).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: monthly }
+    groups:
+      accions: { patterns: ["*"] }
