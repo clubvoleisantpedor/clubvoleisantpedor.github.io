@@ -125,6 +125,13 @@
       '<button type="button" class="jg-btn outline" data-go="ranking=' + TAB_WEEK + '">' + esc(t("hub.week_rank")) + "</button></div></section>";
   }
 
+  /** 🔊📳 vsp-v109 the switches as drawings: on, a light disc; off, a ring and the icon crossed out (same as the app). */
+  function swIcon(kind, on) {
+    var d = kind === "vib" ? '<rect x="7.5" y="4" width="9" height="16" rx="1.6"/><path d="M4.5 8v8M1.8 10v4M19.5 8v8M22.2 10v4"/>' : '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15 9a4 4 0 0 1 0 6M17.6 6.4a8 8 0 0 1 0 11.2"/>';
+    return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d +
+      (on ? "" : '<path d="M2.5 2.5l19 19" stroke="#0d3b1e" stroke-width="6"/><path d="M2.5 2.5l19 19"/>') + "</svg>";
+  }
+
   function renderHub() {
     document.title = t("hub.site_title");
     var bests = P.bests(), today = P.today(), look = P.seasonLook(today);
@@ -135,8 +142,8 @@
       '<button type="button" class="jg-crest" id="jg-crest" aria-label="' + esc(t("sec.crest")) + '"><img src="../live/logo.jpg" alt=""></button>' +
       "<h1>" + esc(t("hub.title")) + "</h1>" +
       // 🔊📳 J-21/J-24 the games' sounds and vibration
-      '<span class="jg-hubsw"><button type="button" id="jg-snd" aria-pressed="' + !!snd + '" aria-label="' + esc(t("hub.sounds")) + '">' + (snd ? "🔊" : "🔇") + "</button>" +
-      '<button type="button" id="jg-vib" aria-pressed="' + !!vib + '" aria-label="' + esc(t("hub.vibration")) + '">' + (vib ? "📳" : "📴") + "</button>" +
+      '<span class="jg-hubsw"><button type="button" id="jg-snd" aria-pressed="' + !!snd + '" aria-label="' + esc(t(snd ? "hub.sounds_on" : "hub.sounds_off")) + '">' + swIcon("snd", snd) + "</button>" +
+      '<button type="button" id="jg-vib" aria-pressed="' + !!vib + '" aria-label="' + esc(t(vib ? "hub.vibration_on" : "hub.vibration_off")) + '">' + swIcon("vib", vib) + "</button>" +
       // ⏰ app 01.74.01 break reminder every 10 minutes of play
       '<button type="button" id="jg-pt" aria-pressed="' + VSPG.playTime.on() + '" aria-label="' + esc(t("pt.set")) + '" title="' + esc(t("pt.set")) + '">' + (VSPG.playTime.on() ? "⏰" : "🔕") + "</button></span>" +
       '<span class="jg-total">' + esc(t("hub.stars", P.totalStars(bests), P.maxStars())) + "</span></header>" +

@@ -518,3 +518,4 @@ html body { transition:transform .45s; }
 .se-bars .w i{background:#1e8e3e;opacity:1}.se-bars .l i{background:#c5221f;opacity:1}
 .se-bars small{grid-column:1/3;text-align:center;border-top:1px solid currentColor;padding-top:2px;font-variant-numeric:tabular-nums}
 .ta td b{white-space:nowrap}
+button, a[aria-label] { -webkit-touch-callout:none; }
