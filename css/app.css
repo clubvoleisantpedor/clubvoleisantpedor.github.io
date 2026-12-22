@@ -519,3 +519,12 @@ html body { transition:transform .45s; }
 .se-bars small{grid-column:1/3;text-align:center;border-top:1px solid currentColor;padding-top:2px;font-variant-numeric:tabular-nums}
 .ta td b{white-space:nowrap}
 button, a[aria-label] { -webkit-touch-callout:none; }
+/* 🏁 app 02.00.02 H1/H3/A3: last result and next training on Inici, the break, the last week's results in the agenda */
+.nextm .glance { grid-column:1 / -1; font-size:calc(13px * var(--fs)); color:var(--muted); }
+.nextm .glance .score, .recent .score { font-weight:800; padding:0 6px; border-radius:6px; }
+.nextm .glance .score.win { background:#c9e8cf; color:#0f4d21; } .nextm .glance .score.loss { background:#fbd5d5; color:#8b1a1a; }
+.pausecard { display:grid; grid-template-columns:1fr auto; gap:2px 12px; align-items:center; background:#e3f0ff; color:#10264a; border-radius:14px; padding:12px 14px; margin-bottom:10px; }
+.pausecard b { grid-column:1 / -1; color:#2f6db0; text-transform:uppercase; font-size:calc(13px * var(--fs)); }
+.pausecard .left { font-weight:900; font-size:calc(20px * var(--fs)); color:#2f6db0; }
+details.recent { margin:6px 0 10px; border:1px solid var(--line); border-radius:12px; padding:6px 10px; }
+details.recent summary { font-weight:800; cursor:pointer; padding:4px 0; }

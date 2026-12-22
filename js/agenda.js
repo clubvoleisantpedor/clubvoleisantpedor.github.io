@@ -128,6 +128,11 @@
   VSP.sortMatches = function (list, desc) {
     return list.sort(function (a, b) { var k = (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")); return desc ? -k : k; });
   };
+  /** 🏁 app 02.00.02 A3: the played matches of the last [days] days, newest first. Pure: tested. */
+  VSP.recentPlayed = function (matches, today, days) {
+    var from = VSP.addDays(today, -(days || 8));
+    return VSP.sortMatches(matches.filter(function (m) { return m.played && (m.hs + m.as) > 0 && m.date >= from && m.date <= today; }), true);
+  };
   VSP.upcoming = function (m) { return m.date >= VSP.today() && !m.played; };
 
   VSP.mapsQuery = function (m) {
@@ -246,6 +251,14 @@
       return;
     }
     var html = "", day = "";
+    // 🏁 app 02.00.02 A3: the last week's results, folded above the coming matches
+    if (mode === "next") {
+      var rec = VSP.recentPlayed(VSP.matches.filter(function (m) { return mine ? favs.indexOf(m.team) >= 0 : (!chosen.length || chosen.indexOf(m.team) >= 0); }), t);
+      if (rec.length) {
+        var w = rec.filter(function (m) { return m.homeIsClub ? m.hs > m.as : m.as > m.hs; }).length;
+        html += '<details class="recent"><summary>🏁 ' + esc(VSP.t("ag.recent", rec.length, w, rec.length - w)) + "</summary>" + rec.map(VSP.matchRow).join("") + "</details>";
+      }
+    }
     function head(d) { day = d; html += '<div class="day-head">' + esc(d === t ? VSP.t("ag.today_day", VSP.fmtDate(d)) : VSP.fmtDate(d)) + "</div>" + (cupsByDay[d] || []).map(VSP.tour.cardHtml).join(""); delete cupsByDay[d]; }
     function cupsBefore(d) { Object.keys(cupsByDay).filter(function (k) { return d == null || k < d; }).sort().forEach(head); }
     list.forEach(function (m) {

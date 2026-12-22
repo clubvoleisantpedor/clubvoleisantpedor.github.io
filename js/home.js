@@ -190,6 +190,41 @@
     });
     return VSP.sortMatches(Object.keys(best).map(function (k) { return best[k]; })).slice(0, 3);
   };
+  /** 🏁 app 02.00.02 H1: a team's last played match with sets (newest), or null. Pure: tested. */
+  VSP.lastOfTeam = function (matches, team, today) {
+    var l = matches.filter(function (m) { return m.team === team && m.played && (m.hs + m.as) > 0 && m.date <= today; });
+    return VSP.sortMatches(l, true)[0] || null;
+  };
+  /** 🕒 H1: a team's next training from [now] ("YYYY-MM-DDTHH:MM"), within a week: {date, s} or null. Pure: tested. */
+  VSP.nextTrainingOf = function (sessions, now) {
+    var day = now.slice(0, 10), time = now.slice(11, 16);
+    for (var i = 0; i < 7; i++) {
+      var d = VSP.addDays(day, i), dow = (new Date(d + "T12:00:00").getDay() + 6) % 7;
+      var l = (sessions || []).filter(function (s) { return VSP.DAYS.indexOf(s.dia) === dow && (i > 0 || String(s.inici || "") > time); })
+        .sort(function (a, b) { return String(a.inici).localeCompare(String(b.inici)); });
+      if (l.length) return { date: d, s: l[0] };
+    }
+    return null;
+  };
+  /** 🎄 H3: none of the ★ teams plays in the next [days] days but they play later: the day they come back. Pure: tested. */
+  VSP.pauseUntil = function (matches, favs, today, days) {
+    if (!favs.length) return null;
+    var next = matches.filter(function (m) { return favs.indexOf(m.team) >= 0 && !m.played && m.date >= today; })
+      .map(function (m) { return m.date; }).sort()[0];
+    return next && next >= VSP.addDays(today, days || 10) ? next : null;
+  };
+  VSP.isChristmas = function (iso) { var md = iso.slice(5); return md >= "12-15" || md <= "01-15"; };
+  function lastChip(m) {
+    if (!m) return "";
+    var won = m.homeIsClub ? m.hs > m.as : m.as > m.hs, sc = m.homeIsClub ? m.hs + "-" + m.as : m.as + "-" + m.hs;
+    return '<span class="glance">' + esc(VSP.t("home.g_last")) + ' <span class="score ' + (won ? "win" : "loss") + '">' + esc(sc) + "</span> " +
+      esc(VSP.fmtDate(m.date)) + " · " + esc(VSP.niceTeam(VSP.rival(m))) + "</span>";
+  }
+  function trainChip(team) {
+    var n = new Date(), now = VSP.today() + "T" + ("0" + n.getHours()).slice(-2) + ":" + ("0" + n.getMinutes()).slice(-2);
+    var tr = VSP.nextTrainingOf(VSP.trainings[team], now);
+    return tr ? '<span class="glance">🕒 ' + esc(VSP.t("home.g_training", (VSP.relDay(tr.date, VSP.today()) || VSP.fmtDate(tr.date)) + " · " + tr.s.inici + (tr.s.lloc ? " · " + tr.s.lloc : ""))) + "</span>" : "";
+  }
   /** 📣 «Dia de partit»: crests, time, hall, directions and the rival of a ★ team's match of today. */
   function matchDay(m) {
     var maps = VSP.directionsUrl(VSP.mapsQuery(m)), left = "";
@@ -215,15 +250,29 @@
       return;
     }
     var list = VSP.nextOfTeams(VSP.matches, favs, t);
-    $("next").innerHTML = list.length ? list.map(function (m) {
+    // 🎄 app 02.00.02 H3: a break (no ★ match for 10 days or more): when they come back
+    var back = VSP.pauseUntil(VSP.matches, favs, t), pause = "";
+    if (back) {
+      var left = Math.round((Date.parse(back + "T12:00:00") - Date.parse(t + "T12:00:00")) / 86400000);
+      pause = '<div class="pausecard"><b>' + esc(VSP.t(VSP.isChristmas(t) ? "home.pause_xmas" : "home.pause")) + "</b><span>" +
+        esc(VSP.t("home.pause_back", VSP.fmtDate(back))) + '</span><span class="left">' + esc(VSP.t("home.pause_days", left)) + "</span></div>";
+    }
+    // 🏁 H1: the ★ teams with no match ahead still show their last result
+    var without = favs.filter(function (id) { return !list.some(function (m) { return m.team === id; }); }).slice(0, 3);
+    $("next").innerHTML = pause + (list.length ? list.map(function (m) {
       if (m.date === t) return matchDay(m);   // 📣 app 01.64.08
       var rel = VSP.relDay(m.date, t), conv = VSP.convocations[m.id];
       var when = (rel ? rel + " · " : "") + VSP.fmtDate(m.date) + " · " + (m.time || VSP.t("ag.tbc_long"));
       return '<a class="nextm" href="#partit/' + esc(m.id) + '" data-href="#partit/' + esc(m.id) + '"><span class="when">' + esc(when) + "</span>" +
         '<span class="vs">' + VSP.crest(VSP.rival(m)) + esc(VSP.t(m.homeIsClub ? "home.next_vs" : "home.next_at", VSP.niceTeam(VSP.rival(m)))) + "</span>" +
         '<span class="btn primary small">' + esc(conv ? VSP.t("ag.conv") : VSP.t("home.see_match")) + "</span>" +
-        '<span class="info">★ ' + esc(VSP.teamName(m.team)) + " · " + esc(VSP.t(m.homeIsClub ? "ag.home" : "ag.away")) + (m.venue ? " · " + esc(VSP.niceVenue(m.venue)) : "") + "</span></a>";
-    }).join("") : '<div class="empty">' + esc(VSP.t("home.next_none")) + "</div>";
+        '<span class="info">★ ' + esc(VSP.teamName(m.team)) + " · " + esc(VSP.t(m.homeIsClub ? "ag.home" : "ag.away")) + (m.venue ? " · " + esc(VSP.niceVenue(m.venue)) : "") + "</span>" +
+        lastChip(VSP.lastOfTeam(VSP.matches, m.team, t)) + trainChip(m.team) + "</a>";
+    }).join("") : (without.length ? "" : '<div class="empty">' + esc(VSP.t("home.next_none")) + "</div>")) +
+      without.map(function (id) {
+        var l = VSP.lastOfTeam(VSP.matches, id, t);
+        return '<div class="nextm"><span class="info">★ ' + esc(VSP.teamName(id)) + " · " + esc(VSP.t("home.g_no_next")) + "</span>" + lastChip(l) + trainChip(id) + "</div>";
+      }).join("");
     // 📅 the whole season of each ★ team in the phone's calendar (files written by .github/workflows/calendaris.yml)
     var cal = favs.filter(function (id) { return VSP.calTeams.indexOf(id) >= 0; });
     if (cal.length) $("next").innerHTML += '<div class="calsub"><p class="muted">' + esc(VSP.t("cal.text")) + '</p><div class="row">' + cal.map(function (id) {
