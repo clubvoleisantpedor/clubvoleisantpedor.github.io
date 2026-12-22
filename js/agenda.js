@@ -442,6 +442,10 @@
             var box = el.querySelector('.rvv[data-v="' + x.id + '"]');
             if (box && d && d.fi === true && /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(d.url || ""))
               box.innerHTML = '<a href="' + esc(d.url) + '" target="_blank" rel="noopener">▶️ ' + esc(VSP.t("rv.video")) + "</a>";
+            // 🎬 vsp-v118 the live is usually deleted once the match is edited: the team's playlist, for its members
+            if (box && d && d.fi === true && VSP.teamPlaylist && VSP.member && VSP.member.approved().indexOf(x.team) >= 0) VSP.teamPlaylist(x.team).then(function (u) {
+              if (u) box.insertAdjacentHTML("beforeend", ' · <a href="' + esc(u) + '" target="_blank" rel="noopener">🎬 ' + esc(VSP.t("yt.edited")) + "</a>");
+            });
           }, function () {});
         });
       }, function () {});

@@ -217,4 +217,37 @@
   // ---------------------------------------------------------------- 📋 paste a follow code
   /** Pure: tested. The match code inside pasted text, or null. */
   VSP.codeIn = function (s) { var m = /vsp-[a-z0-9]{6,32}/.exec(String(s || "").toLowerCase()); return m ? m[0] : null; };
+
+  // ---------------------------------------------------------------- 📺 YouTube (app 02.00.07)
+  /** Pure: tested. «@club», «UC…» or a youtube.com address → the channel's page, or null. */
+  VSP.channelUrl = function (c) {
+    c = String(c || "").trim().replace(/\/+$/, "").replace(/\/live$/, "");
+    if (/^@[A-Za-z0-9._-]{3,40}$/.test(c)) return "https://www.youtube.com/" + c;
+    if (/^UC[A-Za-z0-9_-]{22}$/.test(c)) return "https://www.youtube.com/channel/" + c;
+    if (/^https:\/\/(www\.|m\.)?youtube\.com\/(@[A-Za-z0-9._-]{3,40}|channel\/UC[A-Za-z0-9_-]{22}|c\/[A-Za-z0-9._-]{2,60})$/.test(c)) return c.replace("://m.", "://www.");
+    return null;
+  };
+  /** Pure: tested. Only a playlist address is kept. */
+  VSP.playlistUrl = function (u) { var m = /[?&]list=([A-Za-z0-9_-]{10,80})/.exec(String(u || "")); return m && /^https:\/\/((www|m|music)\.)?(youtube\.com|youtu\.be)\//.test(u) ? "https://www.youtube.com/playlist?list=" + m[1] : null; };
+  /** The team's playlist, when this browser may read it (approved member). Promise of url or null. */
+  VSP.teamPlaylist = function (team) {
+    return VSP.token().then(function () { return VSP.fs.get("equips/" + team + "/video/llista"); }).then(function (d) { return d ? VSP.playlistUrl(d.url) : null; }, function () { return null; });
+  };
+  VSP.pages.youtube = { tab: "club", render: function (arg, el, title) {
+    title("📺 " + T("yt.title"));
+    var mine = VSP.member ? VSP.member.approved() : [];
+    el.innerHTML = '<section><h2>📺 ' + esc(T("yt.channel")) + '</h2><p class="meta">' + esc(T("yt.channel_sub")) + '</p><div id="yt-ch">' + esc(T("common.loading")) + "</div></section>" +
+      "<section><h2>🎬 " + esc(T("yt.teams")) + '</h2><div id="yt-teams">' + (mine.length ? esc(T("common.loading")) : '<p class="meta">' + esc(T("yt.teams_none")) + "</p>") + "</div></section>" +
+      '<p class="meta">🔒 ' + esc(T("yt.private")) + "</p>";
+    VSP.token().then(function () { return VSP.fs.get("config/youtube"); }).then(function (d) {
+      var u = d && VSP.channelUrl(d.canal);
+      el.querySelector("#yt-ch").innerHTML = u ? '<a class="btn primary" href="' + esc(u) + '" target="_blank" rel="noopener">▶️ ' + esc(T("yt.open")) + "</a>" : '<p class="meta">' + esc(T("yt.no_channel")) + "</p>";
+    }, function () { el.querySelector("#yt-ch").innerHTML = '<p class="meta">' + esc(T("yt.no_channel")) + "</p>"; });
+    if (mine.length) Promise.all(mine.map(function (t) { return VSP.teamPlaylist(t).then(function (u) { return u ? { team: t, url: u } : null; }); })).then(function (l) {
+      l = l.filter(Boolean);
+      el.querySelector("#yt-teams").innerHTML = l.length ? l.map(function (x) {
+        return '<a class="linkrow" href="' + esc(x.url) + '" target="_blank" rel="noopener"><span><b>🎬 ' + esc(VSP.teamName(x.team)) + '</b><span class="meta">' + esc(T("yt.list")) + '</span></span><span aria-hidden="true">›</span></a>';
+      }).join("") : '<p class="meta">' + esc(T("yt.teams_empty")) + "</p>";
+    });
+  } };
 })();

@@ -1328,4 +1328,18 @@ export default {
   "pa.r_club": ["No és del club", "No es del club", "It isn’t about the club"],
   "pa.r_altre": ["Un altre motiu", "Otro motivo", "Another reason"],
   "pa.ok": ["D’acord", "De acuerdo", "OK"],
+  // ---- YouTube (vsp-v118)
+  "idx.c_youtube": ["📺 YouTube del club", "📺 YouTube del club", "📺 Club YouTube"],
+  "idx.c_youtube_sub": ["El canal i els vídeos dels teus equips", "El canal y los vídeos de tus equipos", "The channel and your teams’ videos"],
+  "yt.title": ["YouTube del club", "YouTube del club", "Club YouTube"],
+  "yt.channel": ["El canal del club", "El canal del club", "The club’s channel"],
+  "yt.channel_sub": ["Els directes i els partits editats, amb les cares de les rivals difuminades i els títols.", "Los directos y los partidos editados, con las caras de las rivales difuminadas y los títulos.", "Live streams and edited matches, with the rivals’ faces blurred and titles."],
+  "yt.open": ["Obre el canal", "Abrir el canal", "Open the channel"],
+  "yt.no_channel": ["El canal encara no està posat.", "El canal aún no está puesto.", "The channel isn’t set yet."],
+  "yt.teams": ["Els vídeos dels teus equips", "Los vídeos de tus equipos", "Your teams’ videos"],
+  "yt.teams_none": ["Els vídeos dels partits només els veuen les famílies de cada equip. Entra al teu equip a Club › El meu equip i aquí sortirà la seva llista.", "Los vídeos de los partidos solo los ven las familias de cada equipo. Entra en tu equipo en Club › Mi equipo y aquí saldrá su lista.", "Match videos are only for each team’s families. Join your team in Club › My team and its list will show here."],
+  "yt.teams_empty": ["Els teus equips encara no tenen cap llista de vídeos.", "Tus equipos aún no tienen ninguna lista de vídeos.", "Your teams don’t have a video list yet."],
+  "yt.list": ["La llista de vídeos de l’equip", "La lista de vídeos del equipo", "The team’s video list"],
+  "yt.edited": ["Partit editat a la llista de l’equip", "Partido editado en la lista del equipo", "Edited match in the team’s list"],
+  "yt.private": ["Els vídeos dels partits són ocults: només els veu qui té l’enllaç. No els comparteixis fora de l’equip.", "Los vídeos de los partidos son ocultos: solo los ve quien tiene el enlace. No los compartas fuera del equipo.", "Match videos are unlisted: only people with the link can see them. Don’t share them outside the team."],
 };
