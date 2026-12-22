@@ -79,6 +79,13 @@
     var ts = $("r-talla");
     SIZES.forEach(function (s) { var o = document.createElement("option"); o.value = s; o.textContent = s || VSP.t("reg.size_none"); ts.appendChild(o); });
     $("r-naix").setAttribute("max", VSP.today());
+    // 📝 02.00.03: the link the board sends after a try-out (?nom=…&equip=…) comes filled in
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get("nom")) $("r-nom").value = String(q.get("nom")).slice(0, 60);
+      var qe = q.get("equip");
+      if (qe && VSP.TEAMS.some(function (t) { return t.name === qe; })) sel.value = qe;
+    } catch (e) {}
 
     function minor() {
       var a = R.age($("r-naix").value, VSP.today());
