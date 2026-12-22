@@ -5,12 +5,13 @@
   var VSP = window.VSP, $ = VSP.$, esc = VSP.esc;
 
   // ---------- gallery (albums/{id} made in the app with photos fotos/{id}; web galeria.json albums)
+  VSP.allAlbums = function () { return albums(); };   // 🏆 vsp-v116 WG2: the tournament page looks for its album
   function albums() {
     var out = (VSP.data.albums || []).filter(function (a) { return Array.isArray(a.fotos) && a.fotos.length; }).map(function (a) {
       var caps = {};   // 💬 vsp-v97 (app 01.72.04) captions
       Object.keys(a.peus || {}).forEach(function (k) { var v = String(a.peus[k] || "").trim(); if (v) caps["fs:" + k] = v.slice(0, 140); });
       return { id: "fs-" + a.id, title: a.titol || "", date: a.data || "", teams: a.equips || [], cover: "fs:" + (a.portada || a.fotos[0]),
-        photos: a.fotos.map(function (f) { return "fs:" + f; }), folder: splitFolder(a.carpeta), captions: caps };
+        photos: a.fotos.map(function (f) { return "fs:" + f; }), folder: splitFolder(a.carpeta), captions: caps, match: String(a.partit || "").trim() };
     });
     (VSP.data.albumsWeb || []).forEach(function (a) {
       var photos = (a.fotos || []).map(function (f) { return /^https:\/\//.test(f) ? f : "club/" + String(f).replace(/^\/+/, ""); })
@@ -153,6 +154,9 @@
         var on = season === x;
         return '<button type="button" class="chip' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-season="' + (x || "") + '">' + esc(x || VSP.t("gal.all_seasons")) + "</button>";
       }).join("") + "</div>";
+      // 🆕 vsp-v116 WC3 (app 02.00.04 GA1): the newest albums of the whole club first
+      var latest = VSP.latestAlbums(list, 4);
+      if (latest.length > 1) head += '<section><h2 style="margin-top:0">' + esc(VSP.t("gal.latest")) + '</h2><div class="albums latest">' + latest.map(albumCard).join("") + "</div></section>";
       head += '<section id="gal-top" hidden></section>';
       var by = {}, order = [];
       list.forEach(function (a) { teamsOfAlbum(a).forEach(function (t) { if (!by[t]) { by[t] = []; order.push(t); } by[t].push(a); }); });
@@ -191,6 +195,17 @@
       box.hidden = false; loadThumbs(box);
     }).catch(function () {});
   } };
+  /** WC3: the [n] newest albums (by date) that have photos. Pure: tested. */
+  VSP.latestAlbums = function (list, n) {
+    return list.filter(function (a) { return a.photos.length && a.date; }).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, n);
+  };
+  /** WC3 (GA2): «Cadet V 3 – 1 Vic» for the album's match, our team first. Pure: tested. */
+  VSP.albumMatchLine = function (m) {
+    if (!m) return "";
+    var us = VSP.teamName(m.team), them = VSP.niceTeam(VSP.rival(m));
+    var sc = m.played && (m.hs + m.as) > 0 ? " " + (m.homeIsClub ? m.hs + " – " + m.as : m.as + " – " + m.hs) + " " : " – ";
+    return us + sc + them;
+  };
   VSP.pages.album = { tab: "club", render: function (id, el, title) {
     // ❤️ G4 «Les més votades» of a season as an album of their own
     if (/^top:/.test(id)) {
@@ -212,7 +227,11 @@
     title(a.title);
     var picking = false, sel = [], busy = "";
     function draw() {
+      var am = a.match && VSP.matchById[a.match];
       el.innerHTML = (a.date ? '<p class="meta">' + esc(VSP.fmtDate(a.date, true)) + "</p>" + VSP.chips(VSP.teamsOf({ equips: a.teams })) : "") +
+        // 🏐 WC3 (GA2): the album's match and a link to share it
+        (am ? '<p><a class="btn ghost small" href="#partit/' + esc(am.id) + '" data-href="#partit/' + esc(am.id) + '">🏐 ' + esc(VSP.albumMatchLine(am)) + "</a></p>" : "") +
+        (/^fs-/.test(a.id) ? '<p><button type="button" class="btn ghost small" id="al-link">📤 ' + esc(VSP.t("gal.share_album")) + "</button></p>" : "") +
         (a.link ? '<p><a class="btn ghost small" href="' + esc(a.link) + '" target="_blank" rel="noopener">' + esc(VSP.t("gal.open_album")) + "</a></p>" : "") +
         (a.photos.length ? '<div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0">' + (picking
           ? '<b>' + esc(VSP.t("gal.selected", sel.length)) + '</b><button type="button" class="btn ghost small" id="al-all">☑️</button>' +
@@ -236,6 +255,11 @@
         };
       }, el);
       if ($("al-pick")) $("al-pick").onclick = function () { picking = !picking; sel = []; draw(); };
+      if ($("al-link")) $("al-link").onclick = function () {
+        var url = location.origin + location.pathname + "#album/" + a.id, text = VSP.t("gal.share_album_text", a.title);
+        if (navigator.share) navigator.share({ title: a.title, text: text, url: url }).catch(function () {});
+        else if (navigator.clipboard) navigator.clipboard.writeText(text + " " + url).then(function () { VSP.toast(VSP.t("gal.link_copied")); }, function () {});
+      };
       if ($("al-all")) $("al-all").onclick = function () { sel = a.photos.map(function (x, i) { return i; }); draw(); };
       if ($("al-play")) $("al-play").onclick = function () { lightbox(a.photos, 0, a.title, true, a.captions); };
       if ($("al-zipall")) $("al-zipall").onclick = function () { zip(a.photos.map(function (x, i) { return i; })); };
@@ -403,18 +427,58 @@
     var w = VSP.venueKey(q).split("-");
     return list.filter(function (v) { var k = VSP.venueKey(v.name) + "-" + VSP.venueKey(v.address || "-") + "-" + (v.teams || []).map(VSP.venueKey).join("-"); return w.every(function (x) { return k.indexOf(x) >= 0; }); });
   };
+  // ---------- 🏟️ vsp-v116 WC4 (app 02.00.02 C5): one hall per place, the courts inside, a short address and the minutes by car
+  /** «Pavelló Rafa Martínez - Pista 1» → «Pavelló Rafa Martínez» and «1». Pure: tested. */
+  VSP.venueBase = function (name) {
+    var m = /^(.*?)\s*[-–]\s*pista\s*(\w+)\s*$/i.exec(String(name || "").trim());
+    return m ? { base: m[1], court: m[2] } : { base: String(name || "").trim(), court: "" };
+  };
+  /** «Ctra. Navarcles, 60, 08251 Santpedor, Barcelona, España» → «Ctra. Navarcles, 60 · Santpedor». Pure: tested. */
+  VSP.shortAddress = function (a) {
+    var parts = String(a || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean)
+      .filter(function (x) { return !/^(barcelona|espa(ña|nya)|spain|catalunya|catalonia)$/i.test(x); });
+    var town = "", rest = [];
+    parts.forEach(function (x) { var m = /^\d{5}\s+(.+)$/.exec(x); if (m) town = m[1]; else rest.push(x); });
+    return rest.join(", ") + (town ? " · " + town : "");
+  };
+  /** Minutes by car from Santpedor (straight line × 1.3 at 60 km/h, to 5 min), or null. Pure: tested. */
+  VSP.carMinutes = function (lat, lon) {
+    if (lat == null || lon == null || isNaN(lat) || isNaN(lon)) return null;
+    var R = 6371, toR = Math.PI / 180, a0 = 41.7838, o0 = 1.8361;
+    var dl = (lat - a0) * toR, dn = (lon - o0) * toR;
+    var h = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(a0 * toR) * Math.cos(lat * toR) * Math.sin(dn / 2) * Math.sin(dn / 2);
+    var km = 2 * R * Math.asin(Math.sqrt(h)) * 1.3;
+    return km < 2 ? 0 : Math.max(5, Math.round(km / 5) * 5);
+  };
+  /** The halls of [list] grouped by place: the one with most matches gives the link. Pure: tested. */
+  VSP.groupVenues = function (list) {
+    var by = {}, order = [];
+    list.forEach(function (v) {
+      var b = VSP.venueBase(v.name), k = VSP.venueKey(b.base), g = by[k];
+      if (!g) { g = by[k] = { key: v.key, name: b.base, address: v.address, lat: v.lat, lon: v.lon, n: 0, home: v.home, teams: [], courts: [], best: 0 }; order.push(k); }
+      if (b.court && g.courts.indexOf(b.court) < 0) g.courts.push(b.court);
+      if (v.n > g.best) { g.best = v.n; g.key = v.key; }
+      g.n += v.n; g.home = g.home || v.home;
+      if (!g.address && v.address) g.address = v.address; if (g.lat == null && v.lat != null) { g.lat = v.lat; g.lon = v.lon; }
+      (v.teams || []).forEach(function (t) { if (g.teams.indexOf(t) < 0) g.teams.push(t); });
+    });
+    return order.map(function (k) { by[k].courts.sort(); return by[k]; });
+  };
   VSP.pages.pavellons = { tab: "club", render: function (arg, el, title) {
     title(VSP.t("tips.title"));
-    var list = venues();
+    var list = VSP.groupVenues(venues());
     el.innerHTML = '<section><p class="muted">' + esc(VSP.t("tips.intro")) + "</p>" +
       (list.length ? '<div class="form"><input id="ven-q" type="search" maxlength="60" placeholder="🔎 ' + esc(VSP.t("tips.search")) + '" aria-label="' + esc(VSP.t("tips.search")) + '"></div><div id="ven-l"></div>'
         : '<div class="empty">' + esc(VSP.t("tips.no_halls")) + "</div>") + "</section>";
     function draw() {
       var shown = VSP.searchVenues(list, $("ven-q").value);
       $("ven-l").innerHTML = shown.length ? shown.map(function (v) {
+        var min = v.home ? null : VSP.carMinutes(v.lat, v.lon);
         return '<a class="linkrow" href="#pavello/' + esc(v.key) + '" data-href="#pavello/' + esc(v.key) + '"><span><b>' + (v.home ? "🏠 " : "🏟️ ") + esc(VSP.niceVenue(v.name)) + "</b>" +
-          (v.teams.length && !v.home ? '<span class="meta">🏐 ' + esc(v.teams.map(VSP.niceTeam).join(", ")) + "</span>" : "") +
-          (v.address ? '<span class="meta">' + esc(VSP.niceVenue(v.address)) + "</span>" : "") + '</span><span aria-hidden="true">›</span></a>';
+          (v.address ? '<span class="meta">' + esc(VSP.shortAddress(VSP.niceVenue(v.address))) + (min ? " · 🚗 " + esc(VSP.t("tips.car_min", min)) : "") + "</span>" : "") +
+          (v.courts.length > 1 ? '<span class="meta">' + esc(VSP.t("tips.courts", v.courts.join(", "))) + "</span>" : "") +
+          (v.home ? '<span class="meta">' + esc(VSP.t("tips.home_all")) + "</span>" : v.teams.length ? '<span class="meta">🏐 ' + esc(v.teams.map(VSP.niceTeam).join(", ")) + "</span>" : "") +
+          '</span><span aria-hidden="true">›</span></a>';
       }).join("") : '<div class="empty">' + esc(VSP.t("tips.search_none")) + "</div>";
     }
     if (list.length) { $("ven-q").oninput = draw; draw(); }
@@ -492,10 +556,19 @@
     ["values.s3", ["values.f1", "values.f2", "values.f3", "values.f4", "values.f5"]],
     ["values.s4", ["values.e1", "values.e2", "values.e3", "values.e4"]]
   ];
+  /** WC5: the value of the month (0 = January), the same all month long for everybody. Pure: tested. */
+  VSP.valueOfMonth = function (month, n) { return ((month % n) + n) % n; };
   VSP.pages.valors = { tab: "club", render: function (arg, el, title) {
     title(VSP.t("values.title"));
+    // 🤝 vsp-v116 WC5 (app 02.00.02 C6): six cards with the value of the month, the codes folded
+    var vs = VALUES[0][1], month = VSP.valueOfMonth(new Date().getMonth(), vs.length);
+    function card(k, big) {
+      var txt = VSP.t(k), i = txt.indexOf(":");
+      return '<div class="vcard' + (big ? " big" : "") + '"><b>' + esc(i > 0 ? txt.slice(0, i) : txt) + "</b>" + (i > 0 ? "<span>" + esc(txt.slice(i + 1).trim()) + "</span>" : "") + "</div>";
+    }
     el.innerHTML = "<section><p>" + esc(VSP.t("values.intro")) + "</p></section>" +
-      VALUES.map(function (s) { return "<section><h2>" + esc(VSP.t(s[0])) + "</h2><ul>" + s[1].map(function (x) { return "<li>" + esc(VSP.t(x)) + "</li>"; }).join("") + "</ul></section>"; }).join("") +
+      "<section><h2>⭐ " + esc(VSP.t("values.month")) + "</h2>" + card(vs[month], true) + '<div class="vcards">' + vs.filter(function (k, i) { return i !== month; }).map(function (k) { return card(k); }).join("") + "</div></section>" +
+      VALUES.slice(1).map(function (s) { return '<section><details><summary><b>' + esc(VSP.t(s[0])) + "</b></summary><ul>" + s[1].map(function (x) { return "<li>" + esc(VSP.t(x)) + "</li>"; }).join("") + "</ul></details></section>"; }).join("") +
       '<p class="muted">' + esc(VSP.t("values.note")) + "</p>";
   } };
 
@@ -570,17 +643,94 @@
       String(comment).trim().length > 200 ? VSP.t("ord.err_comment") : null;
     return { lines: clean, error: err };
   };
+  // ---------- 🔎 vsp-v116 WC1/WC2 (app 02.00.02 C1/C2): Club with search, the most used, and the account in one line
+  VSP.fold = function (x) { return String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
+  /** The [n] most used Club rows (hrefs) from the counts, most first; ties keep the page order. Pure: tested. */
+  VSP.mostUsed = function (counts, hrefs, n) {
+    return hrefs.filter(function (h) { return (counts[h] || 0) > 0; })
+      .sort(function (a, b) { return (counts[b] - counts[a]) || (hrefs.indexOf(a) - hrefs.indexOf(b)); }).slice(0, n || 4);
+  };
+  function clubRows() { return [].slice.call(document.querySelectorAll('[data-tab="club"] section:not(#club-find):not(#pend-sec) a.linkrow:not(#acct-short)')); }
+  VSP.renderClubTop = function () {
+    var box = $("club-top"); if (!box) return;
+    var rows = clubRows(), hrefs = rows.map(function (a) { return a.getAttribute("href"); });
+    var top = VSP.mostUsed(VSP.storeJson("club_uses", undefined, {}) || {}, hrefs, 4);
+    box.innerHTML = top.length ? '<div class="chips">' + top.map(function (h) {
+      var a = rows[hrefs.indexOf(h)], b = a.querySelector("b");
+      return '<a class="chip" href="' + esc(h) + '"' + (a.hasAttribute("data-href") ? ' data-href="' + esc(h) + '"' : "") + ">" + esc(b ? b.textContent.replace(/🆕/g, "").trim() : h) + "</a>";
+    }).join("") + "</div>" : "";
+    // WC2: approved in a team: the account in one line, the rest behind it
+    var ap = VSP.member ? VSP.member.approved() : [], st = VSP.memberStatus ? VSP.memberStatus() : {}, roles = VSP.storeJson("mem_roles", undefined, {}) || {};
+    var short = $("acct-short");
+    if (short) {
+      short.hidden = !ap.length;
+      VSP.each(".acct-row", function (a) { a.hidden = ap.length > 0; });
+      if (ap.length) $("acct-line").textContent = "👤 " + ap.map(function (t) {
+        return VSP.teamName(t) + (roles[t] ? " · " + VSP.t(roles[t] === "jugador" ? "cl.role_player" : "cl.role_family") : "") + (st[t] ? " · " + st[t] : "");
+      }).join(" · ");
+    }
+  };
+  function initClubFind() {
+    var q = $("club-q"); if (!q) return;
+    q.addEventListener("input", function () {
+      var w = VSP.fold(q.value).trim(), any = false;
+      clubRows().forEach(function (a) { var on = !w || VSP.fold(a.textContent).indexOf(w) >= 0; a.classList.toggle("q-hide", !on); if (on && w) any = true; });
+      VSP.each('[data-tab="club"] section', function (sec) {
+        if (sec.id === "club-find") return;
+        var rows = sec.querySelectorAll("a.linkrow");
+        sec.classList.toggle("q-hide", !!w && (!rows.length || [].every.call(rows, function (a) { return a.classList.contains("q-hide") || a.hidden; })));
+      });
+      $("club-top").hidden = !!w;
+      $("club-none").hidden = !w || any;
+    });
+    document.querySelector('[data-tab="club"]').addEventListener("click", function (ev) {
+      var a = ev.target.closest && ev.target.closest("a.linkrow"); if (!a || a.id === "acct-short") return;
+      var h = a.getAttribute("href"), c = VSP.storeJson("club_uses", undefined, {}) || {};
+      c[h] = (c[h] || 0) + 1; VSP.storeJson("club_uses", c);
+    });
+    VSP.renderClubTop();
+    VSP.on("member", VSP.renderClubTop);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initClubFind); else initClubFind();
+
   /** 📌 vsp-v73 «Pendent per a tu» (as the app 01.62.03): the board's reply to a comment, open kit orders. */
   VSP.renderPending = function () {
     var el = $("pending"); if (!el) return;
     var rows = [];
     if (VSP.store("fb_unread") === "1") rows.push({ e: "💬", t: VSP.t("cl.pending_reply"), h: "#comentaris" });
     campaigns().forEach(function (c) { rows.push({ e: "👕", t: VSP.t("cl.pending_order", c.title), h: "#comanda/" + c.id }); });
+    // 🗳️ vsp-v116 WI4 (app 02.00.04 EN1): open polls this browser has not voted yet
+    if (pollsToVote.length) rows.push({ e: "🗳️", t: VSP.tn("cl.pending_polls", pollsToVote.length) + " · " + VSP.t("cl.pending_closes", VSP.fmtDate(pollsToVote[0].slice(0, 10))), h: "enquestes/", page: true });
     $("pend-sec").hidden = !rows.length;
-    el.innerHTML = rows.map(function (r) {
-      return '<a class="linkrow" href="' + esc(r.h) + '" data-href="' + esc(r.h) + '"><span><b>' + r.e + " " + esc(r.t) + '</b></span><span aria-hidden="true">›</span></a>';
-    }).join("");
+    el.innerHTML = rows.map(row).join("");
+    // WI4: the same on Inici, only when there is something
+    if ($("ipending")) { $("ipend-sec").hidden = !rows.length; $("ipending").innerHTML = rows.map(row).join(""); }
+    function row(r) {
+      return '<a class="linkrow" href="' + esc(r.h) + '"' + (r.page ? "" : ' data-href="' + esc(r.h) + '"') + '><span><b>' + r.e + " " + esc(r.t) + '</b></span><span aria-hidden="true">›</span></a>';
+    }
   };
+  /** WI4: closing times (ISO) of the open polls (club + approved teams) without this browser's vote, soonest first. */
+  var pollsToVote = [];
+  VSP.openPollsToVote = function (polls, votedIds, nowMs) {
+    return polls.filter(function (p) { var t = Date.parse(p.tanca || ""); return !isNaN(t) && t > nowMs && Array.isArray(p.opcions) && p.opcions.length >= 2 && votedIds.indexOf(p.base) < 0; })
+      .map(function (p) { return p.tanca; }).sort();
+  };
+  function loadPolls() {
+    if (!VSP.fs || !VSP.token) return;
+    VSP.token().then(function () {
+      var uid = VSP.uid(), approved = (VSP.storeJson("mem_approved", undefined, []) || []).map(Number).filter(function (t) { return VSP.team(t); });
+      var lists = [VSP.fs.list("enquestes").then(function (l) { return l.map(function (p) { p.base = "enquestes/" + p.id; return p; }); })]
+        .concat(approved.map(function (t) {
+          return VSP.fs.list("equips/" + t + "/enquestes").then(function (l) { return l.map(function (p) { p.base = "equips/" + t + "/enquestes/" + p.id; return p; }); }, function () { return []; });
+        }));
+      return Promise.all(lists).then(function (rs) {
+        var open = [].concat.apply([], rs).filter(function (p) { var t = Date.parse(p.tanca || ""); return !isNaN(t) && t > Date.now(); });
+        return Promise.all(open.map(function (p) { return VSP.fs.get(p.base + "/vots/" + uid).then(function (v) { return v ? p.base : null; }, function () { return p.base; }); }))
+          .then(function (voted) { pollsToVote = VSP.openPollsToVote(open, voted.filter(Boolean), Date.now()); VSP.renderPending(); });
+      });
+    }).catch(function () {});
+  }
+  setTimeout(loadPolls, 1500);
   setInterval(function () { if (!document.hidden) VSP.renderPending(); }, 30000);
   VSP.renderOrders = function () {
     var list = campaigns();

@@ -24,6 +24,40 @@
       return (t.grups || []).filter(function (g) { return g.id !== m.grup && k(g.nom) === r; })[0] || null;
     },
     played: function (m) { return typeof m.sets_club === "number" && typeof m.sets_rival === "number"; },
+    /** 🏆 vsp-v116 WG2 (app TournamentLive.nowAndNext): [playing, next] at [hhmm] of [today]; after the last slot «now»
+     * lasts until horaFi (or 2 h). Pure: tested. */
+    nowAndNext: function (t, today, hhmm) {
+      if (!t.data || today < t.data || today > T.lastDay(t)) return [[], []];
+      var todays = (t.partits || []).filter(function (m) { return (m.data || t.data) === today && m.hora; });
+      var slots = todays.map(function (m) { return m.hora; }).filter(function (h, i, l) { return l.indexOf(h) === i; }).sort();
+      var cur = slots.filter(function (h) { return h <= hhmm; }).pop() || null, next = slots.filter(function (h) { return h > hhmm; })[0] || null;
+      var plus2 = function (h) { var n = Number(h.slice(0, 2)) + 2; return (n > 23 ? "23:59" : (n < 10 ? "0" : "") + n + h.slice(2)); };
+      var end = t.horaFi || (cur ? plus2(cur) : null);
+      var playing = cur && (next || !end || hhmm < end) ? todays.filter(function (m) { return m.hora === cur; }) : [];
+      return [playing, todays.filter(function (m) { return m.hora === next; })];
+    },
+    /** WG2 (app TournamentLive.standings): our mini teams by wins, then set difference; a match between two of ours counts
+     * for both. Rows {g, played, won, f, a}. Pure: tested. */
+    standings: function (t) {
+      var acc = {};
+      function add(g, f, a) { var r = acc[g] || (acc[g] = { g: g, played: 0, won: 0, f: 0, a: 0 }); r.played++; if (f > a) r.won++; r.f += f; r.a += a; }
+      (t.partits || []).filter(T.played).forEach(function (m) {
+        if (T.group(t, m.grup)) add(m.grup, m.sets_club, m.sets_rival);
+        var rg = T.rivalGroup(t, m); if (rg) add(rg.id, m.sets_rival, m.sets_club);
+      });
+      return Object.keys(acc).map(function (k) { return acc[k]; }).sort(function (x, y) {
+        return y.won - x.won || (y.f - y.a) - (x.f - x.a) || String(x.g).localeCompare(String(y.g));
+      });
+    },
+    /** WG2 (app TournamentLive.albumOf): an album of its days (up to 3 days after) and teams. Pure: tested. */
+    albumOf: function (t, albums) {
+      var until = VSP.addDays(T.lastDay(t), 3), teams = (t.equips || []).map(Number);
+      return (albums || []).filter(function (a) {
+        return (a.photos || []).length && a.date && a.date >= t.data && a.date <= until &&
+          (!teams.length || !(a.teams || []).length || a.teams.some(function (x) { return teams.indexOf(Number(x)) >= 0; }) ||
+            String(a.title || "").toLowerCase().indexOf(String(t.nom || "").toLowerCase()) >= 0);
+      })[0] || null;
+    },
     /** Matches by day, time and court. Pure. */
     sorted: function (t) {
       return (t.partits || []).slice().sort(function (a, b) {
@@ -231,6 +265,32 @@
         function (e) { err = e && e.full ? VSP.t("tor.sign_full") : VSP.errText(e); draw(); });
     }
     var q = [t.lloc, t.adreca].filter(function (x) { return x; }).join(", "), maps = q ? VSP.directionsUrl(q) : null;
+    function hhmm() { var d = new Date(); return (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes(); }
+    // 🟢 the day of the tournament: what is being played now and next (refreshed every minute while the page is open)
+    function liveHtml() {
+      var nn = T.nowAndNext(t, VSP.today(), hhmm());
+      if (!nn[0].length && !nn[1].length) return "";
+      var one = function (m) { return matchRow(t, m); };
+      return '<section class="tlive"><h2>🟢 ' + esc(VSP.t("tor.now")) + "</h2>" + (nn[0].length ? nn[0].map(one).join("") : '<p class="meta">' + esc(VSP.t("tor.now_none")) + "</p>") +
+        (nn[1].length ? '<p class="meta"><b>' + esc(VSP.t("tor.next_at", nn[1][0].hora)) + "</b></p>" + nn[1].map(one).join("") : "") + "</section>";
+    }
+    function standingsHtml() {
+      var rows = T.standings(t);
+      if (!rows.length) return "";
+      return "<section><h2>📊 " + esc(VSP.t("tor.standings")) + "</h2>" + rows.map(function (r, i) {
+        var g = T.group(t, r.g) || { nom: r.g };
+        return '<div class="row between tstand"><span><b>' + (i + 1) + ".</b> " + T.dot(g.color) + esc(g.nom) + '</span><span class="meta">' +
+          esc(VSP.t("tor.standing_row", r.won, r.played - r.won, r.f, r.a)) + "</span></div>";
+      }).join("") + "</section>";
+    }
+    // 📸 after it: its album, or a word on the photos to come
+    function afterHtml() {
+      if (VSP.today() <= T.lastDay(t)) return "";
+      var al = VSP.allAlbums ? T.albumOf(t, VSP.allAlbums()) : null;
+      return "<section><h2>📸 " + esc(VSP.t("tor.after")) + "</h2>" + (al ? '<a class="btn primary small" href="#album/' + esc(al.id) + '" data-href="#album/' + esc(al.id) + '">' + esc(VSP.t("tor.album", al.title)) + "</a>" :
+        '<p class="meta">' + esc(VSP.t("tor.album_soon")) + "</p>") + "</section>";
+    }
+    var tick = setInterval(function () { if (!document.body.contains(el) || !/^#torneig\//.test(location.hash)) { clearInterval(tick); return; } if (T.nowAndNext(t, VSP.today(), hhmm())[0].length || T.nowAndNext(t, VSP.today(), hhmm())[1].length) draw(); }, 60000);
     function draw() {
       var ms = T.sorted(t).filter(function (m) { return !only || m.grup === only || (T.rivalGroup(t, m) || {}).id === only; });
       el.innerHTML = (t.foto ? '<div class="tphoto" id="tor-photo"></div>' : "") + '<section><div class="meta">' + esc(T.whenWhere(t)) + "</div>" +
@@ -241,7 +301,7 @@
         '<div class="row">' + (maps ? '<a class="btn ghost small" href="' + esc(maps) + '" target="_blank" rel="noopener">' + esc(VSP.t("common.directions")) + "</a>" : "") +
         (/^https:\/\//.test(t.enllac || "") ? '<a class="btn ghost small" href="' + esc(t.enllac) + '" target="_blank" rel="noopener">' + esc(VSP.t("tor.link")) + "</a>" : "") +
         '<button class="btn ghost small" type="button" id="tor-share">' + esc(VSP.t("tor.share")) + "</button></div></section>" +
-        signupHtml() +
+        signupHtml() + liveHtml() + afterHtml() +
         ((t.grups || []).length ? "<section><h2>" + esc(VSP.t("tor.groups")) + "</h2>" + t.grups.map(function (g) {
           return '<button type="button" class="tgroup' + (only === g.id ? " on" : "") + '" data-g="' + esc(g.id) + '" aria-pressed="' + (only === g.id) + '">' +
             T.dot(g.color) + "<b>" + esc(g.nom) + '</b> <span class="meta">' + esc(VSP.teamName(Number(g.equip))) + "</span>" +
@@ -252,7 +312,8 @@
           return '<div class="tgroup"><b>🆕 ' + esc(p[0]) + "</b>" + chips(p[1]) + "</div>";
         }).join("") + "</section>" : "") +
         "<section><h2>" + esc(VSP.t("tor.matches")) + (only ? ' <button class="linkbtn" type="button" id="tor-all">' + esc(VSP.t("tor.all")) + "</button>" : "") + "</h2>" +
-        (ms.length ? ms.map(function (m) { return matchRow(t, m); }).join("") : '<div class="empty">' + esc(VSP.t("tor.no_matches")) + "</div>") + "</section>";
+        (ms.length ? ms.map(function (m) { return matchRow(t, m); }).join("") : '<div class="empty">' + esc(VSP.t("tor.no_matches")) + "</div>") + "</section>" +
+        standingsHtml();
       VSP.each("[data-g]", function (b) { b.onclick = function () { var g = b.getAttribute("data-g"); only = only === g ? null : g; draw(); }; }, el);
       if (el.querySelector("#tor-all")) el.querySelector("#tor-all").onclick = function () { only = null; draw(); };
       // 📷 its photo or poster (fotos/{id}, as the gallery), loaded once

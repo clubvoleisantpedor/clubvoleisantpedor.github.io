@@ -28,13 +28,24 @@
       for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
       return a;
     },
+    /** 🔎 vsp-v116 WP2 (app 02.00.04 EN2): the documents of category [cat] (null = all) with every word of [q] (no accents). Pure: tested. */
+    filter: function (list, cat, q) {
+      var f = function (x) { return String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
+      var w = f(q).split(/\s+/).filter(Boolean);
+      return list.filter(function (d) {
+        var c = D.CATS.indexOf(d.categoria) >= 0 ? d.categoria : "altres", txt = f(d.titol + " " + (d.descripcio || ""));
+        return (!cat || c === cat) && w.every(function (x) { return txt.indexOf(x) >= 0; });
+      });
+    },
+    /** 🆕 published in the last 30 days. Pure: tested. */
+    isNew: function (d, nowMs) { var t = Date.parse(d.creat || ""); return !isNaN(t) && nowMs - t < 30 * 86400000; },
     fileName: function (nom, titol) {
       var n = String(nom || titol || "document").replace(/[\\/:*?"<>|]+/g, "_").trim() || "document";
       return /\.pdf$/i.test(n) ? n : n + ".pdf";
     }
   };
 
-  var docs = [], urls = {};
+  var docs = [], urls = {}, cat = null, q = "";
 
   function sizeText(n) {
     n = Number(n) || 0; if (!n) return "";
@@ -46,7 +57,7 @@
     var btn = link ? '<a class="btn ghost small" href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(VSP.t("docs.open_link")) + "</a>"
       : d.fitxer ? '<button class="btn ghost small" type="button" data-doc="' + esc(d.id) + '">' + esc(VSP.t("docs.open_pdf")) + "</button>" +
         '<span class="meta" id="dm-' + esc(d.id) + '"></span>' : "";
-    return '<div class="item doc-item"><b>' + (link ? "🔗 " : "📄 ") + esc(d.titol || "") + "</b>" +
+    return '<div class="item doc-item"><b>' + (link ? "🔗 " : "📄 ") + esc(d.titol || "") + (D.isNew(d, Date.now()) ? ' <span class="tag">🆕</span>' : "") + "</b>" +
       (d.descripcio ? '<div class="doc-desc">' + VSP.waFormat(esc(d.descripcio)) + "</div>" : "") +
       '<div class="meta">' + esc([when, d.fitxer ? sizeText(d.mida) : ""].filter(Boolean).join(" · ")) + "</div>" +
       (btn ? '<div class="row">' + btn + "</div>" : "") + "</div>";
@@ -55,9 +66,24 @@
   function draw() {
     var box = VSP.$("docs");
     if (!docs.length) { box.innerHTML = '<section><p class="empty">' + esc(VSP.t("docs.none")) + "</p></section>"; return; }
-    box.innerHTML = D.group(docs).map(function (g) {
+    var cats = D.group(docs).map(function (g) { return g.cat; });
+    var bar = VSP.$("docs-bar");
+    if (!bar) {
+      bar = document.createElement("section"); bar.id = "docs-bar";
+      bar.innerHTML = '<input type="search" id="docs-q" autocomplete="off" placeholder="🔎 ' + esc(VSP.t("docs.search")) + '" aria-label="' + esc(VSP.t("docs.search")) + '"><div class="chips" id="docs-cats" role="group"></div>';
+      box.parentNode.insertBefore(bar, box);
+      VSP.$("docs-q").addEventListener("input", function () { q = this.value; draw(); });
+      VSP.$("docs-cats").addEventListener("click", function (ev) { var b = ev.target.closest("[data-cat]"); if (!b) return; cat = b.getAttribute("data-cat") || null; draw(); });
+    }
+    bar.hidden = docs.length < 4;
+    VSP.$("docs-cats").innerHTML = cats.length > 1 ? [null].concat(cats).map(function (c) {
+      var on = cat === c;
+      return '<button type="button" class="chip' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-cat="' + (c || "") + '">' + esc(c ? VSP.t("docs.cat_" + c) : VSP.t("docs.all")) + "</button>";
+    }).join("") : "";
+    var shown = D.filter(docs, cat, q);
+    box.innerHTML = shown.length ? D.group(shown).map(function (g) {
       return "<section><h2>" + esc(VSP.t("docs.cat_" + g.cat)) + "</h2>" + g.docs.map(itemHtml).join("") + "</section>";
-    }).join("");
+    }).join("") : '<section><p class="empty">' + esc(VSP.t("docs.search_none")) + "</p></section>";
   }
 
   function load() {

@@ -114,8 +114,10 @@
     title(VSP.t("lf.title"));
     var all = null, ids = [], uid = null, filter = null, busy = false, error = "", info = "", deleting = null, big = null;
     var form = null;   // open publish form: {tipus, thumb, reading}
+    var claimed = VSP.storeJson("lf_claimed", undefined, []) || [];
     el.innerHTML = '<section><p>' + esc(VSP.t("lf.intro")) + '</p><p class="meta">' + esc(VSP.t("lf.contact_hint")) + "</p>" +
-      '<div class="row"><button class="btn primary" type="button" id="lf-new">' + esc(VSP.t("lf.publish")) + "</button></div>" +
+      // 😟🙌 vsp-v116 WC6 (app 02.00.03 O1): first what happened, so a found thing is not posted as lost
+      '<div class="row lf-two" id="lf-new"><button class="btn primary" type="button" data-lfnew="perdut">' + esc(VSP.t("lf.i_lost")) + '</button><button class="btn primary" type="button" data-lfnew="trobat">' + esc(VSP.t("lf.i_found")) + "</button></div>" +
       '<div id="lf-form"></div>' +
       '<div class="chips" role="group" id="lf-chips"></div>' +
       '<div class="ok" id="lf-info" role="status"></div><div class="err" id="lf-err" role="alert"></div>' +
@@ -147,6 +149,10 @@
             '</button><button type="button" class="btn ghost small" data-lfdel-no="1">' + esc(VSP.t("common.cancel")) + "</button></div>";
         } else {
           if (L.canResolve(it, uid)) acts += '<button type="button" class="btn ghost small" data-lfres="' + esc(it.id) + '"' + (busy ? " disabled" : "") + ">" + esc(VSP.t("lf.mark_resolved")) + "</button>";
+          // 🙋 O2 «És meu!» on something found by somebody else (perduts/{id}/meu/{uid}; only the finder sees it)
+          if (it.tipus === L.FOUND && !resolved && uid && it.owner !== uid) acts += claimed.indexOf(it.id) >= 0
+            ? '<span class="meta">✓ ' + esc(VSP.t("lf.claimed")) + "</span>"
+            : '<button type="button" class="btn small" data-lfmine="' + esc(it.id) + '"' + (busy ? " disabled" : "") + ">🙋 " + esc(VSP.t("lf.its_mine")) + "</button>";
           if (L.canDelete(it, uid)) acts += '<button type="button" class="btn ghost small" data-lfdel="' + esc(it.id) + '"' + (busy ? " disabled" : "") + ">" + esc(VSP.t("common.delete")) + "</button>";
           if (acts) acts = '<div class="row">' + acts + "</div>";
         }
@@ -163,6 +169,16 @@
         b.onclick = function () { var id = b.getAttribute("data-lfres"); act(function () { return VSP.fs.update(L.COLLECTION + "/" + id, L.resolveDoc(Date.now())); }); };
       }, box);
       VSP.each("[data-lfdel]", function (b) { b.onclick = function () { deleting = b.getAttribute("data-lfdel"); list(); }; }, box);
+      VSP.each("[data-lfmine]", function (b) {
+        b.onclick = function () {
+          var id = b.getAttribute("data-lfmine");
+          act(function () {
+            return VSP.fs.set(L.COLLECTION + "/" + id + "/meu/" + uid, { creat: new Date().toISOString() }).then(function () {
+              claimed.push(id); VSP.storeJson("lf_claimed", claimed.slice(-30)); info = VSP.t("lf.claim_sent");
+            }, function (e) { throw e && e.status === 403 ? Object.assign(new Error("403"), { msg: VSP.t("lf.claim_later") }) : e; });
+          });
+        };
+      }, box);
       VSP.each("[data-lfdel-no]", function (b) { b.onclick = function () { deleting = null; list(); }; }, box);
       VSP.each("[data-lfdel-ok]", function (b) {
         b.onclick = function () { var id = b.getAttribute("data-lfdel-ok"); deleting = null; act(function () { return VSP.fs.del(L.COLLECTION + "/" + id); }); };
@@ -182,7 +198,7 @@
     function act(fn) {
       if (busy) return;
       busy = true; error = info = ""; list();
-      fn().then(load, function (e) { busy = false; error = VSP.errText(e); list(); });
+      fn().then(load, function (e) { busy = false; error = (e && e.msg) || VSP.errText(e); list(); });
     }
 
     // ---- publish form
@@ -191,7 +207,7 @@
       $("lf-new").hidden = !!form;
       if (!form) { box.innerHTML = ""; return; }
       var now = new Date(), today = L.isoDay(now), min = L.isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - L.KEEP_DAYS));
-      box.innerHTML = '<form class="form card soft" id="lf-f" novalidate><h3 class="sub">' + esc(VSP.t("lf.new_title")) + "</h3>" +
+      box.innerHTML = '<form class="form card soft" id="lf-f" novalidate><h3 class="sub">' + esc(VSP.t(form.tipus === L.FOUND ? "lf.i_found" : "lf.i_lost")) + "</h3>" +
         "<fieldset><legend>" + esc(VSP.t("lf.type")) + "</legend>" +
         '<label class="check"><input type="radio" name="lf-type" value="perdut"' + (form.tipus === L.LOST ? " checked" : "") + "> <span>" + esc(VSP.t("lf.type_lost")) + "</span></label>" +
         '<label class="check"><input type="radio" name="lf-type" value="trobat"' + (form.tipus === L.FOUND ? " checked" : "") + "> <span>" + esc(VSP.t("lf.type_found")) + "</span></label></fieldset>" +
@@ -255,7 +271,9 @@
         });
       };
     }
-    $("lf-new").onclick = function () { form = { tipus: L.LOST, thumb: null }; info = ""; msgs(); drawForm(); if ($("lf-title")) $("lf-title").focus(); };
+    VSP.each("[data-lfnew]", function (b) {
+      b.onclick = function () { form = { tipus: b.getAttribute("data-lfnew"), thumb: null }; info = ""; msgs(); drawForm(); if ($("lf-title")) $("lf-title").focus(); };
+    }, el);
     chips();
     load();
   } };

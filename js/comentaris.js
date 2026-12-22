@@ -35,7 +35,15 @@
     },
     COLLECTION: "comentaris", MIN_TEXT: 3, MAX_TEXT: 1500, MAX_NAME: 60, MAX_SLOTS: 5, KEEP_DAYS: 180,
     MAX_IMAGE: 380000, CHECK_MS: 6 * 3600000,
-    FIELDS: ["text", "nom", "foto", "v", "pl", "creat", "resposta", "respostaNom", "respostaQuan"],
+    FIELDS: ["text", "nom", "foto", "v", "pl", "creat", "resposta", "respostaNom", "respostaQuan", "estat", "estatV"],
+    // 🏷️ vsp-v116 WC7 (app 02.00.03 Q1): what it is, as the first character of the text (no new field)
+    KINDS: ["🐞", "💡", "❓"],
+    kindOf: function (text) { var t = String(text || "").replace(/^\s+/, ""); return L.KINDS.filter(function (k) { return t.indexOf(k) === 0; })[0] || null; },
+    withKind: function (kind, text) { return !kind || L.kindOf(text) ? String(text || "").trim() : kind + " " + String(text || "").trim(); },
+    /** 📌 Q2: «📥 Rebut», «🔧 Ho mirem», «✅ Fet a la 02.00.05» (or nothing). */
+    stateText: function (c) {
+      return c.estat === "fet" ? (c.estatV ? VSP.t("fb.st_done_in", c.estatV) : VSP.t("fb.st_done")) : c.estat === "mirem" ? VSP.t("fb.st_looking") : c.estat === "rebut" ? VSP.t("fb.st_received") : "";
+    },
     slotPath: function (uid, n) { return L.COLLECTION + "/" + uid + "_" + n; },
     slotPaths: function (uid) { var o = []; for (var n = 0; n < L.MAX_SLOTS; n++) o.push(L.slotPath(uid, n)); return o; },
     /** null when fine, else the i18n key of the error (FeedbackLogic.validate). */
@@ -145,21 +153,24 @@
     if (!list.length) return '<div class="empty">' + esc(VSP.t("fb.mine_none")) + "</div>";
     return list.map(function (c) {
       var rep = String(c.resposta || "").trim();
-      return '<div class="card"><div class="meta">' + esc(VSP.shortDate(c.creat) + (c.foto ? " · 📷" : "")) + "</div>" +
+      var st = L.stateText(c);
+      return '<div class="card"><div class="meta">' + esc(VSP.shortDate(c.creat) + (c.foto ? " · 📷" : "")) + (st ? ' · <span class="fb-st fb-' + esc(c.estat) + '">' + esc(st) + "</span>" : "") + "</div>" +
         '<p style="white-space:pre-wrap">' + esc(c.text || "") + "</p>" +
         (rep ? '<div class="card soft"><b>💬 ' + esc(VSP.t("fb.reply_from", c.respostaNom || VSP.t("fb.board"))) + "</b>" +
             (c.respostaQuan ? ' <span class="meta">' + esc(VSP.shortDate(c.respostaQuan)) + "</span>" : "") +
             '<p style="white-space:pre-wrap">' + esc(rep) + "</p></div>"
-          : '<div class="meta">' + esc(VSP.t("fb.waiting")) + "</div>") + "</div>";
+          : st ? "" : '<div class="meta">' + esc(VSP.t("fb.waiting")) + "</div>") + "</div>";
     }).join("");
   }
 
   VSP.pages.comentaris = { tab: "club", render: function (arg, el, title) {
     title(VSP.t("fb.title"));
-    var img = null, busy = false;
+    var img = null, busy = false, kind = null;
+    var KL = { "🐞": "fb.kind_bug", "💡": "fb.kind_idea", "❓": "fb.kind_question" }, KH = { "🐞": "fb.hint_bug", "💡": "fb.hint_idea", "❓": "fb.hint_question" };
     el.innerHTML = "<section><p>" + esc(VSP.t("fb.intro")) + "</p>" +
       '<form class="form" id="fb-f" novalidate>' +
-      "<label>" + esc(VSP.t("fb.hint")) + '<textarea id="fb-text" rows="5" maxlength="' + L.MAX_TEXT + '"></textarea></label>' +
+      '<div class="chips" role="group" id="fb-kinds">' + L.KINDS.map(function (k) { return '<button type="button" class="chip" aria-pressed="false" data-kind="' + k + '">' + k + " " + esc(VSP.t(KL[k])) + "</button>"; }).join("") + "</div>" +
+      '<label><span id="fb-hint">' + esc(VSP.t("fb.hint")) + '</span><textarea id="fb-text" rows="5" maxlength="' + L.MAX_TEXT + '"></textarea></label>' +
       "<label>" + esc(VSP.t("fb.name")) + '<input id="fb-name" maxlength="' + L.MAX_NAME + '" value="' + esc(L.defaultName()) + '"></label>' +
       '<label class="check"><input type="checkbox" id="fb-anon"> ' + esc(VSP.t("fb.anon")) + "</label>" +
       '<label class="btn ghost filebtn">' + esc(VSP.t("fb.add_shot")) + '<input type="file" id="fb-file" accept="image/*"></label>' +
@@ -182,6 +193,13 @@
         markSeen(l);
       }, function () { if ($("fb-mine")) $("fb-mine").innerHTML = '<div class="empty">' + esc(VSP.t("common.no_conn")) + "</div>"; });
     }
+    VSP.each("[data-kind]", function (b) {
+      b.onclick = function () {
+        kind = kind === b.getAttribute("data-kind") ? null : b.getAttribute("data-kind");
+        VSP.each("[data-kind]", function (o) { var on = o.getAttribute("data-kind") === kind; o.classList.toggle("on", on); o.setAttribute("aria-pressed", String(on)); }, el);
+        $("fb-hint").textContent = VSP.t(kind ? KH[kind] : "fb.hint");
+      };
+    }, el);
     $("fb-file").onchange = function () {
       var f = this.files && this.files[0]; this.value = "";
       if (!f) return;
@@ -199,7 +217,7 @@
       $("fb-err").textContent = ""; busy = true;
       var btn = $("fb-send"); btn.disabled = true; btn.textContent = VSP.t("try.sending");
       if (!anon) VSP.store("fb_name", nom.trim().slice(0, L.MAX_NAME));
-      var data = L.doc(text, nom, img, VSP.WEB_VERSION, navigator.userAgent, Date.now());
+      var data = L.doc(L.withKind(kind, text), nom, img, VSP.WEB_VERSION, navigator.userAgent, Date.now());
       VSP.token().then(function () { return L.send(VSP.fs.set, VSP.uid(), data); }).then(function () {
         VSP.store("fb_sent", "1");
         $("fb-text").value = ""; img = null; showShot();

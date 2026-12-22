@@ -58,6 +58,15 @@
         creat: new Date().toISOString(), estat: "nova"
       } };
     },
+    /** 📝 vsp-v116 WP3: the step (1-4) of each field, as the form's four steps. */
+    STEP_OF: { "r-nom": 1, "r-cognoms": 1, "r-naix": 1, "r-equip": 1, "r-talla": 1, "r-salut": 2, "r-tutor": 3, "r-tel": 3, "r-email": 3, "r-com": 4, "r-dades": 4 },
+    /** The first error of steps up to [step] (null = it can go on). Pure: tested. */
+    stepError: function (v, temporada, today, step) {
+      var r = R.validate(v, temporada, today);
+      return r.err && (R.STEP_OF[r.el] || 4) <= step ? r : null;
+    },
+    /** What is kept for next season: never health, comments or permissions. Pure: tested. */
+    toKeep: function (d) { return { nom: d.nom, cognoms: d.cognoms, naixement: d.naixement, equip: d.equip, talla: d.talla, tutor: d.tutor, telefon: d.telefon, email: d.email }; },
     /** Writes [data] in the first free slot; all taken -> error with .full. */
     send: function (set, uid, data) {
       function attempt(n) {
@@ -87,6 +96,44 @@
       if (qe && VSP.TEAMS.some(function (t) { return t.name === qe; })) sel.value = qe;
     } catch (e) {}
 
+    // ---- 📝 WP3 the four steps
+    var step = 1, NAMES = ["reg.step_player", "reg.step_health", "reg.step_contact", "reg.step_ok"];
+    function values() {
+      return { nom: $("r-nom").value, cognoms: $("r-cognoms").value, naixement: $("r-naix").value, equip: $("r-equip").value,
+        tutor: $("r-tutor").value, telefon: $("r-tel").value, email: $("r-email").value, talla: $("r-talla").value,
+        salut: $("r-salut").value, comentari: $("r-com").value, imatge: $("r-imatge").checked, dades: $("r-dades").checked };
+    }
+    function goStep(n) {
+      step = n;
+      VSP.each(".rstep", function (d) { d.hidden = Number(d.getAttribute("data-step")) !== n; }, f);
+      VSP.each("#r-bar i", function (b, i) { b.classList.toggle("on", i < n); }, f);
+      $("r-stepname").textContent = VSP.t("reg.step_n", n, VSP.t(NAMES[n - 1]));
+      $("r-back").hidden = n === 1; $("r-next").hidden = n === 4; $("r-send").hidden = n !== 4;
+      $("r-kept").hidden = n !== 1;
+    }
+    $("r-next").addEventListener("click", function () {
+      var e = R.stepError(values(), cfg && cfg.temporada, VSP.today(), step);
+      if (e) { $("r-err").textContent = VSP.t(e.err); if ($(e.el)) $(e.el).focus(); return; }
+      $("r-err").textContent = ""; goStep(step + 1); window.scrollTo(0, 0);
+    });
+    $("r-back").addEventListener("click", function () { $("r-err").textContent = ""; goStep(step - 1); });
+    function drawKept() {
+      var kept = VSP.storeJson("reg_kept", undefined, []) || [];
+      $("r-kept").innerHTML = kept.map(function (k, i) {
+        return '<button type="button" class="btn ghost small" data-kept="' + i + '">📋 ' + VSP.esc(VSP.t("reg.fill_last", k.nom)) + "</button>";
+      }).join(" ");
+      VSP.each("[data-kept]", function (b) {
+        b.onclick = function () {
+          var k = kept[Number(b.getAttribute("data-kept"))]; if (!k) return;
+          $("r-nom").value = k.nom || ""; $("r-cognoms").value = k.cognoms || ""; $("r-naix").value = k.naixement || "";
+          if ([].some.call(sel.options, function (o) { return o.value === k.equip; })) sel.value = k.equip;
+          if (SIZES.indexOf(k.talla) >= 0) ts.value = k.talla;
+          $("r-tutor").value = k.tutor || ""; $("r-tel").value = k.telefon || ""; $("r-email").value = k.email || "";
+          minor(); VSP.toast(VSP.t("reg.filled"));
+        };
+      }, f);
+    }
+    drawKept(); goStep(1);
     function minor() {
       var a = R.age($("r-naix").value, VSP.today());
       var m = a !== null && a < 18;
@@ -115,19 +162,15 @@
     });
 
     $("reg-again").addEventListener("click", function () {
-      f.reset(); minor(); $("r-err").textContent = "";
+      f.reset(); minor(); $("r-err").textContent = ""; goStep(1); drawKept();
       show("form"); window.scrollTo(0, 0); shownAt = Date.now();
     });
     f.addEventListener("submit", function (ev) {
       ev.preventDefault();
       if (busy || !cfg) return;
       var err = $("r-err");
-      var r = R.validate({
-        nom: $("r-nom").value, cognoms: $("r-cognoms").value, naixement: $("r-naix").value, equip: $("r-equip").value,
-        tutor: $("r-tutor").value, telefon: $("r-tel").value, email: $("r-email").value, talla: $("r-talla").value,
-        salut: $("r-salut").value, comentari: $("r-com").value, imatge: $("r-imatge").checked, dades: $("r-dades").checked
-      }, cfg.temporada, VSP.today());
-      if (r.err) { err.textContent = VSP.t(r.err); if (r.el && $(r.el)) $(r.el).focus(); return; }
+      var r = R.validate(values(), cfg.temporada, VSP.today());
+      if (r.err) { err.textContent = VSP.t(r.err); goStep(R.STEP_OF[r.el] || 4); if (r.el && $(r.el)) $(r.el).focus(); return; }
       if ($("r-web").value) { err.textContent = ""; show("done"); return; }   // a bot: pretend it was sent
       if (Date.now() - shownAt < R.MIN_FILL_MS) { err.textContent = VSP.t("try.err_fast"); return; }
       err.textContent = ""; busy = true;
@@ -135,6 +178,8 @@
       r.data.caduca = VSP.ts(R.caduca(Date.now()));
       VSP.token().then(function () { return R.send(VSP.fs.set, VSP.uid(), r.data); }).then(function () {
         $("reg-done-name").textContent = r.data.nom + " " + r.data.cognoms;
+        var kept = (VSP.storeJson("reg_kept", undefined, []) || []).filter(function (k) { return !(k.nom === r.data.nom && k.cognoms === r.data.cognoms); });
+        VSP.storeJson("reg_kept", [R.toKeep(r.data)].concat(kept).slice(0, 4));
         show("done"); window.scrollTo(0, 0);
       }, function (e) {
         err.textContent = e && e.full ? VSP.t("reg.err_four", R.CLUB_PHONE, R.CLUB_EMAIL) : VSP.errText(e);

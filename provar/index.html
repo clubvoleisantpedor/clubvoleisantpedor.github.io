@@ -42,11 +42,20 @@
   <section id="try-sec">
     <p data-i18n-html="try.intro">Vols provar el vòlei? Omple això i algú de la junta et trucarà o t’escriurà per quedar per a un <b>entrenament de prova gratuït</b>.</p>
     <form class="form" id="try-f" novalidate>
+      <!-- 🏐 vsp-v116 WP4 (app 02.00.03 V1–V3): three steps, the year by ages and the team it would train with -->
+      <div class="rbar" id="t-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+      <p class="meta" id="t-stepname" aria-live="polite"></p>
+      <div class="rstep" data-step="1">
       <label for="t-nom" data-i18n="try.name">Nom de qui vol provar-ho</label>
       <input id="t-nom" maxlength="60" autocomplete="name" required>
 
       <label for="t-any" data-i18n="try.year">Any de naixement</label>
-      <select id="t-any" required><option value="" data-i18n="try.year_choose">Tria l’any</option></select>
+      <div class="chips" id="t-ages" role="group"></div>
+      <div class="chips" id="t-years" role="group"></div>
+      <select id="t-any" required hidden><option value="" data-i18n="try.year_choose">Tria l’any</option></select>
+      <div id="t-team"></div>
+      </div>
+      <div class="rstep" data-step="2" hidden>
 
       <fieldset>
         <legend data-i18n="try.who">Qui omple el formulari?</legend>
@@ -62,6 +71,8 @@
       <label for="t-email" data-i18n="try.email">Correu electrònic</label>
       <input id="t-email" type="email" maxlength="80" autocomplete="email">
       <p class="muted" data-i18n="try.one_of">Posa com a mínim el telèfon o el correu.</p>
+      </div>
+      <div class="rstep" data-step="3" hidden>
 
       <fieldset>
         <legend data-i18n="try.days">Quins dies et van millor?</legend>
@@ -88,10 +99,16 @@
 
       <label class="check"><input type="checkbox" id="t-ok"> <span data-i18n-html="try.consent">Accepto que el club guardi aquestes dades per contactar-me sobre la prova (es borren en 6 mesos). Política: <a href="../privacitat/">clubvoleisantpedor.github.io/privacitat</a></span></label>
 
+      </div>
       <div class="hp" aria-hidden="true"><input id="t-web" name="web" type="text" tabindex="-1" autocomplete="off"></div>
       <div class="err" id="t-err" role="alert"></div>
-      <button class="btn primary" type="submit" id="t-send" data-i18n="common.send">Envia</button>
+      <div class="row">
+        <button class="btn ghost" type="button" id="t-back" hidden data-i18n="reg.back">‹ Enrere</button>
+        <button class="btn primary" type="button" id="t-next" data-i18n="reg.next">Següent ›</button>
+        <button class="btn primary" type="submit" id="t-send" hidden data-i18n="common.send">Envia</button>
+      </div>
     </form>
+    <p class="row" id="t-share-row"><button class="btn ghost small" type="button" id="t-share" data-i18n="try.share">📤 Envia-ho a una amiga</button></p>
   </section>
 
   <footer>Club Vòlei Santpedor · <a href="../" data-i18n="tab.inici">Inici</a> · <a href="../privacitat/" data-i18n="idx.f_privacy">Privacitat</a></footer>

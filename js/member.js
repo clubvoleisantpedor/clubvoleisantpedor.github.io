@@ -832,6 +832,15 @@
   function coachOf(t) { var h = editorHint(); return !!(h && h.role === "entrenador" && Array.isArray(h.teams) && h.teams.indexOf(Number(t)) >= 0); }
 
   // ---------- page "El meu equip" (MyMembershipScreen)
+  /** 🪜 vsp-v116 WP5 (app 02.00.04 MB1): where the request is: 1 choose the team, 2 who you are there, 3 your name,
+   * 4 waiting for the coach, 5 in. Pure: tested. */
+  VSP.joinStep = function (teams, roles, players, name, requested, approved) {
+    if (requested.length && requested.every(function (t) { return approved.indexOf(t) >= 0; })) return 5;
+    if (requested.length) return 4;
+    if (!teams.length) return 1;
+    if (teams.some(function (t) { return !roles[t] || !(players[t] || []).length; })) return 2;
+    return String(name || "").trim() ? 4 : 3;
+  };
   VSP.pages["meu-equip"] = { tab: "club", render: function (arg, el, title) {
     title(VSP.t("member.title"));
     var name = M.name(), teams = M.requested().slice(), players = M.players(), roles = M.roles();
@@ -870,7 +879,10 @@
     function draw() {
       var status = VSP.memberStatus(), req = M.requested();
       var anyFamily = teams.some(function (t) { return roles[t] === "familia"; });
-      var html = "<section><p>" + esc(VSP.t("mem.intro")) + "</p>" +
+      var js = VSP.joinStep(teams, roles, players, name, req, M.approved()), JN = ["mem.js_team", "mem.js_who", "mem.js_name", "mem.js_wait", "mem.js_in"];
+      var html = '<section class="joinbar"><div class="rbar">' + [1, 2, 3, 4].map(function (i) { return "<i" + (i <= Math.min(js, 4) ? ' class="on"' : "") + "></i>"; }).join("") + "</div>" +
+        '<p class="meta"><b>' + esc(js >= 4 ? VSP.t(JN[js - 1]) : VSP.t("reg.step_n", js, VSP.t(JN[js - 1]))) + "</b>" + (js === 4 && req.length ? " · " + esc(VSP.t("mem.js_wait_d")) : "") + "</p></section>" +
+        "<section><p>" + esc(VSP.t("mem.intro")) + "</p>" +
         (applyHint ? '<p class="ok" role="status">' + esc(VSP.t("prof.apply_hint")) + "</p>" : "") +
         '<p><a href="#benvinguda/perfils">' + esc(VSP.t("prof.title")) + "</a></p>" +
         (info ? '<p class="ok" role="status"><b>' + esc(info) + "</b></p>" : "") + (error ? '<p class="err" role="alert">' + esc(error) + "</p>" : "") + "</section>";
@@ -880,7 +892,8 @@
           return '<div class="row between"><span><b>' + esc(VSP.teamName(t)) + '</b><br><span class="meta">' +
             esc(r === "jugador" ? "🏐 " + VSP.t("mem.role_player") : r === "familia" ? "👨‍👩‍👧 " + VSP.t("mem.role_family") : "") + (coachOf(t) ? " · 📋 " + esc(VSP.t("mem.role_coach")) : "") +
             "</span></span><span>" + esc(status[t]) + '</span><button class="btn ghost small" data-leave="' + t + '">' + esc(VSP.t("common.leave_btn")) + "</button></div>";
-        }).join("") + '<div class="row" style="margin-top:8px"><button class="btn ghost small" id="mem-refresh">' + esc(VSP.t("common.update")) + "</button></div></section>";
+        }).join("") + '<div class="row" style="margin-top:8px"><button class="btn ghost small" id="mem-refresh">' + esc(VSP.t("common.update")) + "</button>" +
+          '<button class="btn ghost small" type="button" id="mem-another">＋ ' + esc(VSP.t("mem.another")) + "</button></div></section>";
       }
       var eh = editorHint();
       if (eh) {
@@ -982,6 +995,7 @@
           run(function () { return M.unlinkDevice(d).then(loadDevices); }, VSP.t("mem.unlinked"), true);
         };
       }, el);
+      if ($("mem-another")) $("mem-another").onclick = function () { teamsOpen = true; draw(); var d = $("mem-teams"); if (d) d.scrollIntoView({ behavior: "smooth", block: "start" }); };
       if ($("mem-refresh")) $("mem-refresh").onclick = function () { run(function () { return M.check().then(loadDevices); }, ""); };
       if ($("link-make")) $("link-make").onclick = function () {
         run(function () { return M.createLink().then(function (r) { made = r; }); }, "", true);
@@ -1032,10 +1046,14 @@
     else if (M.profileKey()) loadDevices().then(draw);
   } };
 
+  /** WP6: the address the QR holds (the app reads it too). Pure: tested. */
+  VSP.deviceQrUrl = function (base, code) { return String(base).replace(/[#?].*$/, "") + "#dispositius/" + String(code).replace(/[^A-Za-z0-9]/g, ""); };
   // ---------- page "Els meus dispositius" (members/DevicesScreen.kt): Club and Preferències, not inside El meu equip
   VSP.pages.dispositius = { tab: "club", render: function (arg, el, title) {
     title(VSP.t("dev.title"));
-    var busy = false, info = "", error = "", made = null, devices = null, joinOpen = false, joinCode = "";
+    // 📷 vsp-v116 WP6: opened from the QR of another device (#dispositius/CODE): the code is already in
+    var fromQr = L.normalizeCode(decodeURIComponent(String(arg || "")));
+    var busy = false, info = "", error = "", made = null, devices = null, joinOpen = !!fromQr, joinCode = fromQr ? L.formatCode(fromQr) : "";
     function sorted(l) { return l.slice().sort(function (a, b) { return VSP.TEAM_ORDER.indexOf(a) - VSP.TEAM_ORDER.indexOf(b); }); }
     function draw() {
       var persona = M.persona();
@@ -1047,7 +1065,9 @@
       h += "<section><h2>📲 " + esc(VSP.t("dev.add_title")) + "</h2>";
       if (made) {
         h += '<p style="font-size:2em;font-weight:700;letter-spacing:.12em;text-align:center;margin:8px 0" aria-label="' + esc(VSP.t("mem.link_code")) + '">' + esc(L.formatCode(made.code)) + "</p>" +
-          '<p class="meta" style="text-align:center">' + esc(VSP.t("mem.link_expires")) + "</p>";
+          '<p class="meta" style="text-align:center">' + esc(VSP.t("mem.link_expires")) + "</p>" +
+          // 📷 WP6 (app 02.00.04 MB4): the same code as a QR; the other phone's camera opens this page with it
+          '<div id="dev-qr" class="dev-qr" aria-hidden="true"></div><p class="meta" style="text-align:center">' + esc(VSP.t("dev.qr_hint")) + "</p>";
       } else {
         h += "<p>" + esc(VSP.t("dev.add_text")) + "</p>" +
           '<div class="row"><button type="button" class="btn primary" id="dev-make"' + (busy ? " disabled" : "") + ">" + esc(VSP.t("mem.link_make")) + "</button></div>";
@@ -1066,6 +1086,13 @@
       }).join("");
       h += '<p class="meta">' + esc(VSP.t("dev.what")) + "</p></section>";
       el.innerHTML = h;
+      if (made && $("dev-qr")) {
+        var qbox = $("dev-qr");
+        (window.QRCode ? Promise.resolve() : VSP.need("js/vendor/qrcode.min.js")).then(function () {
+          if (!document.body.contains(qbox)) return;
+          new QRCode(qbox, { text: VSP.deviceQrUrl(location.origin + location.pathname, made.code), width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+        }).catch(function () { qbox.hidden = true; });
+      }
       if ($("dev-make")) $("dev-make").onclick = function () { run(function () { return M.createLink().then(function (r) { made = r; setTimeout(draw, L.LINK_MS + 1000); }); }, ""); };
       if ($("dev-open")) $("dev-open").onclick = function () { joinOpen = true; info = error = ""; draw(); if ($("dev-code")) $("dev-code").focus(); };
       if ($("dev-cancel")) $("dev-cancel").onclick = function () { joinOpen = false; joinCode = ""; draw(); };

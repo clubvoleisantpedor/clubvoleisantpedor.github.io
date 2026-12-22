@@ -44,6 +44,16 @@
     }, root);
   }
 
+  function won(m) { return m.homeIsClub ? m.hs > m.as : m.as > m.hs; }
+  function resultBadge(m) {
+    return '<span class="tc-res ' + (won(m) ? "win" : "loss") + '">' + (won(m) ? "✅ " : "❌ ") + esc(m.homeIsClub ? m.hs + "–" + m.as : m.as + "–" + m.hs) + "</span>";
+  }
+  /** WE2: wins, losses and the last five (oldest first) of a team's played matches. Pure: tested. */
+  VSP.teamBalance = function (matches, id) {
+    var l = VSP.sortMatches(matches.filter(function (m) { return m.team === id && m.played && (m.hs + m.as) > 0; }), true);
+    var w = l.filter(won).length;
+    return { won: w, lost: l.length - w, streak: l.slice(0, 5).reverse().map(function (m) { return won(m) ? "✅" : "❌"; }).join("") };
+  };
   VSP.renderTeams = function () {
     var favs = VSP.favs();
     var order = VSP.TEAMS.slice().sort(function (a, b) {
@@ -51,14 +61,18 @@
       return (fa - fb) || (VSP.TEAM_ORDER.indexOf(a.id) - VSP.TEAM_ORDER.indexOf(b.id));
     });
     var member = VSP.memberStatus ? VSP.memberStatus() : {};
+    var today = VSP.today();
     $("teams").innerHTML = order.map(function (t) {
-      var n = nextOf(t.id)[0];
+      var n = nextOf(t.id)[0], last = VSP.lastOfTeam ? VSP.lastOfTeam(VSP.matches, t.id, today) : null;
       var st = member[t.id];
+      // 🃏 vsp-v116 WE1 (app 02.00.02 T1): the last result big, the next match with the rival's crest
       return '<a class="teamcard" href="#equip/' + t.id + '" data-href="#equip/' + t.id + '">' +
         '<span class="tc-main"><b>' + esc(t.name) + "</b>" +
         '<span class="meta">' + esc(VSP.teamSub(t)) + (st ? " · " + esc(st) : "") + "</span>" +
-        (n ? '<span class="meta next">' + esc(VSP.t("teams.next", VSP.fmtDate(n.date) + (n.time ? " · " + n.time : ""), VSP.t(n.homeIsClub ? "teams.vs" : "teams.at", VSP.niceTeam(VSP.rival(n))))) + "</span>" : "") +
-        "</span>" + star(t.id) + "</a>";
+        (n ? '<span class="meta next">📅 ' + VSP.crest(VSP.rival(n)) + esc(VSP.t("teams.next", VSP.fmtDate(n.date) + (n.time ? " · " + n.time : ""), VSP.t(n.homeIsClub ? "teams.vs" : "teams.at", VSP.niceTeam(VSP.rival(n))))) + "</span>"
+          : t.fed ? "" : '<span class="meta">' + esc(VSP.t("teams.no_agenda")) + "</span>") +
+        (last ? '<span class="meta">' + esc(VSP.t("teams.last", VSP.fmtDate(last.date), VSP.niceTeam(VSP.rival(last)))) + "</span>" : "") +
+        "</span>" + (last ? resultBadge(last) : "") + star(t.id) + "</a>";
     }).join("");
     $("teams-hint").hidden = favs.length > 0;
     bindStars($("teams"));
@@ -82,10 +96,16 @@
       var players = squad.filter(function (m) { return !VSP.isStaff(m); }), staff = squad.filter(VSP.isStaff);
       var numbers = players.some(function (m) { return m.dorsal; });
       var locked = !squad.length && VSP.member.approved().indexOf(t.id) < 0 && t.id !== -3;
+      var bal = VSP.teamBalance(VSP.matches, t.id), nx = next[0];
       el.innerHTML =
         '<section class="team-head"><div><div class="meta">' + esc(VSP.teamSub(t)) + "</div>" +
         (st ? '<div class="meta">👤 ' + esc(st) + "</div>" : "") +
-        (t.fed ? '<a class="btn ghost small" href="#analisi/' + t.id + '" data-href="#analisi/' + t.id + '">📊 ' + esc(VSP.t("ta.button")) + "</a>" : "") + "</div>" + star(t.id) + "</section>" +
+        // 📊 vsp-v116 WE2 (app 02.00.02 T3/T4): balance, the last five and the next rival, and the season in one picture
+        (bal.won + bal.lost ? '<div class="th-bal"><span class="tc-res win">' + bal.won + " ✅</span> <span class=\"tc-res loss\">" + bal.lost + " ❌</span> <span>" + bal.streak + "</span></div>" : "") +
+        (nx ? '<div class="meta">' + esc(VSP.t("teams.next_rival")) + " " + VSP.crest(VSP.rival(nx)) + "<b>" + esc(VSP.niceTeam(VSP.rival(nx))) + "</b> · " + esc(VSP.fmtDate(nx.date)) + "</div>" : "") +
+        '<div class="row" style="margin-top:6px">' +
+        (t.fed ? '<a class="btn ghost small" href="#analisi/' + t.id + '" data-href="#analisi/' + t.id + '">📊 ' + esc(VSP.t("ta.button")) + "</a>" : "") +
+        (bal.won + bal.lost ? '<button type="button" class="btn ghost small" id="season-img">📤 ' + esc(VSP.t("teams.season_img")) + "</button>" : "") + "</div></div>" + star(t.id) + "</section>" +
         "<section><h2>" + esc(VSP.t("teams.next_matches")) + "</h2>" + (next.length ? next.map(function (m) {
           return '<div class="day-head">' + esc(VSP.fmtDate(m.date)) + "</div>" + VSP.matchRow(m);
         }).join("") : '<div class="empty">' + esc(VSP.t("teams.no_next")) + "</div>") + "</section>" +
@@ -106,6 +126,11 @@
         "<section><h2>" + esc(VSP.t("teams.yours")) + '</h2><p class="muted">' + esc(VSP.t("teams.yours_text")) + "</p>" +
         '<a class="btn ghost" href="#meu-equip" data-href="#meu-equip">👤 ' + esc(VSP.t("member.title")) + "</a></section>";
       bindStars(el);
+      var si = document.getElementById("season-img");
+      if (si) si.onclick = function () {
+        si.disabled = true;
+        VSP.shareSeason(t.id).then(function () { si.disabled = false; }, function () { si.disabled = false; VSP.toast(VSP.t("teams.season_img_fail")); });
+      };
     }
     // 🎬 undefined = still reading, null = none, else the playlist address
     var videos;

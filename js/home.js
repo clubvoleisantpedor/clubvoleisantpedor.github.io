@@ -70,15 +70,28 @@
       badge.textContent = f.unread;
       fold.setAttribute("aria-label", VSP.t("idx.notices") + (f.unread && !open ? " · " + VSP.tn("home.notices_new", f.unread) : ""));
       $("avisos").hidden = !open;
-      $("avisos-top").innerHTML = open ? "" : f.top.map(item).join("") +
-        (!f.top.length && !list.length ? '<div class="empty">' + esc(VSP.t("home.no_notices")) + "</div>" : "") +
-        peek(list.filter(function (o) { return f.top.indexOf(o) < 0; }));
+      // 🆕 vsp-v116 WI3 (app 02.00.04 AV1/AV2): the new ones whole, with their picture, above the folded rest
+      var seen = VSP.seenNotices(), top = f.top.concat(list.filter(function (o) { return f.top.indexOf(o) < 0 && seen.indexOf(VSP.noticeId(o)) < 0; }).slice(0, 3));
+      $("avisos-top").innerHTML = open ? "" : top.map(item).join("") +
+        (!top.length && !list.length ? '<div class="empty">' + esc(VSP.t("home.no_notices")) + "</div>" : "") +
+        peek(list.filter(function (o) { return top.indexOf(o) < 0; }));
       var pk = $("avisos-peek");
       if (pk) pk.onclick = fold.onclick;
     }
-    $("avisos").innerHTML = list.length ? list.map(item).join("") : '<div class="empty">' + esc(VSP.t("home.no_notices")) + "</div>";
+    // 🗂️ AV3: those older than a month folded under «Anteriors»
+    var parts = VSP.recentAndOld(list, VSP.today());
+    $("avisos").innerHTML = list.length ? parts.recent.map(item).join("") +
+      (parts.old.length ? '<details class="old-notices"><summary>' + esc(VSP.t("home.older", parts.old.length)) + "</summary>" + parts.old.map(item).join("") + "</details>" : "")
+      : '<div class="empty">' + esc(VSP.t("home.no_notices")) + "</div>";
     wire("#avisos-top"); wire("#avisos");
+    VSP.each("#avisos-top [data-img]", function (b) { b.click(); });
   }
+  /** AV3: notices of the last 30 days and the older ones (by their date). Pure: tested. */
+  VSP.recentAndOld = function (list, today) {
+    var lim = VSP.addDays(today, -30), out = { recent: [], old: [] };
+    list.forEach(function (o) { var d = String(o.data || o.created || "").slice(0, 10); (d && d < lim && !o.urgent ? out.old : out.recent).push(o); });
+    return out;
+  };
   /** Folded: the newest notice not already shown, in one line (tapping it opens them all), and how many more. */
   function peek(rest) {
     if (!rest.length) return "";
@@ -89,8 +102,9 @@
   }
   function item(o) {
       var link = VSP.safeUrl(o.enllac);
+      var fresh = VSP.seenNotices().indexOf(VSP.noticeId(o)) < 0;
       return '<div class="item' + (o.urgent ? " urgent" : "") + (o.priv ? " priv" : "") + '">' +
-        (o.urgent || o.priv ? '<div class="tags">' + (o.urgent ? '<span class="tag urgent">' + esc(VSP.t("home.tag_urgent")) + "</span>" : "") +
+        (o.urgent || o.priv || fresh ? '<div class="tags">' + (fresh ? '<span class="tag">🆕</span>' : "") + (o.urgent ? '<span class="tag urgent">' + esc(VSP.t("home.tag_urgent")) + "</span>" : "") +
           (o.priv ? '<span class="tag priv">' + esc(VSP.t("home.tag_team")) + "</span>" : "") + "</div>" : "") +
         "<h3>" + esc(o.titol) + "</h3>" +
         '<div class="meta">' + esc(VSP.fmtDate(o.data || String(o.created || "").slice(0, 10))) + (VSP.signedBy(o) ? " · " + esc(VSP.signedBy(o)) : "") + "</div>" +
@@ -155,15 +169,22 @@
     var since = Date.now() - 60 * 24 * 3600 * 1000;
     list = list.filter(function (o) { return o.local && o.visitant && (o.t || 0) > since; })
       .sort(function (a, b) { return (b.t || 0) - (a.t || 0); }).slice(0, 8);
+    lastResults = list;
     $("res-sec").hidden = !list.length;
-    $("resultats").innerHTML = list.map(function (o) {
+    list = VSP.resultsFirst(list, VSP.favs());
+    $("resultats").innerHTML = list.map(function (o, i) {
+      return (i === 3 ? '<div id="res-more" hidden>' : "") + resRow(o);
+    }).join("") + (list.length > 3 ? '</div><button type="button" class="btn ghost small" id="res-all">' + esc(VSP.t("home.res_all", list.length)) + "</button>" : "");
+    var all = $("res-all");
+    if (all) all.onclick = function () { $("res-more").hidden = false; all.remove(); };
+    function resRow(o) {
       var hw = o.sets_local > o.sets_visitant;
       return '<div class="res"><span class="h' + (hw ? " win" : "") + '">' + VSP.crest(o.local) + esc(VSP.niceTeam(o.local)) + "</span>" +
         '<span class="score">' + esc(o.sets_local) + " – " + esc(o.sets_visitant) + "</span>" +
         '<span class="a' + (hw ? "" : " win") + '">' + VSP.crest(o.visitant) + esc(VSP.niceTeam(o.visitant)) + "</span>" +
         '<div class="meta">' + esc(VSP.fmtDate(o.data)) + (o.parcials ? " · " + esc(o.parcials) : "") +
         (o.competicio ? " · " + esc(o.competicio) : "") + '<span class="rv" data-topic="' + esc(o.id || "") + '"></span></div></div>';
-    }).join("");
+    }
     // ▶️ 01.62.02 the matches that had video: «Torna a veure el partit» (one read for all of them)
     var topics = list.map(function (o) { return o.id; }).filter(function (id) { return /^vsp-[a-z0-9]{12}$/.test(id || ""); });
     if (topics.length && VSP.fs && VSP.fs.batchGet) VSP.fs.batchGet(topics.map(function (t) { return "videos/" + t; })).then(function (docs) {
@@ -175,6 +196,14 @@
     }, function () {});
   };
 
+  var lastResults = [];
+  VSP.on("favs", function () { if (lastResults.length) VSP.renderResults(lastResults); });
+  /** WI2: the ★ teams' results first, newest first inside each group. Pure: tested. */
+  VSP.resultsFirst = function (list, favs) {
+    function mine(o) { return favs.indexOf(Number(o.equip)) >= 0 ? 0 : 1; }
+    return list.map(function (o, i) { return [o, i]; }).sort(function (a, b) { return (mine(a[0]) - mine(b[0])) || (a[1] - b[1]); })
+      .map(function (x) { return x[0]; });
+  };
   /** "Avui", "Demà", "D'aquí a 3 dies" or "" (a week or more away). Pure: tested. */
   VSP.relDay = function (iso, today) {
     var d = Math.round((Date.parse(iso + "T12:00:00") - Date.parse(today + "T12:00:00")) / 86400000);
@@ -240,23 +269,30 @@
       '<a class="btn small" href="#rival/' + esc(m.id) + '" data-href="#rival/' + esc(m.id) + '">🛡️ ' + esc(VSP.t("rv.btn")) + "</a>" +
       '<a class="btn small" href="#partit/' + esc(m.id) + '" data-href="#partit/' + esc(m.id) + '">' + esc(VSP.t(VSP.convocations[m.id] ? "ag.conv" : "home.see_match")) + "</a></div></div>";
   }
+  function pauseCard(back, t) {
+    var left = Math.round((Date.parse(back + "T12:00:00") - Date.parse(t + "T12:00:00")) / 86400000);
+    return '<div class="pausecard"><b>' + esc(VSP.t(VSP.isChristmas(t) ? "home.pause_xmas" : "home.pause")) + "</b><span>" +
+      esc(VSP.t("home.pause_back", VSP.fmtDate(back))) + '</span><span class="left">' + esc(VSP.t("home.pause_days", left)) + "</span></div>";
+  }
   /** 📅 El teu proper partit, at the top of Inici: the ★ teams' next match, or how to choose them. */
   VSP.renderNext = function () {
     var favs = VSP.favs(), t = VSP.today(), sec = $("next-sec");
     if (!sec || !VSP.matches.length) { if (sec) sec.hidden = true; return; }
     sec.hidden = false;
     if (!favs.length) {
-      $("next").innerHTML = '<p class="muted" style="margin-top:0">' + esc(VSP.t("home.next_pick")) + '</p><a class="btn ghost small" href="#equips">' + esc(VSP.t("home.next_pick_btn")) + "</a>";
+      // 🎄 vsp-v116 WI1 (app 02.00.02 H1/H3): the club's break also without ★, and the teams to pick in one tap
+      var clubBack = VSP.pauseUntil(VSP.matches, VSP.TEAM_ORDER.filter(function (id) { return VSP.team(id).fed; }), t);
+      $("next").innerHTML = (clubBack ? pauseCard(clubBack, t) : "") +
+        '<p class="muted" style="margin-top:0">' + esc(VSP.t("home.pick_here")) + "</p>" +
+        '<div class="chips">' + VSP.TEAM_ORDER.map(function (id) {
+          return '<button type="button" class="chip" data-pick="' + id + '">☆ ' + esc(VSP.teamName(id)) + "</button>";
+        }).join("") + "</div>";
+      VSP.each("[data-pick]", function (b) { b.onclick = function () { VSP.setFav(Number(b.getAttribute("data-pick")), true); }; }, $("next"));
       return;
     }
     var list = VSP.nextOfTeams(VSP.matches, favs, t);
     // 🎄 app 02.00.02 H3: a break (no ★ match for 10 days or more): when they come back
-    var back = VSP.pauseUntil(VSP.matches, favs, t), pause = "";
-    if (back) {
-      var left = Math.round((Date.parse(back + "T12:00:00") - Date.parse(t + "T12:00:00")) / 86400000);
-      pause = '<div class="pausecard"><b>' + esc(VSP.t(VSP.isChristmas(t) ? "home.pause_xmas" : "home.pause")) + "</b><span>" +
-        esc(VSP.t("home.pause_back", VSP.fmtDate(back))) + '</span><span class="left">' + esc(VSP.t("home.pause_days", left)) + "</span></div>";
-    }
+    var back = VSP.pauseUntil(VSP.matches, favs, t), pause = back ? pauseCard(back, t) : "";
     // 🏁 H1: the ★ teams with no match ahead still show their last result
     var without = favs.filter(function (id) { return !list.some(function (m) { return m.team === id; }); }).slice(0, 3);
     $("next").innerHTML = pause + (list.length ? list.map(function (m) {
@@ -315,12 +351,33 @@
       return '<tr><td class="day">' + esc(VSP.dayLabel(s.dia)) + '</td><td class="time">' + esc(s.inici) + "–" + esc(s.fi) + "</td><td>" + esc(s.lloc) + "</td></tr>";
     }).join("") + "</table>";
   };
+  /** 🗓️ vsp-v116 WE3 (app 02.00.02 C4): the teams training on weekday [dow] (0 = Monday), with the first time. Pure: tested. */
+  VSP.trainingDay = function (trainings, dow) {
+    return VSP.TEAM_ORDER.map(function (id) {
+      var l = (trainings[id] || []).filter(function (s) { return VSP.DAYS.indexOf(s.dia) === dow; });
+      return l.length ? { team: id, at: l.map(function (s) { return s.inici; }).sort()[0] } : null;
+    }).filter(Boolean).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); });
+  };
+  function trainingGrid(ids) {
+    var days = [0, 1, 2, 3, 4, 5, 6].filter(function (d) { return ids.some(function (id) { return VSP.trainings[id].some(function (s) { return VSP.DAYS.indexOf(s.dia) === d; }); }); });
+    var dow = (new Date().getDay() + 6) % 7;
+    return '<div class="scroll"><table class="tgrid"><tr><th></th>' + days.map(function (d) {
+      return "<th" + (d === dow ? ' class="today"' : "") + ">" + esc(VSP.dayLabel(VSP.DAYS[d]).slice(0, 2)) + "</th>";
+    }).join("") + "</tr>" + ids.map(function (id) {
+      return '<tr><td class="tn">' + esc(VSP.teamName(id)) + "</td>" + days.map(function (d) {
+        var l = VSP.trainings[id].filter(function (s) { return VSP.DAYS.indexOf(s.dia) === d; });
+        return "<td" + (l.length ? ' class="on' + (d === dow ? " today" : "") + '"' : "") + ">" + esc(l.map(function (s) { return s.inici; }).join(" ")) + "</td>";
+      }).join("") + "</tr>";
+    }).join("") + "</table></div>";
+  }
   VSP.renderTrainings = function () {
     var ids = VSP.TEAM_ORDER.filter(function (i) { return VSP.trainings[i] && VSP.trainings[i].length; });
-    $("horaris").innerHTML = ids.length ? ids.map(function (id) {
+    var today = VSP.trainingDay(VSP.trainings, (new Date().getDay() + 6) % 7);
+    $("horaris").innerHTML = (ids.length ? '<p class="muted" style="margin-top:0">' + esc(today.length ? VSP.t("home.train_today", today.map(function (x) { return VSP.teamName(x.team) + " " + x.at; }).join(" · ")) : VSP.t("home.train_none_today")) + "</p>" +
+      trainingGrid(ids) : "") + (ids.length ? ids.map(function (id) {
       return '<details class="team"' + (ids.length === 1 ? " open" : "") + "><summary>" + esc(VSP.teamName(id)) +
         "</summary>" + VSP.trainingTable(VSP.trainings[id]) + "</details>";
-    }).join("") : '<div class="empty">' + esc(VSP.t("common.no_trainings")) + "</div>";
+    }).join("") : '<div class="empty">' + esc(VSP.t("common.no_trainings")) + "</div>");
   };
 
   // ---------- 🔴 live now (live/ClubLive.kt liveNow(): club channel + latest snapshot of each match)

@@ -92,6 +92,17 @@
       <div id="live"></div>
     </section>
 
+    <section id="ipend-sec" hidden>
+      <h2 data-i18n="cl.pending">📌 Pendent per a tu</h2>
+      <div id="ipending"></div>
+    </section>
+
+    <section>
+      <h2><button type="button" class="fold-h" id="avisos-fold" aria-expanded="false" aria-controls="avisos"><span data-i18n="idx.notices">📢 Avisos</span><span class="badge" id="avisos-badge" hidden></span><span class="fold-arrow" aria-hidden="true">▾</span></button></h2>
+      <div id="avisos-top"></div>
+      <div id="avisos" hidden><div class="empty" data-i18n="common.loading">Carregant…</div></div>
+    </section>
+
     <section id="next-sec" hidden>
       <h2 data-i18n="idx.next_h">📅 El teu proper partit</h2>
       <div id="next"></div>
@@ -107,11 +118,6 @@
       <div id="resultats"></div>
     </section>
 
-    <section>
-      <h2><button type="button" class="fold-h" id="avisos-fold" aria-expanded="false" aria-controls="avisos"><span data-i18n="idx.notices">📢 Avisos</span><span class="badge" id="avisos-badge" hidden></span><span class="fold-arrow" aria-hidden="true">▾</span></button></h2>
-      <div id="avisos-top"></div>
-      <div id="avisos" hidden><div class="empty" data-i18n="common.loading">Carregant…</div></div>
-    </section>
 
     <section id="act-sec" hidden>
       <h2 data-i18n="idx.activities">🎉 Properes activitats</h2>
@@ -179,6 +185,12 @@
 
   <!-- ====================== CLUB ====================== -->
   <div data-tab="club" hidden>
+    <!-- 🔎 vsp-v116 WC1 (app 02.00.02 C1): search and the four most used in this browser -->
+    <section id="club-find">
+      <input type="search" id="club-q" autocomplete="off" placeholder="🔎 Cerca al club…" aria-label="Cerca al club" data-i18n-attr="placeholder:cl.search;aria-label:cl.search">
+      <div id="club-top"></div>
+      <p class="muted" id="club-none" hidden data-i18n="cl.search_none">No hi ha cap apartat amb aquesta paraula.</p>
+    </section>
     <!-- 📌 vsp-v73 (as the app 01.62.03): what is waiting for this person, only when there is something -->
     <section id="pend-sec" hidden>
       <h2 data-i18n="cl.pending">📌 Pendent per a tu</h2>
@@ -186,9 +198,10 @@
     </section>
     <section id="push-sec">
       <h2 data-i18n="idx.s_account">🙋 El teu compte</h2>
-      <a class="linkrow" href="#meu-equip" data-href="#meu-equip"><span><b data-i18n="idx.c_team">👤 El meu equip</b><span class="meta" data-i18n="idx.c_team_sub">Jugadors/es i famílies: avisos de l’equip i «vinc / no vinc»</span></span><span aria-hidden="true">›</span></a>
-      <a class="linkrow sub" href="#dispositius" data-href="#dispositius"><span><b data-i18n="idx.c_devices">🔗 Els meus dispositius</b><span class="meta" data-i18n="idx.c_devices_sub">El mateix compte al web i a l’app, en tots els teus dispositius</span></span><span aria-hidden="true">›</span></a>
-      <a class="linkrow" href="#preferencies" data-href="#preferencies"><span><b data-i18n="idx.c_push">🔔 Avisos en aquest dispositiu</b><span class="meta" id="push-state"></span></span><span aria-hidden="true">›</span></a>
+      <a class="linkrow" href="#meu-equip" data-href="#meu-equip" id="acct-short" hidden><span><b id="acct-line"></b><span class="meta" data-i18n="cl.acct_more">El meu equip, dispositius i avisos</span></span><span aria-hidden="true">›</span></a>
+      <a class="linkrow acct-row" href="#meu-equip" data-href="#meu-equip"><span><b data-i18n="idx.c_team">👤 El meu equip</b><span class="meta" data-i18n="idx.c_team_sub">Jugadors/es i famílies: avisos de l’equip i «vinc / no vinc»</span></span><span aria-hidden="true">›</span></a>
+      <a class="linkrow sub acct-row" href="#dispositius" data-href="#dispositius"><span><b data-i18n="idx.c_devices">🔗 Els meus dispositius</b><span class="meta" data-i18n="idx.c_devices_sub">El mateix compte al web i a l’app, en tots els teus dispositius</span></span><span aria-hidden="true">›</span></a>
+      <a class="linkrow acct-row" href="#preferencies" data-href="#preferencies"><span><b data-i18n="idx.c_push">🔔 Avisos en aquest dispositiu</b><span class="meta" id="push-state"></span></span><span aria-hidden="true">›</span></a>
     </section>
     <section>
       <h2 data-i18n="idx.s_club">🏠 El club</h2>

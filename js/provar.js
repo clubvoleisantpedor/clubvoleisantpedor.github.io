@@ -24,6 +24,17 @@
     tooFast: function (shownAt, now) { return now - shownAt < L.MIN_FILL_MS; },
     /** Firestore TTL date of a request made at [nowMs] (rules: at most now + 181 days). */
     caduca: function (nowMs) { return new Date(nowMs + L.KEEP_DAYS * 86400000).toISOString(); },
+    /** 🏐 vsp-v116 WP4 (app TryLogic.teamsFor): the club's teams for someone born in [year] in the season starting in
+     * [seasonStart] (Escola up to 9, Aleví 10–11, Infantil 12–13, Cadet 14–15, Juvenil 16–17, Sènior from 18, Màsters from 30 too). Pure: tested. */
+    teamsFor: function (year, seasonStart) {
+      var a = seasonStart - year, keys = a < 5 ? [] : a <= 9 ? ["Escola"] : a <= 11 ? ["Aleví"] : a <= 13 ? ["Infantil"] : a <= 15 ? ["Cadet"] : a <= 17 ? ["Juvenil"] : a < 30 ? ["Sènior"] : ["Sènior", "Màsters"];
+      return VSP.TEAMS.filter(function (t) { return keys.some(function (k) { return k === "Aleví" ? t.name === "Aleví Femení" : t.name.indexOf(k) === 0; }); });
+    },
+    seasonStart: function (d) { return d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; },
+    /** The age groups of the year chips: [label key, youngest age, oldest age]. */
+    AGES: [["try.age_6", 5, 9], ["try.age_10", 10, 13], ["try.age_14", 14, 17], ["try.age_18", 18, 29], ["try.age_30", 30, 76]],
+    /** The years of an age group, youngest first. Pure: tested. */
+    yearsOf: function (group, seasonStart) { var out = []; for (var a = group[1]; a <= group[2]; a++) out.push(seasonStart - a); return out; },
     /** Writes [data] in the first free slot with set(path, data); all taken -> error with .full. */
     send: function (set, uid, data) {
       function attempt(n) {
@@ -81,11 +92,56 @@
       $("t-minor").hidden = !(y && mayBeMinor(y, now));
     }
     sel.addEventListener("change", minorNote);
+    // ---- 🏐 WP4: the year by age groups, the team it would train with, three steps, share
+    var season = L.seasonStart(new Date()), group = null, step = 1, trainings = null, NAMES = ["try.step_who", "try.step_contact", "try.step_when"];
+    function drawAges() {
+      $("t-ages").innerHTML = L.AGES.map(function (g, i) { return '<button type="button" class="chip' + (group === i ? " on" : "") + '" data-age="' + i + '">' + VSP.esc(VSP.t(g[0])) + "</button>"; }).join("");
+      $("t-years").innerHTML = group === null ? "" : L.yearsOf(L.AGES[group], season).map(function (y) {
+        return '<button type="button" class="chip' + (sel.value === String(y) ? " on" : "") + '" data-year="' + y + '">' + y + "</button>";
+      }).join("");
+      VSP.each("[data-age]", function (b) { b.onclick = function () { group = Number(b.getAttribute("data-age")); drawAges(); }; }, f);
+      VSP.each("[data-year]", function (b) { b.onclick = function () { sel.value = b.getAttribute("data-year"); minorNote(); drawAges(); drawTeam(); }; }, f);
+    }
+    function drawTeam() {
+      var y = parseInt(sel.value, 10), box = $("t-team");
+      if (!y) { box.innerHTML = ""; return; }
+      var teams = L.teamsFor(y, season);
+      box.innerHTML = teams.length ? '<div class="card soft">' + teams.map(function (t) {
+        var ses = (trainings && trainings[t.id]) || [];
+        return "<b>🏐 " + VSP.esc(VSP.t("try.would_train", t.name)) + "</b>" + (ses.length ? '<div class="meta">' + VSP.esc(ses.map(function (s) {
+          return VSP.dayLabel(s.dia) + " " + s.inici + (s.lloc ? " · " + s.lloc : "");
+        }).join(" · ")) + "</div>" : "");
+      }).join("<br>") + "</div>" : "";
+    }
+    VSP.token().then(function () { return VSP.fs.list("horaris"); }).then(function (l) {
+      trainings = {}; l.forEach(function (o) { var id = o.equip || Number(o.id); if (id) trainings[id] = o.sessions || []; }); drawTeam();
+    }, function () {});
+    function goStep(n) {
+      step = n;
+      VSP.each(".rstep", function (d) { d.hidden = Number(d.getAttribute("data-step")) !== n; }, f);
+      VSP.each("#t-bar i", function (b, i) { b.classList.toggle("on", i < n); }, f);
+      $("t-stepname").textContent = VSP.t("try.step_n", n, VSP.t(NAMES[n - 1]));
+      $("t-back").hidden = n === 1; $("t-next").hidden = n === 3; $("t-send").hidden = n !== 3;
+    }
+    $("t-next").addEventListener("click", function () {
+      var r = read(f, now), err = $("t-err");
+      // errors of the steps already shown stop it; the rest wait for «Envia»
+      var stepOf = { "t-nom": 1, "t-any": 1, "t-contacte": 2, "t-tel": 2, "t-email": 2, "t-com": 3, "t-ok": 3 };
+      if (r.err && (stepOf[r.el] || 2) <= step) { err.textContent = r.err; if (r.el && $(r.el) && !$(r.el).hidden) $(r.el).focus(); return; }
+      err.textContent = ""; goStep(step + 1); window.scrollTo(0, 0);
+    });
+    $("t-back").addEventListener("click", function () { $("t-err").textContent = ""; goStep(step - 1); });
+    $("t-share").addEventListener("click", function () {
+      var url = location.origin + location.pathname, text = VSP.t("try.share_text");
+      if (navigator.share) navigator.share({ title: document.title, text: text, url: url }).catch(function () {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(text + " " + url).then(function () { VSP.toast(VSP.t("try.copied")); }, function () {});
+    });
+    drawAges(); goStep(1);
     var shownAt = Date.now();
     function done() { $("try-sec").hidden = true; $("try-done").hidden = false; window.scrollTo(0, 0); }
     $("t-tel").addEventListener("input", function () { var c = cleanPhone(this.value); if (c !== this.value) this.value = c; });
     $("try-again").addEventListener("click", function () {
-      f.reset(); minorNote(); $("t-err").textContent = "";
+      f.reset(); minorNote(); $("t-err").textContent = ""; group = null; drawAges(); drawTeam(); goStep(1);
       $("try-done").hidden = true; $("try-sec").hidden = false; window.scrollTo(0, 0); shownAt = Date.now();
     });
     var busy = false;
@@ -93,7 +149,11 @@
       ev.preventDefault();
       if (busy) return;
       var r = read(f, now), err = $("t-err");
-      if (r.err) { err.textContent = r.err; if (r.el && $(r.el)) $(r.el).focus(); return; }
+      if (r.err) {
+        var back = { "t-nom": 1, "t-any": 1, "t-contacte": 2, "t-tel": 2, "t-email": 2 }[r.el];
+        if (back && back < step) goStep(back);
+        err.textContent = r.err; if (r.el && $(r.el) && !$(r.el).hidden) $(r.el).focus(); return;
+      }
       if (L.isBot($("t-web") && $("t-web").value)) { err.textContent = ""; done(); return; }   // pretend: nothing is sent
       if (L.tooFast(shownAt, Date.now())) { err.textContent = VSP.t("try.err_fast"); return; }
       err.textContent = ""; busy = true;

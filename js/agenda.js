@@ -183,7 +183,7 @@
     onlyMine = initialMine();
     if (VSP.matches.length && $("agenda")) renderAgenda();
   };
-  var mode = "next", onlyMine = initialMine(), chosen = [], showAll = false;
+  var mode = "next", onlyMine = initialMine(), chosen = [], showAll = false, moreTeams = false, week = 0;
   /** "Propers" shows the next two weeks until "Veure'n més" (a team's whole season is long). Pure: tested. */
   VSP.AGENDA_DAYS = 14;
   VSP.agendaWindow = function (list, today, all) {
@@ -202,11 +202,15 @@
     // one row (it scrolls sideways on a phone): your ★ teams first
     var favs = VSP.favs(), teams = VSP.TEAM_ORDER.filter(function (t) { return present[t]; });
     teams = teams.filter(function (t) { return favs.indexOf(t) >= 0; }).concat(teams.filter(function (t) { return favs.indexOf(t) < 0; }));
-    $("team-chips").innerHTML = '<button class="chip" data-team="all">' + esc(VSP.t("ag.all")) + "</button>" + teams
-      .map(function (t) { return '<button class="chip" data-team="' + t + '">' + (favs.indexOf(t) >= 0 ? "★ " : "") + esc(VSP.teamName(t)) + "</button>"; }).join("");
+    // 🎛️ vsp-v116 WA2 (app 02.00.02 A1): «Tots», the ★ (and chosen) teams, and the rest behind «Més equips»
+    var shown = VSP.agendaChipTeams(teams, favs, chosen, moreTeams);
+    $("team-chips").innerHTML = '<button class="chip" data-team="all">' + esc(VSP.t("ag.all")) + "</button>" + shown.teams
+      .map(function (t) { return '<button class="chip" data-team="' + t + '">' + (favs.indexOf(t) >= 0 ? "★ " : "") + esc(VSP.teamName(t)) + "</button>"; }).join("") +
+      (shown.more ? '<button class="chip" data-team="more" aria-expanded="false">' + esc(VSP.t("ag.more_teams", shown.more)) + "</button>" : "");
     VSP.each("#team-chips button", function (b) {
       b.onclick = function () {
         var t = b.getAttribute("data-team");
+        if (t === "more") { moreTeams = true; VSP.renderAgendaTab(); return; }
         if (t === "all") chosen = [];
         else { t = Number(t); var i = chosen.indexOf(t); if (i >= 0) chosen.splice(i, 1); else chosen.push(t); }
         VSP.store("teams", JSON.stringify(chosen));
@@ -216,6 +220,29 @@
     renderAgenda();
   };
 
+  /** WA2: which team chips show: all when there are no ★ teams or «Més» was opened; else ★ + chosen, and how many wait. Pure: tested. */
+  VSP.agendaChipTeams = function (teams, favs, chosen, open) {
+    if (open || !favs.length) return { teams: teams, more: 0 };
+    var l = teams.filter(function (t) { return favs.indexOf(t) >= 0 || chosen.indexOf(t) >= 0; });
+    return { teams: l, more: teams.length - l.length };
+  };
+  /** 🗓️ WA1 (app 02.00.02 A2): the Monday-first week [offset] weeks from [today], with the days that have a match. Pure: tested. */
+  VSP.weekStrip = function (matches, today, offset) {
+    var dow = (new Date(today + "T12:00:00").getDay() + 6) % 7, mon = VSP.addDays(today, -dow + 7 * (offset || 0)), days = [];
+    for (var i = 0; i < 7; i++) {
+      var d = VSP.addDays(mon, i);
+      days.push({ date: d, n: matches.filter(function (m) { return m.date === d; }).length, today: d === today });
+    }
+    return days;
+  };
+  function stripHtml(list, t) {
+    var days = VSP.weekStrip(list, t, week), names = VSP.t("date.days_mon_first").split(",");
+    return '<div class="wstrip" role="group" aria-label="' + esc(VSP.t("ag.week")) + '"><button type="button" class="wnav" data-week="-1" aria-label="' + esc(VSP.t("ag.week_prev")) + '"' + (week <= 0 ? " disabled" : "") + ">‹</button>" +
+      days.map(function (d, i) {
+        return '<button type="button" class="wday' + (d.today ? " today" : "") + (d.n ? " has" : "") + '" data-jump="' + d.date + '"' + (d.n ? "" : " disabled") + ">" +
+          "<small>" + esc(names[i].slice(0, 2)) + "</small><b>" + Number(d.date.slice(8)) + "</b>" + (d.n ? "<i aria-hidden=\"true\">•</i>" : "") + "</button>";
+      }).join("") + '<button type="button" class="wnav" data-week="1" aria-label="' + esc(VSP.t("ag.week_next")) + '">›</button></div>';
+  }
   function renderAgenda() {
     var favs = VSP.favs();
     $("mine-chip").hidden = !favs.length;
@@ -250,7 +277,8 @@
         VSP.t("ag.not_published")) + "</div>";
       return;
     }
-    var html = "", day = "";
+    var html = mode === "next" ? stripHtml(VSP.matches.filter(function (m) { return mine ? favs.indexOf(m.team) >= 0 : (!chosen.length || chosen.indexOf(m.team) >= 0); })
+      .filter(function (m) { return !m.played; }), t) : "", day = "";
     // 🏁 app 02.00.02 A3: the last week's results, folded above the coming matches
     if (mode === "next") {
       var rec = VSP.recentPlayed(VSP.matches.filter(function (m) { return mine ? favs.indexOf(m.team) >= 0 : (!chosen.length || chosen.indexOf(m.team) >= 0); }), t);
@@ -259,7 +287,7 @@
         html += '<details class="recent"><summary>🏁 ' + esc(VSP.t("ag.recent", rec.length, w, rec.length - w)) + "</summary>" + rec.map(VSP.matchRow).join("") + "</details>";
       }
     }
-    function head(d) { day = d; html += '<div class="day-head">' + esc(d === t ? VSP.t("ag.today_day", VSP.fmtDate(d)) : VSP.fmtDate(d)) + "</div>" + (cupsByDay[d] || []).map(VSP.tour.cardHtml).join(""); delete cupsByDay[d]; }
+    function head(d) { day = d; html += '<div class="day-head" data-day="' + d + '">' + esc(d === t ? VSP.t("ag.today_day", VSP.fmtDate(d)) : VSP.fmtDate(d)) + "</div>" + (cupsByDay[d] || []).map(VSP.tour.cardHtml).join(""); delete cupsByDay[d]; }
     function cupsBefore(d) { Object.keys(cupsByDay).filter(function (k) { return d == null || k < d; }).sort().forEach(head); }
     list.forEach(function (m) {
       if (m.date !== day) { cupsBefore(m.date); if (m.date !== day) head(m.date); }
@@ -269,6 +297,14 @@
     if (hiddenN) html += '<div class="more"><button class="btn ghost small" type="button" id="ag-more">' + esc(VSP.t("ag.more", hiddenN)) + "</button></div>";
     $("agenda").innerHTML = html;
     if ($("ag-more")) $("ag-more").onclick = function () { showAll = true; renderAgenda(); };
+    VSP.each("[data-week]", function (b) { b.onclick = function () { week = Math.max(0, week + Number(b.getAttribute("data-week"))); if (week > 1) showAll = true; renderAgenda(); }; }, $("agenda"));
+    VSP.each("[data-jump]", function (b) {
+      b.onclick = function () {
+        var d = b.getAttribute("data-jump"), h = document.querySelector('#agenda .day-head[data-day="' + d + '"]');
+        if (!h && !showAll) { showAll = true; renderAgenda(); h = document.querySelector('#agenda .day-head[data-day="' + d + '"]'); }
+        if (h) h.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+    }, $("agenda"));
   }
   VSP.on("favs", function () { if (VSP.matches) VSP.renderAgendaTab(); });
 

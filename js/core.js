@@ -15,7 +15,7 @@
   VSP.CLUB_ID = 206572812;
   VSP.SEASON = "2627";
   /** Web version = the service worker cache name: keep it in sync by hand with CACHE in sw.js. */
-  VSP.WEB_VERSION = "vsp-v115";
+  VSP.WEB_VERSION = "vsp-v116";
 
   // ---------- teams (ClubConfig.ALL_TEAMS, same order and names as the app)
   VSP.TEAMS = [
@@ -409,6 +409,15 @@
     });
     return lazyLoading[src];
   };
+  /** ❓ vsp-v116 WG1 (app 02.00.04 MB3): the manual's section for a page or tab of the web. Pure: tested. */
+  VSP.manualSection = function (name, tab) {
+    var by = { marcador: "marcador", preferencies: "preferencies", equip: "equips", analisi: "equips", partit: "agenda", rival: "agenda", torneig: "agenda", acta: "agenda" };
+    return by[name] || (["inici", "equips", "agenda", "club"].indexOf(tab) >= 0 ? tab : "web");
+  };
+  function helpLink(name, tab) {
+    var a = document.querySelector('.hbtns a[href^="manual/"]');
+    if (a) a.setAttribute("href", "manual/#" + VSP.manualSection(name, tab));
+  }
   VSP.route = function () {
     var h = decodeURIComponent((location.hash || "").replace(/^#/, ""));
     var page = $("page");
@@ -419,6 +428,7 @@
     }
     if (VSP.pages[name]) {
       VSP.statsTouch(VSP.statsSectionOf(name));
+      helpLink(name, VSP.pages[name].tab);
       VSP.each("[data-tab]", function (el) { el.hidden = true; });
       page.hidden = false;
       page.innerHTML = '<div class="page-head"><button class="back" id="page-back" aria-label="' + esc(VSP.t("common.back")) + '">←</button><h2 id="page-title"></h2></div><div id="page-body"><div class="empty">' + esc(VSP.t("common.loading")) + "</div></div>";
@@ -440,6 +450,7 @@
     if (VSP.TABS.indexOf(tab) < 0) tab = "inici";
     var changed = tab !== VSP.currentTab;
     showTab(tab);
+    helpLink("", tab);
     VSP.statsTouch(tab);
     if (changed) window.scrollTo(0, 0);
   };

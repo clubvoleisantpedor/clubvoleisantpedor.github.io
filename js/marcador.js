@@ -23,6 +23,19 @@
 
   // ---------------------------------------------------------------- pure parts (tested with node)
   var SC = VSP.scorer = {};
+  /** WM1: the rivals a team has met or will meet (most frequent first, at most [n]). Pure: tested. */
+  SC.rivalsOf = function (matches, team, n) {
+    var c = {}, order = [];
+    matches.forEach(function (m) { if (m.team !== team) return; var r = m.homeIsClub ? m.away : m.home; if (!r) return; if (!c[r]) { c[r] = 0; order.push(r); } c[r]++; });
+    return order.slice().sort(function (a, b) { return (c[b] - c[a]) || (order.indexOf(a) - order.indexOf(b)); }).slice(0, n || 8);
+  };
+  /** WM1: our side's name in the agenda («Santpedor N»), or "". Pure. */
+  SC.clubSide = function (matches, team) {
+    var m = matches.filter(function (x) { return x.team === team; })[0];
+    return m ? VSP.niceTeam(m.homeIsClub ? m.home : m.away) : "";
+  };
+  /** WM1: the usual format of a team: Aleví 5 sets to 15 played out, school teams best of 3, else best of 5. Pure: tested. */
+  SC.formatFor = function (team) { return team === 6731 ? "alevi" : team === -1 || team === -2 ? "b3" : "b5"; };
   SC.newTopic = function (rnd) {
     rnd = rnd || function (n) { var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
     var s = "vsp-"; for (var i = 0; i < 12; i++) s += ALPHABET[rnd(ALPHABET.length)]; return s;
@@ -641,6 +654,8 @@
       '<div id="sc-live">' + (VSP.liveHtml || '<div class="empty">' + esc(T(VSP.liveHtml === undefined ? "common.loading" : "home.no_live")) + "</div>") + "</div></section>" +
       '<section id="sc-today-sec"' + (ms.length ? "" : " hidden") + '><h2>' + esc(T("sc.today")) + '</h2><div id="sc-today"></div></section>' +
       '<section class="form"><h2>' + esc(T("sc.match")) + '</h2>' +
+      // 🏐 vsp-v116 WM1 (app 02.00.04 MS1): our team and its rivals in one tap (★ first); the format by category
+      '<p class="meta">' + esc(T("sc.pick_team")) + '</p><div class="chips" id="sc-teams"></div><div class="chips" id="sc-rivals" hidden></div>' +
       '<label for="sc-h">' + esc(T("sc.home")) + '</label><input id="sc-h" maxlength="60" autocomplete="off">' +
       '<label for="sc-a">' + esc(T("sc.away")) + '</label><input id="sc-a" maxlength="60" autocomplete="off">' +
       '<label for="sc-c">' + esc(T("sc.comp")) + '</label><input id="sc-c" maxlength="80" autocomplete="off">' +
@@ -654,6 +669,7 @@
     function pick(x) {
       sel = { isq: x.id, team: x.team };
       $("sc-h").value = VSP.niceTeam(x.home); $("sc-a").value = VSP.niceTeam(x.away); $("sc-c").value = x.comp || "";
+      if ($("sc-r")) $("sc-r").value = SC.formatFor(x.team);
       VSP.each("#sc-today .btn", function (b) { b.classList.toggle("primary", b.getAttribute("data-id") === String(x.id)); });
       who();
     }
@@ -672,9 +688,32 @@
       }).join("");
       VSP.each("#sc-today .btn", function (b) { b.onclick = function () { var x = VSP.matchById[b.getAttribute("data-id")]; if (x) pick(x); }; });
     };
+    var usTeam = null;
+    function drawTeams() {
+      var favs = VSP.favs(), ids = VSP.TEAM_ORDER.slice().sort(function (a, b) { return (favs.indexOf(b) >= 0) - (favs.indexOf(a) >= 0); });
+      $("sc-teams").innerHTML = ids.map(function (id) {
+        return '<button type="button" class="chip' + (usTeam === id ? " on" : "") + '" aria-pressed="' + (usTeam === id) + '" data-us="' + id + '">' + (favs.indexOf(id) >= 0 ? "★ " : "") + esc(VSP.teamName(id)) + "</button>";
+      }).join("");
+      var rv = usTeam == null ? [] : SC.rivalsOf(VSP.matches || [], usTeam, 8);
+      $("sc-rivals").hidden = !rv.length;
+      $("sc-rivals").innerHTML = rv.length ? '<span class="meta">' + esc(T("sc.rival")) + "</span> " + rv.map(function (n) {
+        return '<button type="button" class="chip" data-rv="' + esc(n) + '">' + esc(VSP.niceTeam(n)) + "</button>";
+      }).join("") : "";
+      VSP.each("[data-us]", function (b) {
+        b.onclick = function () {
+          usTeam = Number(b.getAttribute("data-us"));
+          sel = { isq: null, team: usTeam }; VSP.each("#sc-today .btn", function (x) { x.classList.remove("primary"); });
+          $("sc-h").value = SC.clubSide(VSP.matches || [], usTeam) || VSP.teamName(usTeam); $("sc-a").value = "";
+          $("sc-r").value = SC.formatFor(usTeam);
+          drawTeams(); who();
+        };
+      }, el);
+      VSP.each("[data-rv]", function (b) { b.onclick = function () { $("sc-a").value = VSP.niceTeam(b.getAttribute("data-rv")); }; }, el);
+    }
+    drawTeams();
     if ($("sc-by")) $("sc-by").onchange = function () { VSP.store("sc_by", this.checked ? "1" : "0"); };
     drawToday(); $("sc-refresh").onclick = refreshList;
-    ["sc-h", "sc-a"].forEach(function (id) { $(id).oninput = function () { if (sel.isq != null) { sel = { isq: null, team: null }; VSP.each("#sc-today .btn", function (b) { b.classList.remove("primary"); }); who(); } }; });
+    ["sc-h", "sc-a"].forEach(function (id) { $(id).oninput = function () { if (sel.isq != null) { sel = { isq: null, team: usTeam }; VSP.each("#sc-today .btn", function (b) { b.classList.remove("primary"); }); who(); } }; });
     if (chosen) pick(chosen); else who();
     $("sc-go").onclick = function () {
       var h = $("sc-h").value.trim(), a = $("sc-a").value.trim();

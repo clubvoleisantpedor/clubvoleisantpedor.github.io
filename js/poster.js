@@ -111,6 +111,41 @@
     });
   };
 
+  /** 📤 vsp-v116 WE2 (app 02.00.02 T4): a team's season in one picture: balance, the last five and its results. */
+  VSP.seasonPoster = function (id) {
+    var W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    var c = cv.getContext("2d"), g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, GREEN); g.addColorStop(0.55, "#145c26"); g.addColorStop(1, DARK);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    var F = function (w, s) { return w + " " + s + "px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"; };
+    var bal = VSP.teamBalance(VSP.matches, id);
+    var played = VSP.sortMatches(VSP.matches.filter(function (m) { return m.team === id && m.played && (m.hs + m.as) > 0; }), true).slice(0, 8);
+    return Promise.all([loadImg("live/logo.jpg"), piliImg()]).then(function (imgs) {
+      var y = 80;
+      if (imgs[0]) { c.save(); c.beginPath(); c.arc(W / 2, y + 70, 76, 0, Math.PI * 2); c.fillStyle = WHITE; c.fill(); c.clip(); c.drawImage(imgs[0], W / 2 - 70, y, 140, 140); c.restore(); }
+      y += 200; c.textAlign = "center";
+      c.fillStyle = MINT; c.font = F("800", 40); c.fillText(VSP.t("poster.season").toUpperCase(), W / 2, y); y += 80;
+      c.fillStyle = WHITE; var name = VSP.teamName(id), s = fit(c, name, 88, 52, W - 140, "900"); c.fillText(name, W / 2, y + s * 0.3); y += s + 50;
+      c.font = F("900", 120); c.fillStyle = MINT; c.fillText(bal.won + " – " + bal.lost, W / 2, y + 80); y += 130;
+      c.font = F("700", 38); c.fillStyle = WHITE; c.fillText(VSP.t("poster.won_lost"), W / 2, y); y += 70;
+      c.font = F("400", 64); c.fillText(bal.streak, W / 2, y); y += 70;
+      c.textAlign = "left"; c.font = F("600", 34);
+      played.forEach(function (m) {
+        var ok = m.homeIsClub ? m.hs > m.as : m.as > m.hs, sc = m.homeIsClub ? m.hs + "–" + m.as : m.as + "–" + m.hs;
+        c.fillStyle = ok ? MINT : "#ffd0d0"; c.fillText((ok ? "✅ " : "❌ ") + sc, 90, y);
+        c.fillStyle = WHITE; var rv = VSP.niceTeam(VSP.rival(m)); fit(c, rv, 34, 24, W - 420, "600"); c.fillText(rv, 290, y); y += 52;
+      });
+      if (imgs[1]) c.drawImage(imgs[1], W - 250, H - 300, 200, 200);
+      c.fillStyle = MINT; c.font = F("800", 40); c.fillText("Club Vòlei Santpedor", 60, H - 100);
+      c.font = F("600", 32); c.fillStyle = WHITE; c.fillText("clubvoleisantpedor.github.io", 60, H - 54);
+      return cv;
+    });
+  };
+  VSP.shareSeason = function (id) {
+    return VSP.seasonPoster(id).then(function (cv) { return new Promise(function (ok) { cv.toBlob(ok, "image/png"); }); })
+      .then(function (blob) { if (!blob) throw new Error("png"); return VSP.shareImage(blob, "temporada-" + id + ".png", VSP.teamName(id)); });
+  };
+
   /** A picture to the phone's share sheet, or saved where that is not possible (also js/tornejos.js). */
   VSP.shareImage = function (blob, name, title) {
       var file = typeof File === "function" ? new File([blob], name, { type: "image/png" }) : null;

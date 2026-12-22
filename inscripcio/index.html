@@ -54,6 +54,11 @@
     <p id="reg-text" hidden></p>
     <p class="muted" data-i18n="reg.intro">Una inscripció per jugador/a. Si en sou més d’un a casa, envia’n una per a cadascú.</p>
     <form class="form" id="reg-f" novalidate>
+      <!-- 📝 vsp-v116 WP3 (app 02.00.04 EN4): four steps with a bar, and last year's data from this browser -->
+      <div class="rbar" id="r-bar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <p class="meta" id="r-stepname" aria-live="polite"></p>
+      <div id="r-kept"></div>
+      <div class="rstep" data-step="1">
       <label for="r-nom" data-i18n="reg.name">Nom del jugador/a</label>
       <input id="r-nom" maxlength="60" autocomplete="given-name" required>
       <label for="r-cognoms" data-i18n="reg.surname">Cognoms</label>
@@ -62,7 +67,14 @@
       <input id="r-naix" type="date" min="1925-01-01" required>
       <label for="r-equip" data-i18n="reg.team">Equip</label>
       <select id="r-equip" required><option value="" data-i18n="reg.team_choose">Tria l’equip</option></select>
-
+      <label for="r-talla" data-i18n="reg.size">Talla de samarreta</label>
+      <select id="r-talla"></select>
+      </div>
+      <div class="rstep" data-step="2" hidden>
+      <label for="r-salut" data-i18n="reg.health">Al·lèrgies o salut (opcional)</label>
+      <textarea id="r-salut" maxlength="300" rows="3"></textarea>
+      </div>
+      <div class="rstep" data-step="3" hidden>
       <label for="r-tutor" data-i18n="reg.tutor">Pare, mare o tutor/a</label>
       <input id="r-tutor" maxlength="60" autocomplete="name">
       <p class="muted" id="r-minor" hidden data-i18n="reg.minor">Té menys de 18 anys: cal el nom del pare, la mare o el tutor/a, que és qui fa la inscripció.</p>
@@ -70,19 +82,22 @@
       <input id="r-tel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required>
       <label for="r-email" data-i18n="reg.email">Correu electrònic (opcional)</label>
       <input id="r-email" type="email" maxlength="80" autocomplete="email">
-      <label for="r-talla" data-i18n="reg.size">Talla de samarreta</label>
-      <select id="r-talla"></select>
-      <label for="r-salut" data-i18n="reg.health">Al·lèrgies o salut (opcional)</label>
-      <textarea id="r-salut" maxlength="300" rows="2"></textarea>
+      </div>
+      <div class="rstep" data-step="4" hidden>
       <label for="r-com" data-i18n="try.comment">Comentari (opcional)</label>
       <textarea id="r-com" maxlength="300" rows="2"></textarea>
 
       <label class="check"><input type="checkbox" id="r-imatge"> <span data-i18n="reg.image">Autoritzo que el club publiqui fotos i vídeos on surti el jugador/a (web, app i xarxes del club).</span></label>
       <label class="check"><input type="checkbox" id="r-dades"> <span data-i18n-html="reg.data">Accepto que el club guardi aquestes dades per gestionar la inscripció i la temporada (només les veu la junta). Política: <a href="../privacitat/">clubvoleisantpedor.github.io/privacitat</a></span></label>
 
+      </div>
       <div class="hp" aria-hidden="true"><input id="r-web" name="web" type="text" tabindex="-1" autocomplete="off"></div>
       <div class="err" id="r-err" role="alert"></div>
-      <button class="btn primary" type="submit" id="r-send" data-i18n="reg.send">Envia la inscripció</button>
+      <div class="row">
+        <button class="btn ghost" type="button" id="r-back" hidden data-i18n="reg.back">‹ Enrere</button>
+        <button class="btn primary" type="button" id="r-next" data-i18n="reg.next">Següent ›</button>
+        <button class="btn primary" type="submit" id="r-send" hidden data-i18n="reg.send">Envia la inscripció</button>
+      </div>
     </form>
   </section>
 
