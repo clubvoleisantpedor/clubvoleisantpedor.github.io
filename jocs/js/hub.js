@@ -4,7 +4,7 @@
  * save / restore the progress with a code (docs/jocs_progres.md).
  * Navigation with the URL hash so the browser back button works:
  *   (empty) hub · #joc=servei[&v=TURBO][&diari=1] · #ranking[=<game>|avui|lliga] · #medalles · #album · #pili
- *   the secret room (7 taps on the crest, secret.js): #sala · #setmanal (weekly challenge) · #secret=<field> (secret path)
+ *   the secret room (7 taps on the crest, secret.js): #sala · #setmanal (weekly challenge) · #secret=<field> (secret path) · #daurada (S16)
  */
 (function () {
   "use strict";
@@ -61,6 +61,7 @@
       return;
     }
     if ("sala" in q && S) { S.renderRoom(root, true); return; }
+    if ("daurada" in q && S) { S.renderGold(root); window.scrollTo(0, 0); return; }   // ✨ S16 (app 02.00.01)
     if ("joc" in q) {
       document.title = t("hub.doc_title", P.title(q.joc));
       VSPG.openGame(root, q.joc, { variant: q.v || "NORMAL", daily: q.diari === "1", week: q.repte === "1", vs: Number(q.vs) || 0, s: q.s }, hub.back);
@@ -75,6 +76,7 @@
     if ("paraula" in q && VSPG.together) { VSPG.together.renderWord(); return; }
     if ("quizclub" in q && VSPG.together) { VSPG.together.renderQuiz(); return; }
     if ("pili" in q) { renderPet(); return; }
+    if ("ajustos" in q) { renderSettings(); return; }   // ⚙️ K8 (app 02.00.01)
     renderHub(q.tab);
   };
 
@@ -99,16 +101,32 @@
 
   /** 🏅 The weekly challenge (app 01.65.04; a different game every week since 01.68.02): target, days left, done. */
   function weekCard(today, bests) {
-    var ch = P.challenge, left = ch.daysLeft(today), body, wg = ch.game(today);
-    if (ch.done(today)) body = '<p class="jg-acc"><b>' + esc(t("hub.week_done")) + "</b></p>";
+    var ch = P.challenge, left = ch.daysLeft(today), body, wg = ch.game(today), done = ch.done(today), mine0 = P.weekRank.best(today);
+    if (done) body = '<p class="jg-acc"><b>' + esc(t("hub.week_done")) + "</b></p>";
     else body = (!P.unlocked(wg, bests) ? '<p class="jg-small">' + esc(t("g5.week_locked_play", P.title(wg))) + "</p>" : "") + '<div class="jg-row between"><span class="jg-acc">' + esc(left <= 1 ? t("hub.week_last") : t("hub.week_left", left)) + "</span>" +
       '<button type="button" class="jg-btn primary" id="jg-week-play">' + esc(t("fr.play")) + "</button></div>";
     var mine = P.weekRank.best(today);
-    return '<section class="jg-daily jg-week"><h2>🏅 ' + esc(t("hub.week_title")) + "</h2>" +
+    return '<section class="jg-daily jg-week"><h2>🏅 ' + esc(t("hub.week_title")) + state(done, done ? "" : t("g6.week_res", mine0, ch.target(today))) + "</h2>" +
       "<p>" + esc(t("hub.week_desc_g", ch.target(today), P.title(wg), ch.COINS)) + "</p>" + body +
       // 🏅 N-5 this week's ranking of the club
       '<div class="jg-row between">' + (mine > 0 ? '<span class="jg-acc">' + esc(t("hub.week_mine", mine)) + "</span>" : "<span></span>") +
       '<button type="button" class="jg-btn outline" data-go="ranking=' + TAB_WEEK + '">' + esc(t("hub.week_rank")) + "</button></div></section>";
+  }
+
+  /** 🎮 K6 (app 02.00.01) ✔ FET / PER FER on every challenge, with its result or progress. */
+  function state(done, res) {
+    return ' <span class="jg-state' + (done ? " done" : "") + '">' + esc(t(done ? "g6.done" : "g6.todo")) + "</span>" + (res ? '<small class="jg-state-res">' + esc(res) + "</small>" : "");
+  }
+  hub.state = state;
+  /** K6 the head of «Reptes»: how many are done today, the days played this week and when new ones come. */
+  function todayHead(today, done, total) {
+    var names = t("g6.days").split(","), dots = P.weekDots(P.playDays(), today), n = dots.filter(Boolean).length;
+    var hours = Math.max(1, 24 - P.now().getHours());
+    return '<section class="jg-todayhead"><div class="jg-row between"><b class="jg-today-n">' + esc(t("g6.today_n", done, total)) + "</b>" +
+      '<small>' + esc(t("g6.new_in", hours)) + "</small></div>" +
+      '<div class="jg-weekdots" role="img" aria-label="' + esc(t("g6.days_aria", n)) + '">' + dots.map(function (on, i) {
+        return '<span class="' + (on ? "on" : "") + '"><i></i>' + esc(names[i] || "") + "</span>";
+      }).join("") + "</div></section>";
   }
 
   /** 🔊📳 vsp-v109 the switches as drawings: on, a light disc; off, a ring and the icon crossed out (same as the app). */
@@ -125,11 +143,13 @@
 
   /** 🎨 J4 a game: its picture, name and stars; locked, dimmed with the stars that open it. */
   function gameTile(g, bests, look) {
-    var open = P.unlocked(g, bests), st = P.stars(g, bests);
+    var open = P.unlocked(g, bests), st = P.stars(g, bests), best = bests[g] || 0, th0 = P.thresholds(g), left = P.toNextStar(th0, best);
     var title = g === "temporada" ? look.title : P.title(g);
+    // 🎮 K9 (app 02.00.01) the record and a small bar to the next ⭐ (the pictures stay as they were)
+    var rec = open ? '<span class="jg-gt-rec">' + (best > 0 ? esc(t("g6.record", best)) : "&nbsp;") + "</span>" + (left != null ? bar(best / th0[st]) : "") : "";
     return '<button type="button" class="jg-gt' + (open ? "" : " locked") + '" data-game="' + esc(g) + '">' +
       '<span class="jg-gt-art">' + VSPG.art.game(g) + (open ? "" : '<span class="jg-gt-lock">' + esc(t("g5.locked_card", P.starsToOpen(g))) + "</span>") + "</span>" +
-      '<span class="jg-gt-txt"><b>' + esc(title) + '</b><span class="jg-stars" aria-label="' + esc(t("hub.stars_aria", st)) + '">' + stars(st) + "</span></span></button>";
+      '<span class="jg-gt-txt"><b>' + esc(title) + '</b><span class="jg-stars" aria-label="' + esc(t("hub.stars_aria", st)) + '">' + stars(st) + "</span>" + rec + "</span></button>";
   }
   function bar(frac) { return '<span class="jg-bar"><i style="width:' + Math.round(Math.max(.04, Math.min(1, frac)) * 100) + '%"></i></span>'; }
   hub.bar = bar;
@@ -138,15 +158,24 @@
   function playTab(bests, look) {
     var last = P.lastGames(), main = P.nextGame(last, bests), st = P.stars(main, bests);
     var left = P.toNextStar(P.thresholds(main), bests[main] || 0), next = P.nextToOpen(bests);
-    var recent = last.filter(function (g) { return g !== main && g !== "temporada" && P.unlocked(g, bests); }).slice(0, 2);
-    var rest = hubOrder().filter(function (g) { return g !== main && recent.indexOf(g) < 0; });
+    var recent = last.filter(function (g) { return g !== main && g !== "temporada" && P.unlocked(g, bests); }).slice(0, 3);
+    var rest = hubOrder().filter(function (g) { return g !== main && g !== "temporada"; });
     var need = next ? P.starsToOpen(next.game) : 1;
-    return '<button type="button" class="jg-go" data-game="' + esc(main) + '"><span class="jg-go-art">' + VSPG.art.game(main) + "</span>" +
+    // 🎮 K9 (app 02.00.01) the seasonal game, a banner on top
+    return '<button type="button" class="jg-season" data-game="temporada"><span class="jg-season-art" aria-hidden="true">' + VSPG.art.game("temporada") + "</span>" +
+      '<span class="grow"><small>' + esc(t("g6.season")) + "</small><b>" + esc(look.title) + '</b><span class="jg-stars">' + stars(P.stars("temporada", bests)) + "</span></span>" +
+      '<span class="jg-go-play">' + esc(t("fr.play")) + "</span></button>" +
+      '<button type="button" class="jg-go" data-game="' + esc(main) + '"><span class="jg-go-art">' + VSPG.art.game(main) + "</span>" +
       '<span class="jg-go-txt"><span class="grow"><b>' + esc(t("g5.continue", P.title(main), st)) + "</b><small>" +
       esc(!last.length ? t("g5.continue_first") : left != null ? t("g5.next_star", left) : t("g5.all_stars")) + "</small></span>" +
       '<span class="jg-go-play">' + esc(t("fr.play")) + "</span></span></button>" +
       '<div class="jg-open"><b>' + esc(next ? t("g5.to_open", next.left, P.title(next.game)) : t("g5.all_open")) + "</b>" + (next ? bar((need - next.left) / need) : "") + "</div>" +
-      (recent.length ? '<h2 class="jg-sec">' + esc(t("g5.last")) + '</h2><div class="jg-grid">' + recent.map(function (g) { return gameTile(g, bests, look); }).join("") + "</div>" : "") +
+      // 🎲 K10 a random open game
+      '<button type="button" class="jg-btn ghost wide jg-surprise" id="jg-surprise"><span>' + esc(t("g6.surprise")) + "</span><small>" + esc(t("g6.surprise_text")) + "</small></button>" +
+      // K9 the last played, a row of small chips
+      (recent.length ? '<div class="jg-lastrow"><span class="jg-lastlbl">' + esc(t("g5.last")) + "</span>" + recent.map(function (g) {
+        return '<button type="button" class="jg-lastchip" data-game="' + esc(g) + '"><span aria-hidden="true">' + (P.game(g).emoji || "🏐") + "</span>" + esc(P.title(g)) + "</button>";
+      }).join("") + "</div>" : "") +
       '<h2 class="jg-sec">' + esc(t("g5.all")) + '</h2><div class="jg-grid">' + rest.map(function (g) { return gameTile(g, bests, look); }).join("") + "</div>";
   }
 
@@ -154,12 +183,15 @@
     tab = TABS.some(function (x) { return x[0] === tab; }) ? tab : "juga";
     document.title = t("hub.site_title");
     var bests = P.bests(), today = P.today(), look = P.seasonLook(today);
-    var snd = VSPG.sfx && VSPG.sfx.soundsOn(), vib = !VSPG.sfx || VSPG.sfx.vibrationOn();
     var dGame = P.daily.game(today), dBest = P.dailyBest(today), streak = P.streak(today);
     var unseen = P.unseenMedals(), nick = P.nickname(), body;
+    var T = VSPG.together, dDone = dBest > 0;
+    var wS = T ? T.wordStatus() : null, qS = T ? T.quizStatus() : null;
+    var nDone = [dDone, P.challenge.done(today), wS && wS.done, qS && qS.done].filter(Boolean).length, nAll = T ? 4 : 2;
     if (tab === "reptes") body =
+      todayHead(today, nDone, nAll) +
       // daily challenge
-      '<section class="jg-daily"><h2>' + esc(t("fr.daily_tag")) + "</h2>" +
+      '<section class="jg-daily"><h2>' + esc(t("fr.daily_tag")) + state(dDone, dDone ? t("g6.daily_res", dBest) : "") + "</h2>" +
       "<p>" + th("hub.daily_desc", "<b>" + esc(P.title(dGame)) + "</b>") + "</p>" +
       '<div class="jg-row between"><span class="jg-acc">' + esc(t("hub.daily_best", dBest)) + "</span>" +
       (streak > 0 ? "<b>" + esc(streak === 1 ? t("hub.streak1") : t("hub.streak", streak)) + "</b>" : "") + "</div>" +
@@ -172,30 +204,22 @@
       (P.matchDay(today) ? '<section class="jg-daily jg-matchday"><h2>' + esc(t("hub.matchday_title")) + "</h2><p>" + esc(t("hub.matchday_text")) + "</p></section>" : "") +
       (VSPG.together ? VSPG.together.wordCard() + VSPG.together.quizCard() : "");
     else if (tab === "equips") body =
-      (VSPG.together ? VSPG.together.goalCard() : "") +
-      tile("🤝", t("hub.league"), t("league.my_points", P.leaguePoints()), "ranking=lliga") +
+      // 🎮 K7 (app 02.00.01) the nickname first when there is none, the goal with the teams, the podium and the league
+      (nick ? "" : '<section class="jg-daily jg-alias"><p>' + esc(t("g6.alias_text")) + "</p>" +
+        '<div class="jg-row"><button type="button" class="jg-btn primary" id="jg-alias-set">✏️ ' + esc(t("g6.alias_title")) + "</button></div></section>") +
+      (T ? T.goalCard() : "") +
+      '<section class="jg-daily jg-podium-box"><h2>' + esc(t("g6.podium")) + '</h2><div id="jg-podium"><div class="jg-spinner small"></div></div></section>' +
+      tile("🤝", t("hub.league"), t("league.my_points", P.leaguePoints()), "ranking=lliga") + '<p class="jg-acc jg-leaguepos" id="jg-leaguepos"></p>' +
       '<button type="button" class="jg-btn primary wide big" data-go="ranking">' + esc(t("hub.ranking_btn")) + "</button>" +
-      '<p class="jg-nick">' + (nick ? th("hub.playing_as", "<b>" + esc(nick) + "</b>") : esc(t("fr.nick_none"))) + "</p>" +
-      '<div class="jg-center"><button type="button" class="jg-link" id="jg-nick-edit">' + esc(nick ? t("hub.nick_edit") : t("hub.nick_set")) + "</button></div>";
-    else if (tab === "colleccio") body =
-      '<div class="jg-hero"><div class="jg-hero-pili"></div></div>' +
-      tile("🐣", t("hub.pet"), "", "pili") +
-      tile("🏅", t("hub.medals") + (unseen > 0 ? " •" : ""), t("hub.count", P.medals().length, P.MEDALS.length), "medalles") +
-      tile("🃏", t("hub.album"), t("hub.count", P.uniqueCromos(), P.REGULAR.length), "album") +
-      tile("🎯", t("mis.title"), t("mis.count", P.missionsDone(), P.IDS.length * 3), "missions") +
-      // 🧒 J12 the little ones' mode
-      '<button type="button" class="jg-tile" id="jg-little" role="switch" aria-checked="' + (VSP.store("jocs_little") === "1") + '"><span class="jg-emoji" aria-hidden="true">🧒</span>' +
-      '<span class="grow"><b>' + esc(t("g5.little")) + '</b><br><small>' + esc(t("g5.little_text")) + '</small></span><span class="jg-tsub">' + (VSP.store("jocs_little") === "1" ? "✅" : "⬜") + "</span></button>" +
-      saveBoxHtml() + langsHtml();
+      (nick ? '<p class="jg-nick">' + th("hub.playing_as", "<b>" + esc(nick) + "</b>") + "</p>" +
+        '<div class="jg-center"><button type="button" class="jg-link" id="jg-nick-edit">' + esc(t("hub.nick_edit")) + "</button></div>" : "");
+    else if (tab === "colleccio") body = collectionHtml(unseen);
     else body = playTab(bests, look);
     var html = '<div class="jg-page jg-hub"><header class="jg-head"><a class="jg-back" href="../#club" aria-label="' + esc(t("hub.back_site")) + '">←</a>' +
       '<button type="button" class="jg-crest" id="jg-crest" aria-label="' + esc(t("sec.crest")) + '"><img src="../live/logo.jpg" alt=""></button>' +
       "<h1>" + esc(t("g5.short_title")) + "</h1>" +
-      // 🔊📳 J-21/J-24 the games' sounds and vibration
-      '<span class="jg-hubsw"><button type="button" id="jg-snd" aria-pressed="' + !!snd + '" aria-label="' + esc(t(snd ? "hub.sounds_on" : "hub.sounds_off")) + '">' + swIcon("snd", snd) + "</button>" +
-      '<button type="button" id="jg-vib" aria-pressed="' + !!vib + '" aria-label="' + esc(t(vib ? "hub.vibration_on" : "hub.vibration_off")) + '">' + swIcon("vib", vib) + "</button>" +
-      // ⏰ app 01.74.01 break reminder every 10 minutes of play
-      '<button type="button" id="jg-pt" aria-pressed="' + VSPG.playTime.on() + '" aria-label="' + esc(t("pt.set")) + '" title="' + esc(t("pt.set")) + '">' + (VSPG.playTime.on() ? "⏰" : "🔕") + "</button></span>" +
+      // ⚙️ K8 (app 02.00.01) sounds, vibration, the break reminder, little ones, language and the code: in «Ajustos dels jocs»
+      '<button type="button" class="jg-gear" id="jg-settings" data-go="ajustos" aria-label="' + esc(t("g6.settings")) + '" title="' + esc(t("g6.settings")) + '">⚙️</button>' +
       '<span class="jg-total" aria-label="' + esc(t("hub.stars", P.totalStars(bests), P.maxStars())) + '">⭐ ' + P.totalStars(bests) + "</span></header>" +
       '<div class="jg-wrap">' + body +
       '<p class="jg-foot">Club Vòlei Santpedor · <a href="../">' + esc(t("hub.foot_site")) + '</a> · <a href="../app/">' + esc(t("hub.foot_app")) + "</a></p></div>" +
@@ -203,7 +227,7 @@
         return '<button type="button" role="tab" data-tab="' + x[0] + '" aria-selected="' + (x[0] === tab) + '"><i aria-hidden="true">' + x[1] + "</i>" + esc(t(x[2])) + "</button>";
       }).join("") + "</nav></div>";
     root.innerHTML = html;
-    if (tab === "colleccio") VSPG.piliWidget(root.querySelector(".jg-hero-pili"), 120, { mood: "cheer", style: "spiker", prop: VSPG.propFor(look.festivity) });
+    if (tab === "colleccio") VSPG.piliWidget(root.querySelector(".jg-hero-pili"), 120, { mood: "cheer", style: "spiker", prop: VSPG.propFor(look.festivity) || (VSPG.myProp ? VSPG.myProp() : null) });   // 👗 S12 the secret wardrobe
     VSP.each("[data-game]", function (b) { b.onclick = function () { openGame(b.getAttribute("data-game")); }; }, root);
     VSP.each("[data-go]", function (b) { b.onclick = function () { hub.go(b.getAttribute("data-go")); }; }, root);
     VSP.each("[data-tab]", function (b) {
@@ -211,18 +235,97 @@
     }, root);
     if (VSP.$("jg-daily-play")) VSP.$("jg-daily-play").onclick = function () { hub.go("joc=" + dGame + "&diari=1"); };
     if (VSP.$("jg-week-play")) VSP.$("jg-week-play").onclick = function () { hub.go("joc=" + P.challenge.game(P.today()) + "&repte=1"); };
-    if (VSP.$("jg-snd")) VSP.$("jg-snd").onclick = function () { VSPG.sfx.setSounds(!VSPG.sfx.soundsOn()); renderHub(tab); };
-    if (VSP.$("jg-vib")) VSP.$("jg-vib").onclick = function () { VSPG.sfx.setVibration(!VSPG.sfx.vibrationOn()); renderHub(tab); };
-    if (VSP.$("jg-pt")) VSP.$("jg-pt").onclick = function () { VSPG.playTime.setOn(!VSPG.playTime.on()); renderHub(tab); };
     if (VSP.$("jg-nick-edit")) VSP.$("jg-nick-edit").onclick = function () { nicknameDialog(function () { renderHub(tab); }); };
+    if (VSP.$("jg-alias-set")) VSP.$("jg-alias-set").onclick = function () { nicknameDialog(function () { renderHub(tab); }); };
+    if (VSP.$("jg-surprise")) VSP.$("jg-surprise").onclick = function () {
+      var x = P.surprise(P.bests(), Math.random);
+      hub.go("joc=" + x.game + (x.variant !== "NORMAL" ? "&v=" + x.variant : ""));
+    };
     VSP.$("jg-crest").onclick = crestTap;
     if (tab === "reptes") bindFestive();
-    if (tab === "equips" && VSPG.together) VSPG.together.bindGoal(root);
-    if (tab === "colleccio") {
-      VSP.$("jg-little").onclick = function () { VSP.store("jocs_little", VSP.store("jocs_little") === "1" ? null : "1"); rerenderKeepingScroll(); };
-      bindSaveBox();
-      VSP.each("[data-lang]", function (b) { b.onclick = function () { setLang(b.getAttribute("data-lang")); }; }, root);
+    if (tab === "equips") { if (T) T.bindGoal(root); bindTeams(); }
+    if (tab === "colleccio") { var hp = root.querySelector(".jg-hero-pili"); if (hp) hp.onclick = function () { hub.go("pili"); }; }
+  }
+
+  /** 🎮 K8 (app 02.00.01) the collection: the Pili with her level, the last medals, a corner of the album and the missions. */
+  function collectionHtml(unseen) {
+    var level = P.pet.level(P.petState().xp), earned = P.medals(), owned = P.album();
+    var shelf = earned.slice(-3).reverse().map(function (id) { var m = P.medal(id); return m ? '<span class="jg-shelf-m" title="' + esc(m.title) + '">' + m.emoji + "</span>" : ""; }).join("");
+    var mini = P.REGULAR.slice(0, 12).map(function (c) { return owned[c.id] > 0 ? '<span class="got">' + c.emoji + "</span>" : "<span>?</span>"; }).join("");
+    return '<button type="button" class="jg-hero" aria-label="' + esc(t("hub.pet")) + '"><span class="jg-hero-pili"></span><b class="jg-hero-lv">🐣 ' + esc(t("hub.pet")) + " · " + esc(t("pet.level", level)) + "</b></button>" +
+      '<button type="button" class="jg-shelf" data-go="medalles"><span class="jg-row between"><b>🏅 ' + esc(t("g6.shelf")) + (unseen > 0 ? " •" : "") + "</b>" +
+      '<span class="jg-tsub">' + esc(t("hub.count", earned.length, P.MEDALS.length)) + "</span></span>" +
+      '<span class="jg-shelf-row">' + (shelf || '<small>' + esc(t("g6.shelf_none")) + "</small>") + "</span></button>" +
+      '<button type="button" class="jg-shelf" data-go="album"><span class="jg-row between"><b>🃏 ' + esc(t("hub.album")) + "</b>" +
+      '<span class="jg-tsub">' + esc(t("hub.count", P.uniqueCromos(), P.REGULAR.length)) + '</span></span><span class="jg-minialbum" aria-hidden="true">' + mini + "</span></button>" +
+      tile("🎯", t("mis.title"), t("mis.count", P.missionsDone(), P.IDS.length * 3), "missions");
+  }
+
+  /** 🎮 K7 the podium of this week's challenge and the position of my team in the league (read once per visit). */
+  var leagueCache = null;
+  function bindTeams() {
+    var pod = VSP.$("jg-podium"), pos = VSP.$("jg-leaguepos"), today = P.today();
+    function podium() {
+      if (!pod || !pod.isConnected) return;
+      if (weekCache.error) { pod.innerHTML = '<p class="jg-small">' + esc(t("rank.offline")) + "</p>"; return; }
+      var top = P.weekRank.rank(weekCache.docs, P.challenge.week(today)).slice(0, 3);
+      pod.innerHTML = top.length ? '<div class="jg-podium">' + top.map(function (e, i) {
+        return '<div class="jg-pod p' + (i + 1) + (e.uid === weekCache.uid ? " me" : "") + '"><span>' + medal(i + 1) + "</span><b>" + esc(e.name) + "</b><small>" + e.score + "</small></div>";
+      }).join("") + "</div>" : '<p class="jg-small">' + esc(t("g6.podium_none")) + "</p>";
     }
+    if (pod) {
+      if (!P.rankingOn()) pod.innerHTML = '<p class="jg-small">' + esc(t("rank.off")) + "</p>";
+      else if (weekCache && !weekCache.loading) podium();
+      else if (!weekCache) {
+        var mine = weekCache = { loading: true };
+        P.weekRank.load().then(function (r) { mine.docs = r.docs; mine.uid = r.uid; }, function () { mine.error = true; mine.docs = []; })
+          .then(function () { mine.loading = false; if (weekCache === mine) podium(); });
+      }
+    }
+    var team = P.team();
+    if (!pos || team == null || !P.rankingOn()) return;
+    function league() {
+      if (!pos.isConnected || !leagueCache.docs) return;
+      var table = P.leagueTable(leagueCache.docs), i = -1;
+      table.forEach(function (r, k) { if (r.team === team) i = k; });
+      if (i >= 0) pos.textContent = t("g6.league_pos", teamName(team), i + 1, table.length);
+    }
+    if (rankCache && !rankCache.loading && !rankCache.error) { leagueCache = rankCache; league(); return; }
+    if (leagueCache) { if (!leagueCache.loading) league(); return; }
+    var lc = leagueCache = { loading: true };
+    P.board.load().then(function (r) { lc.docs = r.docs; }, function () { lc.docs = null; }).then(function () { lc.loading = false; league(); });
+  }
+
+  /** ⚙️ K8 (app 02.00.01) «Ajustos dels jocs»: sounds, vibration, the break reminder, little ones (and the voice), less motion, language and the code. */
+  function setRow(id, emoji, title, text, on, inner) {
+    return '<div class="jg-setrow"><span class="jg-emoji" aria-hidden="true">' + emoji + '</span><span class="grow"><b>' + esc(title) + "</b>" + (text ? "<small>" + esc(text) + "</small>" : "") + "</span>" +
+      (inner || '<button type="button" class="jg-switch" id="' + id + '" role="switch" aria-checked="' + !!on + '" aria-label="' + esc(title) + '"><i></i></button>') + "</div>";
+  }
+  function renderSettings() {
+    var snd = VSPG.sfx && VSPG.sfx.soundsOn(), vib = !VSPG.sfx || VSPG.sfx.vibrationOn(), little = VSP.store("jocs_little") === "1";
+    var body = page(t("g6.settings"),
+      '<section class="jg-settings">' +
+      // 🔊📳 J-21/J-24 the games' sounds and vibration (the drawn switches of vsp-v109)
+      setRow("", "🔊", t("g6.sounds"), "", snd, '<button type="button" class="jg-sw" id="jg-snd" aria-pressed="' + !!snd + '" aria-label="' + esc(t(snd ? "hub.sounds_on" : "hub.sounds_off")) + '">' + swIcon("snd", snd) + "</button>") +
+      setRow("", "📳", t("g6.vibration"), "", vib, '<button type="button" class="jg-sw" id="jg-vib" aria-pressed="' + !!vib + '" aria-label="' + esc(t(vib ? "hub.vibration_on" : "hub.vibration_off")) + '">' + swIcon("vib", vib) + "</button>") +
+      // ⏰ app 01.74.01 break reminder every 10 minutes of play
+      setRow("", "⏰", t("g6.break"), t("g6.break_text"), VSPG.playTime.on(), '<button type="button" class="jg-sw" id="jg-pt" aria-pressed="' + VSPG.playTime.on() + '" aria-label="' + esc(t("pt.set")) + '" title="' + esc(t("pt.set")) + '">' + (VSPG.playTime.on() ? "⏰" : "🔕") + "</button>") +
+      // 🧒 J12 the little ones' mode and, with it, 🗣️ K11 the voice
+      setRow("jg-little", "🧒", t("g5.little"), t("g5.little_text"), little) +
+      (little ? setRow("jg-voice", "🗣️", t("g6.voice"), t("g6.voice_text"), VSPG.voice.on()) : "") +
+      // ♿ K13
+      setRow("jg-calm", "🐢", t("g6.less_motion"), t("g6.less_motion_text"), VSP.store("jocs_less_motion") === "1") +
+      "</section>" +
+      '<h3 class="jg-sec small">' + esc(t("hub.lang")) + "</h3>" + langsHtml() + saveBoxHtml());
+    function again() { var y = window.pageYOffset; renderSettings(); window.scrollTo(0, y); }
+    VSP.$("jg-snd").onclick = function () { VSPG.sfx.setSounds(!VSPG.sfx.soundsOn()); again(); };
+    VSP.$("jg-vib").onclick = function () { VSPG.sfx.setVibration(!VSPG.sfx.vibrationOn()); again(); };
+    VSP.$("jg-pt").onclick = function () { VSPG.playTime.setOn(!VSPG.playTime.on()); again(); };
+    VSP.$("jg-little").onclick = function () { VSP.store("jocs_little", VSP.store("jocs_little") === "1" ? null : "1"); again(); };
+    if (VSP.$("jg-voice")) VSP.$("jg-voice").onclick = function () { VSPG.voice.set(!VSPG.voice.on()); again(); };
+    VSP.$("jg-calm").onclick = function () { VSPG.setLessMotion(VSP.store("jocs_less_motion") !== "1"); again(); };
+    bindSaveBox();
+    VSP.each("[data-lang]", function (b) { b.onclick = function () { setLang(b.getAttribute("data-lang")); }; }, body);
   }
 
   // ---- 🪵 caga tió (24-25 December) and 🍇 the 12 grapes (31 December 23:55 – 00:05), as in the app (Eggs4.kt)
@@ -414,7 +517,7 @@
   }
   function rerenderKeepingScroll() {
     var y = window.pageYOffset;
-    renderHub(parseHash().tab);
+    if ("ajustos" in parseHash()) renderSettings(); else renderHub(parseHash().tab);
     window.scrollTo(0, y);
   }
   function bindSaveBox() {

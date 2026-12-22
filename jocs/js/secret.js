@@ -296,57 +296,247 @@
     });
   };
 
+  // ---------------------------------------------------------------- 🛡️ S1–S16 (app 02.00.01): what the new room keeps
+
+  /** 📖 S5 the book: the app's secrets (SecretEgg, same order) + 🧩 the riddle and ✨ the golden room. */
+  S.EGGS = ["CREST", "PATH", "LEGEND", "LIVE_CODES", "CLUB_CODE", "CREDITS", "RUNNER", "BEACH", "BALL_RAIN", "GLASSES", "MANUAL_PILI",
+    "TICKLES", "BEATBOX", "SLEEPY", "FOUNDING", "HALLOWEEN", "REIS", "APP_BDAY", "TIO", "GRAPES", "SCORE_2014", "COMEBACK",
+    "GOLD_COIN", "DJ", "HANGING", "SEASON_END", "BOOKWORM", "ENIGMA", "GOLDEN"];
+  S.EGG_EMOJI = ["🛡️", "🗺️", "👑", "🔐", "🔑", "🎬", "🏃", "🏖️", "🌧️", "👓", "🔎", "🤭", "🎤", "💤", "🕗", "🎃", "🎁", "🎂", "🪵", "🍇",
+    "🔢", "🔥", "🌟", "🪩", "🙃", "😴", "🤓", "🧩", "✨"];
+  /** Days after finding the room when a hidden page shows its second clue. */
+  S.HINT2_DAYS = 14;
+  /** What this browser shows was found (EggBookLogic.derived: counters and stickers, synced with the progress code) + marked here. */
+  S.bookFound = function (counts, album, marked) {
+    function c(k) { return (counts[k] || 0) > 0; }
+    var out = {};
+    (marked || []).forEach(function (e) { if (S.EGGS.indexOf(e) >= 0) out[e] = true; });
+    if (c(P.COUNTER.SECRET_DOOR) || album.escut_secret) out.CREST = true;
+    if (c(P.COUNTER.SECRET_PATH) || Object.keys(album).some(function (k) { return k.indexOf("sec_") === 0; })) out.PATH = true;
+    if (album.sec_llegenda) out.LEGEND = true;
+    if (P.SECRET_CODES.some(function (k) { return c(k); })) out.LIVE_CODES = true;
+    if (c(P.COUNTER.CLUB_CODES)) out.CLUB_CODE = true;
+    if (album.reis_regal) out.REIS = true;
+    if (album.aniversari_app) out.APP_BDAY = true;
+    if (album.tio_nadal) out.TIO = true;
+    if (album.any_nou) out.GRAPES = true;
+    if (album.rata_biblioteca) out.BOOKWORM = true;
+    if (album.sala_daurada) out.GOLDEN = true;
+    return S.EGGS.filter(function (e) { return out[e]; });
+  };
+  S.found7 = function () { return S.bookFound(P.counters(), P.album(), strList(get("book", []))); };
+  S.markEgg = function (e) { var l = strList(get("book", [])); if (l.indexOf(e) < 0) { l.push(e); set("book", l); } };
+  /** S5 the second clue shows when the room was found [days] or more days ago. Pure. */
+  S.showHint2 = function (found, today, days) { return !!found && P.epochDay(today) - P.epochDay(found) >= (days == null ? S.HINT2_DAYS : days); };
+
+  /** 🧩 S11 the riddle of the week: the same for everybody, no internet. Accepted answers (any language). */
+  S.ENIGMA_ANSWERS = [["bloqueig", "bloqueo", "block", "bloc"], ["rotacio", "rotación", "rotation", "rotar", "rotate"], ["libero", "líbero", "libero"], ["col·locació", "colocación", "set", "setting", "colocacion", "collocacio", "colocar"], ["servei", "saque", "serve", "servicio", "service"], ["sis", "seis", "six", "6"], ["25", "vint-i-cinc", "veinticinco", "twenty-five", "twentyfive"], ["2014"], ["pili", "la pili"], ["platja", "playa", "beach", "sorra", "arena", "sand"], ["dins", "dentro", "in"], ["quatre tocs", "cuatro toques", "four hits", "4 tocs", "falta", "fault", "foul"], ["rematada", "remate", "spike", "atac", "ataque", "attack"], ["avantbraços", "antebrazos", "forearm", "bump", "avantbracos", "antebrazo", "dig", "forearm pass"], ["peu", "pie", "foot", "peus", "pies", "feet"], ["xarxa", "red", "net"]];
+  S.enigmaIndex = function (iso) { return floorMod(S.weekIndex(iso), S.ENIGMA_ANSWERS.length); };
+  /** "Col·locació!" → "collocacio": lower case, no accents, only letters and digits, without a leading article. Pure. */
+  S.normAnswer = function (s) {
+    s = String(s == null ? "" : s).toLowerCase();
+    try { s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {}
+    s = s.replace(/^\s*(el|la|els|les|l'|l’|un|una|the|a|an|los|las)\s+/, "").replace(/^\s*l['’]/, "");
+    return s.replace(/[^a-z0-9]/g, "");
+  };
+  S.enigmaOk = function (i, answer) {
+    var a = S.normAnswer(answer);
+    return !!a && (S.ENIGMA_ANSWERS[i] || []).some(function (x) { return S.normAnswer(x) === a; });
+  };
+  function enigmaState(today) { var e = get("enigma", {}) || {}; return e.week === S.week(today) ? { solved: !!e.solved, tries: num(e.tries) } : { solved: false, tries: 0 }; }
+  S.enigmaState = enigmaState;
+  /** A try: true if right (the first riddle ever solved is a page of the book). */
+  S.enigmaTry = function (answer, today) {
+    today = today || P.today();
+    var st = enigmaState(today), ok = S.enigmaOk(S.enigmaIndex(today), answer);
+    set("enigma", { week: S.week(today), solved: st.solved || ok, tries: st.tries + (st.solved ? 0 : 1) });
+    if (ok) S.markEgg("ENIGMA");
+    return ok;
+  };
+
+  /** 👗 S12 the wardrobe: the Pili's secret clothes and what opens them (secrets found; the cape: the golden room). */
+  S.WARDROBE = [{ id: "crown", need: 0 }, { id: "barretina", need: 4 }, { id: "headphones", need: 8 }, { id: "tophat", need: 12 }, { id: "cape", gold: true }];
+  S.wardrobeOpen = function (w, found, gold) { return w.gold ? !!gold : found >= w.need; };
+  S.goldDone = function () { return P.count(P.COUNTER.SECRET_GOLD) > 0 || !!P.album().sala_daurada; };
+  /** The Pili's chosen secret clothes (null = none, or no longer open). */
+  VSPG.myProp = function () {
+    var id = get("pili_prop", null);
+    var w = S.WARDROBE.filter(function (x) { return x.id === id; })[0];
+    return w && S.found() && S.wardrobeOpen(w, S.found7().length, S.goldDone()) ? id : null;
+  };
+
+  /** 🔑 S10 the day each code sticker was got (from 02.00.01 on). */
+  S.codeDays = function () { var m = get("sec_code_days", {}) || {}; return typeof m === "object" ? m : {}; };
+  function markCodeDay(prize, today) { var m = S.codeDays(); if (!m[prize]) { m[prize] = today || P.today(); set("sec_code_days", m); } }
+  /** S10 the board's clue in config/app (pista_codi + pista_fins), or null. Pure. */
+  S.codeHint = function (cfg, now) {
+    var l = cfg && cfg.pista_codi, until = cfg && Number(cfg.pista_fins) || 0;
+    return (l === "pavello" || l === "xarxes" || l === "partit") && until > now ? l : null;
+  };
+
+  var cfgRead = null, lastRoot = null;
+  function cfgNow() {
+    if (VSP.config && "pista_codi" in VSP.config) return VSP.config;
+    if (!cfgRead && VSP.fs && VSP.fs.get) {
+      cfgRead = { loading: true };
+      VSP.fs.get("config/app").then(function (o) { cfgRead = VSP.parseConfig(o); if (S.codeHint(cfgRead, Date.now()) && lastRoot && lastRoot.querySelector(".jg-codegrid")) { var y = window.pageYOffset; S.renderRoom(lastRoot, false); window.scrollTo(0, y); } },
+        function () { cfgRead = {}; });
+    }
+    return cfgRead;
+  }
+
+  /** S3 days left of the weekly challenge (0 = today is Sunday). Pure. */
+  S.daysLeft = function (iso) { var day = P.epochDay(iso || P.today()); return 6 - floorMod(day + 3, 7); };
+
+  /** S7 where the player is on the path: the last open stop. Pure. */
+  S.here = function (bests) { var h = 0; S.GAMES.forEach(function (g, i) { if (S.open(g, bests)) h = i; }); return h; };
+
+  /** S6 «2 de novembre de 2026» in the language of the page. */
+  S.longDate = function (iso) {
+    if (!iso || !P.validDay(iso)) return "—";
+    var p = iso.split("-"), d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    try { return d.toLocaleDateString({ ca: "ca-ES", es: "es-ES", en: "en-GB" }[VSPG.lang] || "ca-ES", { day: "numeric", month: "long", year: "numeric" }); }
+    catch (e) { return iso; }
+  };
+
   // ---------------------------------------------------------------- the room (SecretRoomScreen)
 
   var esc = function (s) { return VSP.esc(s); };
-  var rankState = null;   // {loading, docs, uid, error, waiters} while the room is shown
+  var rankState = null;   // {loading, docs, uid, error} while the room is shown
   var rankTab = "setmana";
   var codeMsg = null;     // {text, bad}
+  var enigmaMsg = null;   // {text, bad}
+  var bookPage = -1;      // -1: the first hidden page
+  var mapSel = -1;        // the stop open in the map's card (-1: where the player is)
+  S.TABS = ["cami", "repte", "arxiu", "rank"];
+  function roomTab() { var x = get("sec_tab", "cami"); return S.TABS.indexOf(x) >= 0 ? x : "cami"; }
 
   function starStr(n) { var s = ""; for (var i = 0; i < S.MAX_STARS; i++) s += i < n ? "★" : "☆"; return s; }
   function card(emoji, title, body, cls) {
-    return '<section class="jg-scard' + (cls ? " " + cls : "") + '"><h2>' + emoji + " " + esc(title) + "</h2>" + body + "</section>";
+    return '<section class="jg-scard' + (cls ? " " + cls : "") + '"><h2>' + (emoji ? emoji + " " : "") + esc(title) + "</h2>" + body + "</section>";
+  }
+  function stateTag(done) { return VSPG.hub && VSPG.hub.state ? VSPG.hub.state(done) : ""; }
+
+  // ---- 🗺️ Camí: welcome, the map, the golden door
+  function heroHtml(bests, found) {
+    return '<div class="jg-s7hero"><div class="jg-hero-pili" id="jg-sec-pili"></div><div><b>' + esc(t("s7.back")) + "</b><p>" +
+      esc(t("s7.back_text", S.totalStars(bests), S.maxStars(), found, S.EGGS.length)) + "</p></div></div>";
+  }
+  /** S7 the stops along a winding path (x, y in % of the map). */
+  var STOPS = [[20, 95], [62, 88], [66, 77], [32, 68], [36, 58], [72, 49], [63, 39], [28, 32], [37, 21], [67, 15], [80, 7], [50, 2]];
+  function mapHtml(bests) {
+    var here = S.here(bests), openN = S.GAMES.filter(function (g) { return S.open(g, bests); }).length;
+    var d = "M" + STOPS.map(function (p) { return (p[0] * 3) + " " + (p[1] * 4.6 + 12); }).join(" L");
+    var stops = S.GAMES.map(function (g, i) {
+      var open = S.open(g, bests), st = S.stars(g, bests[g.field] || 0), next = !open && i > 0 && S.open(S.GAMES[i - 1], bests);
+      var label = open ? g.title + " · " + t("hub.stars_aria", st) : next ? t("s7.stop", i + 1) + " · ?" : t("s7.stop", i + 1);
+      return '<button type="button" class="jg-stop' + (open ? " open" : next ? " next" : " off") + (i === here ? " here" : "") + (i === mapSel ? " sel" : "") +
+        '" data-stop="' + i + '" style="left:' + STOPS[i][0] + "%;top:" + STOPS[i][1] + '%" aria-label="' + esc(label) + '">' +
+        (open ? '<span aria-hidden="true">' + g.emoji + "</span>" : next ? "?" : "") + (open ? '<i aria-hidden="true">' + starStr(st).replace(/☆/g, "") + "</i>" : "") + "</button>";
+    }).join("");
+    return '<div class="jg-map" role="group" aria-label="' + esc(t("s7.map_aria", openN, S.GAMES.length)) + '"><svg viewBox="0 0 300 472" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path d="' + d + '" fill="none" stroke="#ffd23f" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round" opacity=".8"/></svg>' + stops +
+      '<div class="jg-map-pili" id="jg-map-pili" style="left:' + STOPS[here][0] + "%;top:" + STOPS[here][1] + '%" aria-hidden="true"></div></div>' +
+      '<div class="jg-stopcard" id="jg-stopcard" aria-live="polite">' + stopCard(mapSel < 0 ? here : mapSel, bests) + "</div>";
+  }
+  function stopCard(i, bests) {
+    var g = S.GAMES[i], open = S.open(g, bests), here = S.here(bests);
+    var team = esc(S.teamName(g) || "Pili");
+    if (open) {
+      var best = bests[g.field] || 0, st = S.stars(g, best);
+      return '<p class="jg-acc jg-small"><b>' + esc(t("s7.stop", i + 1)) + " · " + team + (i === here ? " · " + esc(t("s7.here")) : "") + "</b></p>" +
+        "<h3>" + g.emoji + " " + esc(g.title) + '</h3><p><span class="jg-sstars" aria-label="' + esc(t("hub.stars_aria", st)) + '">' + starStr(st) + "</span>" +
+        (best > 0 ? " · " + esc(t("g6.record", best)) : "") + '</p><div class="jg-row"><button type="button" class="jg-btn primary" data-sg="' + g.field + '">' + esc(t("sec.play")) +
+        '</button><button type="button" class="jg-btn ghost" data-rankof="' + g.field + '">' + esc(t("s7.stop_rank")) + "</button></div>";
+    }
+    var prev = S.GAMES[i - 1], nextUp = i > 0 && S.open(prev, bests);
+    var left = nextUp ? Math.max(1, S.OPEN_STARS - S.stars(prev, bests[prev.field] || 0)) : 0;
+    return '<p class="jg-acc jg-small"><b>' + esc(t("s7.stop", i + 1)) + " · " + team + "</b></p><h3>?</h3><p>" +
+      esc(nextUp ? t("s7.stop_next", left, prev.title) : t("s7.stop_far")) + "</p>";
+  }
+  function goldHtml(bests) {
+    if (!S.gold(bests)) return '<p class="jg-s7gold-locked">' + esc(t("s7.gd_locked", S.maxStars())) + "</p>";
+    return '<button type="button" class="jg-btn jg-s7gold-door wide big" id="jg-gold-door">' + esc(t("s7.gd_door")) + "</button>";
   }
 
+  // ---- 🗝️ Repte: the weekly challenge with its state and podium, and the riddle
   function weeklyHtml(today) {
-    var ch = S.challenge(today), v = P.variant(ch.variant);
-    return card("🗝️", t("sec.weekly_title"),
-      "<p>" + esc(t("sec.weekly_text", P.title(ch.game), v.emoji + " " + v.title)) + "</p>" +
-      '<p class="jg-acc"><b>' + esc(t("sec.best", S.weeklyBest(today))) + "</b></p>" +
-      '<button type="button" class="jg-btn primary" id="jg-sec-weekly">' + esc(t("sec.play")) + "</button>");
+    var ch = S.challenge(today), v = P.variant(ch.variant), best = S.weeklyBest(today), left = S.daysLeft(today);
+    var ends = left === 0 ? t("s7.w_ends_0") : left === 1 ? t("s7.w_ends_1") : t("s7.w_ends", left);
+    return '<section class="jg-scard"><div class="jg-s7head"><h2>🗝️ ' + esc(t("sec.weekly_title")) + "</h2>" + stateTag(best > 0) + "</div>" +
+      '<p class="jg-s7big">' + esc(P.title(ch.game)) + " · " + v.emoji + " " + esc(v.title) + "</p>" +
+      '<p class="jg-small">' + esc(t("sec.weekly_text", P.title(ch.game), v.emoji + " " + v.title)) + " · <b>" + esc(ends) + "</b></p>" +
+      '<div class="jg-row"><button type="button" class="jg-btn primary" id="jg-sec-weekly">' + esc(t("sec.play")) + '</button><span class="jg-acc"><b>' +
+      esc(best > 0 ? t("sec.best", best) : t("s7.w_best_none")) + "</b></span></div>" +
+      '<h3 class="jg-s7sub">' + esc(t("s7.podium")) + '</h3><div id="jg-s7podium" aria-live="polite"></div></section>';
+  }
+  function podiumBox() {
+    var box = VSP.$("jg-s7podium");
+    if (!box || !rankState) return;
+    if (rankState.loading) { box.innerHTML = '<div class="jg-center"><div class="jg-spinner" aria-label="' + esc(t("rank.loading")) + '"></div></div>'; return; }
+    if (rankState.error || !P.rankingOn()) { box.innerHTML = '<p class="jg-small">' + esc(t(rankState.error ? "rank.offline" : "rank.off")) + "</p>"; return; }
+    var ranked = S.rank(rankState.docs, "sec", S.WEEKLY_CAP, S.week(P.today()));
+    var me = ranked.map(function (e) { return e.uid; }).indexOf(rankState.uid);
+    if (!ranked.length) { box.innerHTML = '<p class="jg-small">' + esc(t("sec.ranking_empty")) + "</p>"; return; }
+    box.innerHTML = '<div class="jg-podium">' + [1, 0, 2].map(function (i) {
+      var e = ranked[i];
+      return '<div class="p' + (i + 1) + (e && e.uid === rankState.uid ? " me" : "") + '">' + (e ? '<span class="n">' + esc(e.name) + "</span><b>" + e.score + "</b>" : "") +
+        '<i>' + (i + 1) + "</i></div>";
+    }).join("") + '</div><p class="jg-small">' + esc(me >= 0 ? t("s7.pos", me + 1, ranked.length) : t("s7.pos_none")) + "</p>";
+  }
+  function enigmaHtml(today) {
+    var i = S.enigmaIndex(today), st = enigmaState(today);
+    var A = S.ENIGMA_ANSWERS[i], shown = /^\d+$/.test(A[0]) ? A[0] : A[{ ca: 0, es: 1, en: 2 }[VSPG.lang] || 0] || A[0];
+    return '<section class="jg-scard jg-s7enigma"><div class="jg-s7head"><h2>🧩 ' + esc(t("s7.en_title")) + "</h2>" + stateTag(st.solved) + "</div>" +
+      '<p class="jg-s7q">' + esc(t("s7.eq." + i)) + "</p>" +
+      (st.solved ? '<p class="jg-acc"><b>' + esc(t("s7.en_done", shown)) + "</b></p>" :
+        '<form class="jg-row" id="jg-en-form"><input class="jg-input grow" id="jg-en-input" maxlength="40" autocomplete="off" spellcheck="false" placeholder="' + esc(t("s7.en_answer")) +
+        '" aria-label="' + esc(t("s7.en_answer")) + '"><button type="submit" class="jg-btn primary">' + esc(t("s7.en_try")) + "</button></form>" +
+        (st.tries >= 3 ? '<p class="jg-small">' + esc(t("s7.en_hint", S.ENIGMA_ANSWERS[i][0].charAt(0).toUpperCase())) + "</p>" : "") +
+        '<p class="jg-small">' + esc(t("s7.en_prize")) + "</p>") +
+      '<p class="jg-msg' + (enigmaMsg && enigmaMsg.bad ? " bad" : "") + '" id="jg-en-msg" role="status" aria-live="polite">' + (enigmaMsg ? esc(enigmaMsg.text) : "") + "</p>" +
+      '<p class="jg-small">' + esc(t("s7.en_new")) + "</p></section>";
   }
 
-  function pathHtml() {
-    var bests = S.bests();
-    // 🎮 app 01.80.00 cards with a picture, as the hub: night and gold; locked ones only a silhouette with a «?»
-    var rows = '<div class="jg-grid">' + S.GAMES.map(function (g) {
-      var open = S.open(g, bests), st = S.stars(g, bests[g.field] || 0);
-      return '<button type="button" class="jg-gt jg-sgc' + (open ? "" : " locked") + '" data-sg="' + g.field + '"' + (open ? "" : " disabled") + ">" +
-        '<span class="jg-gt-art">' + VSPG.art.secret(g.base, open) +
-        (!open ? '<span class="jg-sgq" aria-hidden="true">?</span>' : !g.base ? '<span class="jg-sgq emoji" aria-hidden="true">' + g.emoji + "</span>" : "") + "</span>" +
-        '<span class="jg-gt-txt"><span class="jg-steam">' + esc(S.teamName(g) || "Pili") + "</span>" +
-        (open ? "<b>" + esc(g.title) + '</b><span class="jg-sstars" aria-label="' + esc(t("hub.stars_aria", st)) + '">' + starStr(st) + "</span>"
-          : '<span class="jg-lock">' + esc(t("g5.secret_locked")) + "</span>") + "</span></button>";
-    }).join("") + "</div>";
-    return card("🗺️", t("sec.path_title"), '<p class="jg-small">' + esc(t("sec.path_intro", S.totalStars(bests), S.maxStars())) + "</p>" + rows);
+  // ---- 📖 Arxiu: the book, the wardrobe, the codes and the statistics
+  function bookHtml(today) {
+    var found = S.found7(), n = S.EGGS.length;
+    if (bookPage < 0) { bookPage = 0; for (var k = 0; k < n; k++) if (found.indexOf(S.EGGS[k]) < 0) { bookPage = k; break; } }
+    var e = S.EGGS[bookPage], got = found.indexOf(e) >= 0, hint2 = S.showHint2(S.found(), today);
+    return '<section class="jg-scard"><div class="jg-s7head"><h2>' + esc(t("s7.bk_title")) + '</h2><span class="jg-acc"><b>' + esc(t("s7.bk_count", found.length, n)) + "</b></span></div>" +
+      '<div class="jg-bar" aria-hidden="true"><i style="width:' + Math.round(found.length / n * 100) + '%"></i></div>' +
+      '<div class="jg-page7' + (got ? "" : " hid") + '"><p class="k">' + esc(t("s7.bk_page", bookPage + 1, n)) + " · " + esc(t(got ? "s7.bk_found" : "s7.bk_hidden")) + "</p>" +
+      (got ? '<p class="t">' + S.EGG_EMOJI[bookPage] + " " + esc(t("s7.bt." + e)) + "</p>" :
+        '<p class="t">❓ «' + esc(t("s7.bh." + e)) + "»</p>" + (hint2 ? '<p class="h2">' + esc(t("s7.bk_hint2", t("s7.bh2." + e))) + "</p>" : "")) + "</div>" +
+      '<div class="jg-row jg-s7pager"><button type="button" class="jg-btn ghost" data-bk="-1" aria-label="' + esc(t("s7.bk_prev")) + '">‹</button><span class="jg-small">' +
+      esc(t("s7.bk_page", bookPage + 1, n)) + '</span><button type="button" class="jg-btn ghost" data-bk="1" aria-label="' + esc(t("s7.bk_next")) + '">›</button></div></section>';
   }
-
-  function rankingHtml() {
-    var tabs = [["setmana", "🗝️ " + t("sec.weekly_title")]].concat(S.GAMES.map(function (g) { return [g.field, g.emoji + " " + g.title]; }));
-    return card("🏆", t("sec.ranking_title"),
-      (P.nickname() ? "" : '<p class="jg-small">' + esc(t("sec.need_nick")) + "</p>") +
-      '<div class="jg-tabs" role="tablist">' + tabs.map(function (x) {
-        return '<button type="button" role="tab" class="jg-tab' + (x[0] === rankTab ? " on" : "") + '" aria-selected="' + (x[0] === rankTab) + '" data-stab="' + x[0] + '">' + esc(x[1]) + "</button>";
-      }).join("") + '</div><div id="jg-sec-rank"></div>');
+  function wardrobeHtml() {
+    var found = S.found7().length, gold = S.goldDone(), mine = VSPG.myProp();
+    var items = [{ id: null }].concat(S.WARDROBE).map(function (w) {
+      var open = !w.id || S.wardrobeOpen(w, found, gold), name = w.id ? t("s7.p_" + w.id) : t("s7.ar_none");
+      return '<button type="button" class="jg-ward' + (open ? "" : " locked") + (mine === w.id ? " on" : "") + '" data-prop="' + (w.id || "") + '"' + (open ? "" : " disabled") +
+        ' aria-pressed="' + (mine === w.id) + '"><span class="jg-ward-pili" data-wp="' + (open && w.id ? w.id : "") + '" aria-hidden="true"></span><b>' + esc(open ? name : "?") + "</b>" +
+        (open ? "" : '<small>' + esc(w.gold ? t("s7.ar_lock_gold") : t("s7.ar_lock", w.need)) + "</small>") + "</button>";
+    }).join("");
+    return card("", t("s7.ar_title"), '<p class="jg-small">' + esc(t("s7.ar_text")) + '</p><div class="jg-wardrobe">' + items + "</div>");
   }
-
   function codesHtml() {
+    var album = P.album(), days = S.codeDays(), got = S.CODE_PRIZES.filter(function (id) { return album[id]; }).length;
+    var hint = S.codeHint(cfgNow(), Date.now());
+    var grid = '<div class="jg-codegrid">' + S.CODE_PRIZES.map(function (id) {
+      var c = P.special(id), has = !!album[id];
+      return '<div class="jg-codec' + (has ? " got" : "") + '"><span aria-hidden="true">' + (has ? c.emoji : "?") + "</span><b>" + esc(has ? c.title : t("s7.cd_find")) + "</b>" +
+        (has && days[id] ? "<small>" + esc(S.longDate(days[id])) + "</small>" : "") + "</div>";
+    }).join("") + "</div>";
     return card("🔑", t("sec.codes_title"),
+      (hint ? '<p class="jg-codehint">' + esc(t("s7.cd_hint_" + hint)) + "</p>" : "") +
       "<p>" + esc(t("sec.codes_text")) + "</p>" +
       '<div class="jg-row"><input class="jg-input grow" id="jg-sec-code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="' +
       esc(t("sec.code_label")) + '" aria-label="' + esc(t("sec.code_label")) + '">' +
       '<button type="button" class="jg-btn primary" id="jg-sec-redeem" disabled>' + esc(t("sec.code_go")) + "</button></div>" +
-      '<p class="jg-msg' + (codeMsg && codeMsg.bad ? " bad" : "") + '" id="jg-sec-code-msg" role="status" aria-live="polite">' + (codeMsg ? esc(codeMsg.text) : "") + "</p>");
+      '<p class="jg-msg' + (codeMsg && codeMsg.bad ? " bad" : "") + '" id="jg-sec-code-msg" role="status" aria-live="polite">' + (codeMsg ? esc(codeMsg.text) : "") + "</p>" +
+      '<p class="jg-acc jg-small"><b>' + esc(t("s7.cd_count", got, S.CODE_PRIZES.length)) + "</b></p>" + grid);
   }
 
   /** The secret statistics (only in this browser; the counters also come with a progress code). */
@@ -364,7 +554,7 @@
       ["🏅", t("sec.st_medals", P.medals().length)],
       ["📡", t("sec.st_lives", counters[P.COUNTER.LIVES_FOLLOWED] || 0)],
       ["👏", t("sec.st_claps", counters[P.COUNTER.CLAPS] || 0, counters[P.COUNTER.DRUMS] || 0)],
-      ["🛡️", t("sec.st_found", S.found() || "—")]
+      ["🛡️", t("sec.st_found", S.longDate(S.found()))]
     ];
   };
   function statsHtml(today) {
@@ -373,10 +563,21 @@
     }).join("") + '<p class="jg-small">' + esc(t("sec.stats_note")) + "</p>");
   }
 
+  // ---- 🏆 Rànquings: one at a time, chosen from a short list (the stops open, and the weekly challenge)
+  function rankingHtml(bests) {
+    var opts = [["setmana", "🗝️ " + t("sec.weekly_title")]].concat(S.GAMES.filter(function (g) { return S.open(g, bests); }).map(function (g) { return [g.field, g.emoji + " " + g.title]; }));
+    if (!opts.some(function (o) { return o[0] === rankTab; })) rankTab = "setmana";
+    return card("🏆", t("sec.ranking_title"),
+      (P.nickname() ? "" : '<p class="jg-small">' + esc(t("sec.need_nick")) + "</p>") +
+      '<label class="jg-small" for="jg-s7rank">' + esc(t("s7.rank_pick")) + '</label><select class="jg-input jg-s7select" id="jg-s7rank">' + opts.map(function (o) {
+        return '<option value="' + o[0] + '"' + (o[0] === rankTab ? " selected" : "") + ">" + esc(o[1]) + "</option>";
+      }).join("") + '</select><p class="jg-acc" id="jg-s7mypos" aria-live="polite"></p><div id="jg-sec-rank"></div>');
+  }
   function showRank() {
+    podiumBox();
     var box = VSP.$("jg-sec-rank");
     if (!box || !rankState) return;
-    var hub = VSPG.hub;
+    var hub = VSPG.hub, pos = VSP.$("jg-s7mypos");
     if (!P.rankingOn()) { box.innerHTML = '<p class="jg-empty">' + esc(t("rank.off")) + "</p>"; return; }
     if (rankState.loading) { box.innerHTML = '<div class="jg-center"><div class="jg-spinner" aria-label="' + esc(t("rank.loading")) + '"></div></div>'; return; }
     if (rankState.error) {
@@ -389,6 +590,8 @@
     if (rankTab === "setmana") ranked = S.rank(docs, "sec", S.WEEKLY_CAP, S.week(P.today()));
     else if (rankTab === "runner") ranked = S.rankRunner(docs);
     else ranked = S.rankPath(docs, rankTab);
+    var me = ranked.map(function (e) { return e.uid; }).indexOf(rankState.uid);
+    if (pos) pos.innerHTML = ranked.length ? "<b>" + esc(me >= 0 ? t("s7.pos", me + 1, ranked.length) : t("s7.pos_none")) + "</b>" : "";
     box.innerHTML = hub.rankList(ranked, rankState.uid, t("sec.ranking_empty"));
     var ep = box.querySelector(".jg-empty-pili");
     if (ep) VSPG.piliWidget(ep, 90, { mood: "wink", style: "champion", prop: "crown" });
@@ -402,35 +605,111 @@
       .then(function () { mine.loading = false; if (rankState === mine) showRank(); });
   }
 
+  /** S1 the door: once a day, a tap goes in; never with «Menys moviment». */
+  function door(page) {
+    var today = P.today();
+    if (get("sec_door", null) === today || (VSPG.lessMotion && VSPG.lessMotion())) return;
+    set("sec_door", today);
+    var d = document.createElement("button");
+    d.type = "button"; d.className = "jg-door"; d.setAttribute("aria-label", t("s7.door_skip"));
+    d.innerHTML = '<span class="l"></span><span class="r"></span><b>' + esc(t("sec.title")) + "</b><small>" + esc(t("s7.door_skip")) + "</small>";
+    function go() { d.classList.add("open"); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 700); }
+    d.onclick = go;
+    page.appendChild(d);
+    setTimeout(go, 1600);
+  }
+
   /** Renders the room in [root] (hub.js routes #sala here). [fresh]: entering (not a re-render). */
   S.renderRoom = function (root, fresh) {
     var hub = VSPG.hub, today = P.today();
-    if (fresh) { rankState = null; codeMsg = null; }
+    lastRoot = root;
+    if (fresh) { rankState = null; codeMsg = null; enigmaMsg = null; bookPage = -1; mapSel = -1; }
     var justFound = fresh ? S.discover(today) : false;
-    var body = hub.page(t("sec.title"),
-      '<div class="jg-hero"><div class="jg-hero-pili" id="jg-sec-pili"></div><p>' + esc(t("sec.intro")) + "</p></div>" +
-      weeklyHtml(today) + pathHtml() + rankingHtml() + codesHtml() + statsHtml(today) +
+    var bests = S.bests(), found = S.found7().length, tab = roomTab();
+    var tabs = '<div class="jg-s7tabs" role="tablist">' + S.TABS.map(function (x) {
+      return '<button type="button" role="tab" class="' + (x === tab ? "on" : "") + '" aria-selected="' + (x === tab) + '" data-rtab="' + x + '">' + esc(t("s7.tab_" + (x === "rank" ? "rank" : x))) + "</button>";
+    }).join("") + "</div>";
+    var count = '<p class="jg-s7count" aria-label="' + esc(t("s7.counts_aria", S.totalStars(bests), S.maxStars(), found, S.EGGS.length)) + '">' +
+      S.totalStars(bests) + "/" + S.maxStars() + " ⭐ · " + found + "/" + S.EGGS.length + " 🔍</p>";
+    var content = tab === "repte" ? weeklyHtml(today) + enigmaHtml(today)
+      : tab === "arxiu" ? bookHtml(today) + wardrobeHtml() + codesHtml() + statsHtml(today)
+      : tab === "rank" ? rankingHtml(bests)
+      : heroHtml(bests, found) + card("🗺️", t("sec.path_title"), mapHtml(bests)) + goldHtml(bests);
+    var body = hub.page(t("sec.title"), count + tabs + content +
       '<button type="button" class="jg-btn outline wide big" id="jg-sec-games">🎮 ' + esc(t("sec.all_games")) + "</button>");
     var page = root.querySelector(".jg-page");
-    if (page) page.classList.add("jg-secret");
-    VSPG.piliWidget(VSP.$("jg-sec-pili"), 110, { mood: "wink", style: "champion", prop: "crown" });
-    VSP.$("jg-sec-weekly").onclick = function () { hub.go("setmanal"); };
-    VSP.each("[data-sg]", function (b) { b.onclick = function () { hub.go("secret=" + b.getAttribute("data-sg")); }; }, body);
-    VSP.each("[data-stab]", function (b) {
+    if (page) { page.classList.add("jg-secret", "jg-night"); if (fresh) door(page); }
+    var prop = VSPG.myProp() || "crown";
+    if (VSP.$("jg-sec-pili")) VSPG.piliWidget(VSP.$("jg-sec-pili"), 96, { mood: "wink", style: S.gold(bests) ? "legend" : "champion", prop: prop });
+    if (VSP.$("jg-map-pili")) VSPG.piliWidget(VSP.$("jg-map-pili"), 34, { mood: "happy", style: "champion", prop: prop, shadow: false });
+    VSP.each("[data-wp]", function (el) { VSPG.piliWidget(el, 56, { mood: "happy", style: "champion", prop: el.getAttribute("data-wp") || null, shadow: false }); }, body);
+    VSP.each("[data-rtab]", function (b) {
+      b.onclick = function () { set("sec_tab", b.getAttribute("data-rtab")); S.renderRoom(root, false); window.scrollTo(0, 0); };
+    }, body);
+    VSP.each("[data-stop]", function (b) {
       b.onclick = function () {
-        rankTab = b.getAttribute("data-stab");
-        VSP.each("[data-stab]", function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); }, body);
-        showRank();
+        mapSel = Number(b.getAttribute("data-stop"));
+        VSP.each("[data-stop]", function (x) { x.classList.toggle("sel", x === b); }, body);
+        VSP.$("jg-stopcard").innerHTML = stopCard(mapSel, bests);
+        bindStopCard(root, body);
       };
     }, body);
+    bindStopCard(root, body);
+    if (VSP.$("jg-sec-weekly")) VSP.$("jg-sec-weekly").onclick = function () { hub.go("setmanal"); };
+    if (VSP.$("jg-gold-door")) VSP.$("jg-gold-door").onclick = function () { hub.go("daurada"); };
+    if (VSP.$("jg-s7rank")) VSP.$("jg-s7rank").onchange = function () { rankTab = this.value; showRank(); };
+    VSP.each("[data-bk]", function (b) {
+      b.onclick = function () { bookPage = (bookPage + Number(b.getAttribute("data-bk")) + S.EGGS.length) % S.EGGS.length; S.renderRoom(root, false); };
+    }, body);
+    VSP.each("[data-prop]", function (b) {
+      b.onclick = function () { set("pili_prop", b.getAttribute("data-prop") || null); var y = window.pageYOffset; S.renderRoom(root, false); window.scrollTo(0, y); };
+    }, body);
+    var ef = VSP.$("jg-en-form");
+    if (ef) ef.onsubmit = function (e) {
+      e.preventDefault();
+      var v = VSP.$("jg-en-input").value;
+      if (!S.normAnswer(v)) return;
+      var ok = S.enigmaTry(v, today);
+      enigmaMsg = ok ? { text: t("s7.en_ok"), bad: false } : { text: t("s7.en_bad"), bad: true };
+      if (ok) { VSPG.sfx.play("star"); P.sync.pushAsync(); }
+      var y = window.pageYOffset; S.renderRoom(root, false); window.scrollTo(0, y);
+      if (!ok && VSP.$("jg-en-input")) VSP.$("jg-en-input").focus();
+    };
     VSP.$("jg-sec-games").onclick = function () { hub.go(""); };
-    bindCodes(root);
-    loadRank();
+    if (VSP.$("jg-sec-code")) bindCodes(root);
+    if (tab === "repte" || tab === "rank") loadRank();
     if (justFound) {
       var d = VSPG.modal(t("sec.found_title"), '<div class="jg-center"><div id="jg-sec-found-pili"></div></div><p>' + esc(t("sec.found_text")) + "</p>",
         [{ text: t("fr.go"), primary: true }]);
       VSPG.piliWidget(d.el.querySelector("#jg-sec-found-pili"), 100, { mood: "cheer", style: "champion", prop: "crown" });
     }
+    return body;
+  };
+  function bindStopCard(root, body) {
+    VSP.each("#jg-stopcard [data-sg]", function (b) { b.onclick = function () { VSPG.hub.go("secret=" + b.getAttribute("data-sg")); }; }, body);
+    VSP.each("#jg-stopcard [data-rankof]", function (b) {
+      b.onclick = function () { rankTab = b.getAttribute("data-rankof"); set("sec_tab", "rank"); S.renderRoom(root, false); window.scrollTo(0, 0); };
+    }, body);
+  }
+
+  /** ✨ S16 the golden room (#daurada): only with every stop at 5 ⭐. The first time: the golden sticker and the book's page. */
+  S.renderGold = function (root) {
+    var hub = VSPG.hub;
+    if (!S.gold(S.bests())) { hub.go("sala"); return null; }
+    var c = P.special("sala_daurada"), fresh = !P.album().sala_daurada;
+    if (fresh && c) { P.addCromo(c); S.markEgg("GOLDEN"); P.markPending(); P.sync.pushAsync(); VSPG.emit("progress"); }
+    var body = hub.page(t("s7.gd_title"),
+      '<div class="jg-goldroom"><div class="jg-gold-trophy" aria-hidden="true">🏆</div><div id="jg-gold-pili"></div>' +
+      "<h2>" + esc(t("s7.gd_legend", S.maxStars())) + "</h2><p><b>" + esc(t("s7.gd_made")) + "</b></p>" +
+      '<div class="jg-credits"><p>' + esc(t("s7.gd_c1")) + "</p><p>" + esc(t("s7.gd_c2")) + "</p><p>" + esc(t("s7.gd_c3")) + "</p></div>" +
+      '<button type="button" class="jg-btn big" id="jg-gold-tune">' + esc(t("s7.gd_play")) + "</button>" +
+      '<p class="jg-gold-cromo">' + (c ? c.emoji + " " + esc(t("s7.gd_cromo", c.title)) : "") + "</p><p>" + esc(t("s7.gd_cape")) + "</p></div>" +
+      '<button type="button" class="jg-btn outline wide big" id="jg-gold-back">🛡️ ' + esc(t("sec.title")) + "</button>");
+    var page = root.querySelector(".jg-page");
+    if (page) page.classList.add("jg-secret", "jg-gold");
+    VSPG.piliWidget(VSP.$("jg-gold-pili"), 130, { mood: "cheer", style: "legend", prop: "cape" });
+    VSP.$("jg-gold-tune").onclick = function () { if (VSPG.sfx.tune) VSPG.sfx.tune(); };
+    VSP.$("jg-gold-back").onclick = function () { hub.go("sala"); };
     return body;
   };
 
@@ -451,6 +730,7 @@
       S.redeem(input.value).then(function (r) {
         busy = false;
         if (r.cromo) {
+          markCodeDay(r.cromo.id);
           codeMsg = { text: t("sec.code_prize", r.cromo.emoji + " " + r.cromo.title), bad: false };
           if (!document.body.contains(btn)) return;
           // the stats and the album changed: draw the room again where it was

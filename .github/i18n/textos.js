@@ -958,6 +958,8 @@ export default {
   "idx.s_fun": ["🎉 La Pili i diversió", "🎉 La Pili y diversión", "🎉 The Pili and fun"],
   "idx.s_community": ["🤝 Comunitat", "🤝 Comunidad", "🤝 Community"],
   "idx.s_help": ["❓ Ajuda", "❓ Ayuda", "❓ Help"],
+  "idx.c_train": ["🏃 Entrena", "🏃 Entrena", "🏃 Train"],
+  "idx.c_train_sub": ["Escalfament amb la Pili, serveis i salt", "Calentamiento con la Pili, saques y salto", "Warm-up with Pili, serves and jump"],
   "idx.c_games": ["🎮 Jocs del club", "🎮 Juegos del club", "🎮 Club games"],
   "idx.c_pili": ["🐣 La meva Pili", "🐣 Mi Pili", "🐣 My Pili"],
   "idx.c_pili_sub": ["Dona-li menjar, cuida-la i fes-la créixer", "Dale de comer, cuídala y hazla crecer", "Feed her, look after her and help her grow"],

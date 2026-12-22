@@ -116,6 +116,78 @@
   };
   setInterval(function () { if (current && current.tick) current.tick(); }, 1000);
 
+  // ---------------------------------------------------------------- ♿ K13 «Menys moviment» (app 02.00.01)
+  /** No confetti, shakes or counting up: the system setting or the games' own switch (⚙️ Ajustos). */
+  VSPG.lessMotion = function () {
+    if (VSP.store("jocs_less_motion") === "1") return true;
+    try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; }
+  };
+  VSPG.setLessMotion = function (on) { VSP.store("jocs_less_motion", on ? "1" : null); applyMotion(); };
+  function applyMotion() { if (document.body) document.body.classList.toggle("jg-calm", VSPG.lessMotion()); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", applyMotion); else applyMotion();
+
+  // ---------------------------------------------------------------- 🗣️ K11 the Pili reads it aloud (app 02.00.01)
+  // Only in the little ones' mode with its switch on, with a voice of the device in the language of the games
+  // (speechSynthesis, offline); without one, silent.
+  VSPG.voice = {
+    on: function () { return VSP.store("jocs_little") === "1" && VSP.store("jocs_voice") === "1"; },
+    set: function (v) { VSP.store("jocs_voice", v ? "1" : null); if (!v) VSPG.voice.stop(); },
+    /** The voice of [lang] ("ca", "es", "en"), or null. Pure over the list (tests). */
+    pick: function (voices, lang) {
+      var l = String(lang || "ca").toLowerCase();
+      return (voices || []).filter(function (v) { return String(v.lang || "").toLowerCase().replace("_", "-").split("-")[0] === l; })[0] || null;
+    },
+    say: function (text) {
+      if (!VSPG.voice.on() || !text) return false;
+      var S = window.speechSynthesis;
+      if (!S || typeof window.SpeechSynthesisUtterance !== "function") return false;
+      var v = VSPG.voice.pick(S.getVoices(), VSPG.lang);
+      if (!v) return false;
+      try {
+        S.cancel();
+        var u = new window.SpeechSynthesisUtterance(text);
+        u.voice = v; u.lang = v.lang; u.rate = 0.95;
+        S.speak(u);
+        return true;
+      } catch (e) { return false; }
+    },
+    stop: function () { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {} }
+  };
+  // the list of voices comes late in some browsers
+  try { if (window.speechSynthesis) window.speechSynthesis.getVoices(); } catch (e) {}
+
+  // ---------------------------------------------------------------- 🪙 K15 the coin that is not seen (app 02.00.01)
+  // Windows has no 🪙: every one in the games' pages becomes a small drawn coin (the text stays for screen readers).
+  VSPG.COIN = "🪙";
+  VSPG.coins = function (el) {
+    if (!el || !document.createTreeWalker) return;
+    var w = document.createTreeWalker(el, 4 /* NodeFilter.SHOW_TEXT */, null, false), list = [], n;
+    while ((n = w.nextNode())) if (n.nodeValue.indexOf(VSPG.COIN) >= 0 && !(n.parentNode && n.parentNode.closest && n.parentNode.closest("textarea, input, .jg-coin"))) list.push(n);
+    list.forEach(function (node) {
+      var parts = node.nodeValue.split(VSPG.COIN), frag = document.createDocumentFragment();
+      parts.forEach(function (p, i) {
+        if (i > 0) {
+          var c = document.createElement("span");
+          c.className = "jg-coin"; c.setAttribute("role", "img"); c.setAttribute("aria-label", t("g6.coin"));
+          frag.appendChild(c);
+        }
+        if (p) frag.appendChild(document.createTextNode(p));
+      });
+      node.parentNode.replaceChild(frag, node);
+    });
+  };
+  (function watchCoins() {
+    if (typeof MutationObserver !== "function") return;
+    var busy = false;
+    function run() { busy = false; VSPG.coins(document.body); }
+    function start() {
+      run();
+      new MutationObserver(function () { if (!busy) { busy = true; (window.requestAnimationFrame || setTimeout)(run); } })
+        .observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
+    if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+  })();
+
   // ---------------------------------------------------------------- the game shell
 
   var current = null;   // { id, def, handle, run, pause }
@@ -219,15 +291,16 @@
     var tag = sec ? t("sec.team_tag", SEC.teamName(sec)) : weekly ? t("sec.weekly_tag") : daily ? t("fr.daily_tag") : "";
 
     root.innerHTML =
-      '<div class="jg-game' + (night ? " night" : "") + (sec ? " secret" : "") + '">' +
+      '<div class="jg-game pre' + (night ? " night" : "") + (sec ? " secret" : "") + '">' +
       '<div class="jg-top"><button class="jg-back" type="button" aria-label="' + esc(t("fr.back")) + '">←</button>' +
       '<div class="jg-ttl"><b>' + (sec ? sec.emoji + " " : variant !== "NORMAL" ? v.emoji + " " : "") + esc(title) + "</b>" +
       (tag ? '<span class="jg-tag">' + esc(tag) + "</span>" : "") + "</div>" +
-      '<span class="jg-livesbox"></span><span class="jg-score" aria-live="polite" hidden></span>' +
-      // ❓ ⏸️ J-7/J-8 (app 01.68.02)
-      '<button class="jg-help" type="button" aria-label="' + esc(t("fr.help_btn")) + '">❓</button>' +
-      '<button class="jg-pausebtn" type="button" aria-label="' + esc(t("fr.pause")) + '">⏸️</button>' +
-      '<span class="jg-best">' + th("fr.best", "<b>" + bestNow() + "</b>") + "</span></div>" +
+      // 🎮 K2 + K3 (app 02.00.01) the score in the middle and, under it, how far the record is
+      '<div class="jg-mid"><span class="jg-score" aria-live="polite" hidden></span><span class="jg-recline" hidden></span></div>' +
+      '<span class="jg-livesbox"></span>' +
+      // ⏸️ J-7 (app 01.68.02); ❓ is inside the pause since K2
+      '<button class="jg-pausebtn" type="button" aria-label="' + esc(t("fr.pause")) + '"><span class="jg-pz" aria-hidden="true"><i></i><i></i></span></button>' +
+      '<span class="jg-best" hidden>' + th("fr.best", "<b>" + bestNow() + "</b>") + "</span></div>" +
       '<div class="jg-field"><div class="jg-stagebox"></div>' + (night ? '<div class="jg-night" aria-hidden="true"></div>' : "") +
       '<div class="jg-panel-wrap"></div></div></div>';
     var game = root.querySelector(".jg-game");
@@ -235,6 +308,7 @@
     var stageBox = root.querySelector(".jg-stagebox");
     var panelWrap = root.querySelector(".jg-panel-wrap");
     var scoreEl = root.querySelector(".jg-score");
+    var recEl = root.querySelector(".jg-recline");
     var bestEl = root.querySelector(".jg-best b");
     // ⏸️ J-7: «←» in the middle of a game asks first
     root.querySelector(".jg-back").onclick = function () {
@@ -242,7 +316,6 @@
       if (r && !r.ended && !r.stopped && !panelWrap.innerHTML) askExit(); else onBack();
     };
     root.querySelector(".jg-pausebtn").onclick = function () { if (c.pause) c.pause(); };
-    root.querySelector(".jg-help").onclick = function () { showHelp(); };
     var lives = livesCanvas(root.querySelector(".jg-livesbox"));
     var c = current = { id: id, def: def, run: null, lives: lives };
     if (mirror) stageBox.classList.add("mirror");
@@ -250,8 +323,8 @@
     function panel(html, piliMood, size) {
       closeOverlay();
       panelWrap.hidden = false;
-      panelWrap.innerHTML = '<div class="jg-panel"><div class="jg-panel-pili"></div>' + html + "</div>";
-      VSPG.piliWidget(panelWrap.querySelector(".jg-panel-pili"), size || 110, { mood: piliMood || "happy", style: "spiker", shadow: true });
+      panelWrap.innerHTML = '<div class="jg-panel">' + (size === 0 ? "" : '<div class="jg-panel-pili"></div>') + html + "</div>";
+      if (size !== 0) VSPG.piliWidget(panelWrap.querySelector(".jg-panel-pili"), size || 110, { mood: piliMood || "happy", style: "spiker", shadow: true });
       return panelWrap.querySelector(".jg-panel");
     }
 
@@ -362,13 +435,36 @@
     var help = sec ? sec.help : (def.help || "");
     lives.set(initialLives, initialLives);
 
+    /** 🎮 K4 (app 02.00.01) three tips with icons: how it is played, the lives and the next star. */
+    function gestureOf() { var g = sec ? [sec.emoji, null] : (VSPG.GESTURES[id] || ["👆", "tut.answer"]); return [g[0], sec ? sec.gesture : t(g[1])]; }
+    function tipsHtml() {
+      var th0 = sec ? sec.thresholds : P.thresholds(id), left = P.toNextStar(th0, bestNow()), g = gestureOf();
+      var tips = [g, initialLives ? ["🏐", t("g6.tip_lives", initialLives)] : ["🧠", t("g6.tip_calm")], left != null ? ["⭐", t("g6.tip_star", left)] : ["🏆", t("g6.tip_all")]];
+      return '<ul class="jg-tips">' + tips.map(function (x) { return '<li><span class="jg-tip-i" aria-hidden="true">' + x[0] + "</span><span>" + esc(x[1]) + "</span></li>"; }).join("") + "</ul>" +
+        (help ? '<details class="jg-how"><summary>' + esc(t("g6.how")) + "</summary><p>" + esc(help) + "</p></details>" : "");
+    }
+    function starRow(th0, best) {
+      var n = th0.filter(function (x) { return best >= x; }).length, row = "";
+      for (var i = 0; i < th0.length; i++) row += '<i class="' + (i < n ? "on" : "") + '">⭐</i>';
+      return '<p class="jg-starrow" aria-label="' + esc(t("hub.stars_aria", n)) + '">' + row + "</p>";
+    }
     function startPanel() {
-      var p = panel((little ? "" : "<p>" + esc(help) + "</p>") +
+      game.classList.add("pre");
+      var best = bestNow();
+      // the game's own picture on top; 🌙 S8 (app 02.00.01) the secret path: its night picture and the team
+      var art = VSPG.art && (sec ? VSPG.art.secret && VSPG.art.secret(sec.base, true) : VSPG.art.game && VSPG.art.game(id));
+      var cover = (art ? '<div class="jg-cover-art' + (sec ? " night" : "") + '" aria-hidden="true">' + art + (sec && !sec.base ? '<span class="jg-cover-emoji">' + sec.emoji + "</span>" : "") + "</div>" : "") +
+        (sec ? '<p class="jg-cover-team">' + esc(t("sec.team_tag", SEC.teamName(sec) || "Pili")) + "</p>" : "") +
+        '<h3 class="jg-cover-title">' + esc(title) + "</h3>" + (little ? "" : starRow(sec ? sec.thresholds : P.thresholds(id), best) +
+        (best > 0 ? '<p class="jg-small jg-cover-rec">' + esc(t("g6.record", best)) + "</p>" : ""));
+      var p = panel(cover + (little ? "" : tipsHtml()) +
         (daily ? '<p class="jg-small">' + th("fr.daily_same", "<b>" + P.dailyBest(today) + "</b>") + "</p>" : "") +
         (weekly ? '<p class="jg-small">' + esc(t("sec.best", SEC.weeklyBest(today))) + "</p>" : "") +
         (vs ? '<p class="jg-vs">' + esc(t("g5.vs_start", vs)) + "</p>" : "") +
         '<button type="button" class="jg-btn primary jg-play' + (little ? " jg-huge" : "") + '">' + esc(t("fr.play")) + "</button>" +
-        (duoOk ? '<button type="button" class="jg-btn outline jg-duo">' + esc(t("g5.duo_btn")) + '</button><p class="jg-small">' + esc(t("g5.duo_help")) + "</p>" : ""), "happy");
+        (duoOk ? '<button type="button" class="jg-btn outline jg-duo">' + esc(t("g5.duo_btn")) + '</button><p class="jg-small">' + esc(t("g5.duo_help")) + "</p>" : ""), "happy", art ? 0 : 90);
+      // 🗣️ K11 the Pili reads how it is played (little ones' mode with its switch)
+      VSPG.voice.say(title + ". " + gestureOf()[1] + ". " + help);
       p.querySelector(".jg-play").onclick = function () { m.duo = false; play(); };
       if (p.querySelector(".jg-duo")) p.querySelector(".jg-duo").onclick = function () { m.duo = true; play(); };
       try { p.querySelector(".jg-play").focus(); } catch (e) {}
@@ -387,18 +483,24 @@
       var lines = P.rewardLines(r);
       var vsOk = !sec && P.isAction(id) && !!VSPG.together;   // 📨 J8 «Repta algú» in the action games
       // 🎮 J5 (app 01.80.00) the same end in every game: the points big, the stars, the bar and «Prou per avui»
-      var html = '<h3 class="jg-over">' + esc(t("fr.over")) + '</h3><p class="jg-bigscore">' + score + "<small>" + esc(t("g5.points")) + "</small></p>" +
+      // 🎮 K5 (app 02.00.01) in two times: first the points (counting up) and the stars, then what it gave, chip by chip
+      var calm = VSPG.lessMotion(), MAXC = 4;
+      var chips = lines.length > MAXC + 1 ? lines.slice(0, MAXC).concat([t("g6.more", lines.length - MAXC)]) : lines;
+      var html = '<h3 class="jg-over">' + esc(t("fr.over")) + '</h3><p class="jg-bigscore" data-score="' + score + '"><span>' + (calm ? score : 0) + "</span><small>" + esc(t("g5.points")) + "</small></p>" +
         (vs ? '<p class="jg-vs">' + esc(score > vs ? t("g5.vs_won") : t("g5.vs_left", vs - score + 1)) + "</p>" : "") +
         (r.record ? '<p class="jg-record">' + esc(t("fr.record")) + '</p><p class="jg-small">' + esc(t("g5.cheer")) + "</p>" : "") +
-        (r.record && !P.nickname() ? '<p class="jg-small">' + esc(t("fr.nick_none")) + "</p>" : "") +
-        (lines.length ? '<div class="jg-rewards">' + lines.map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("") + "</div>" : "") +
         hintsHtml() +
+        (chips.length ? '<div class="jg-rewards jg-chips"' + (chips.length < lines.length ? ' title="' + esc(lines.join(" · ")) + '"' : "") + ">" + chips.map(function (l, i) {
+          return '<span class="jg-chip" style="animation-delay:' + (0.9 + i * 0.25).toFixed(2) + 's">' + esc(l) + "</span>";
+        }).join("") + "</div>" : "") +
         '<div class="jg-row"><button type="button" class="jg-btn primary jg-play">' + esc(t("fr.again")) + "</button>" +
         (score > 0 ? '<button type="button" class="jg-btn ghost jg-share">' + esc(t(vsOk ? "g5.vs_btn" : "fr.share")) + "</button>" : "") + "</div>" +
         '<button type="button" class="jg-link jg-enough">' + esc(t("g5.enough")) + "</button>";
       var p = panel(html, r.record ? "cheer" : "sad", 72);
-      // 🎉 J13 a record or a new star: confetti and the crowd cheers
-      if (r.record || r.newStars > 0) {
+      countUp(p.querySelector(".jg-bigscore span"), score, calm);
+      VSPG.voice.say(t("g6.say_score", score) + (r.record ? " " + t("g6.say_record") : "") + (r.newStars > 0 ? " " + t("g6.say_star") : ""));
+      // 🎉 J13 a record or a new star: confetti and the crowd cheers (not with «Menys moviment», K13)
+      if ((r.record || r.newStars > 0) && !calm) {
         var cf = document.createElement("div");
         cf.className = "jg-confetti"; cf.setAttribute("aria-hidden", "true");
         for (var k = 0; k < 40; k++) {
@@ -430,13 +532,34 @@
       };
     }
 
+    /** 🏆 K3 «a N del rècord» under the score; returns the kind. */
+    function recordLine(score, best) {
+      var x = P.recordLine(score, best);
+      if (!recEl) return null;
+      recEl.hidden = !x;
+      recEl.className = "jg-recline" + (x ? " " + x.kind : "");
+      if (x) recEl.textContent = x.kind === "beat" ? t("g6.record_beat") : x.kind === "tie" ? t("g6.record_tie") : t("g6.to_record", x.n);
+      return x ? x.kind : null;
+    }
+    /** K5 the points of the game counting up (at once with «Menys moviment»). */
+    function countUp(el, score, calm) {
+      if (!el || calm || !(score > 0) || !window.requestAnimationFrame) { if (el) el.textContent = String(score); return; }
+      var t0 = 0, dur = Math.min(900, 250 + score * 25);
+      function step(ts) {
+        if (!el.isConnected) return;
+        if (!t0) t0 = ts;
+        var k = Math.min(1, (ts - t0) / dur);
+        el.textContent = String(Math.round(score * (1 - Math.pow(1 - k, 3))));
+        if (k < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
     /** 📈 J-25 «N points for the next ⭐» and «your best today». */
     function hintsHtml() {
       var th0 = sec ? sec.thresholds : P.thresholds(id), best = bestNow(), left = P.toNextStar(th0, best);
       var tb = P.todayBest(sec ? "sg_" + sec.field : id);
-      var n = th0.filter(function (x) { return best >= x; }).length, i, row = "";
-      for (i = 0; i < th0.length; i++) row += '<i class="' + (i < n ? "on" : "") + '">⭐</i>';
-      return '<p class="jg-starrow" aria-label="' + esc(t("hub.stars_aria", n)) + '">' + row + "</p>" +
+      var n = th0.filter(function (x) { return best >= x; }).length;
+      return starRow(th0, best) +
         (left != null && VSPG.hub && VSPG.hub.bar ? VSPG.hub.bar(best / th0[n]) : "") +
         '<p class="jg-hint">' + esc(left != null ? t("fr.next_star", left) : t("fr.all_stars")) + "</p>" +
         (tb > 0 ? '<p class="jg-small">' + esc(t("fr.today_best", tb)) + "</p>" : "");
@@ -455,7 +578,13 @@
       stage.className = "jg-stage";
       stageBox.appendChild(stage);
       lives.set(initialLives, initialLives);
+      game.classList.remove("pre");
+      VSPG.voice.stop();
       scoreEl.hidden = false; scoreEl.textContent = "0";
+      var best0 = bestNow();
+      recordLine(0, best0);
+      // 🏟️ K1 the court of this game and its crowd (gamekit.js K.bg)
+      if (VSPG.gk) { VSPG.gk.court = sec ? null : id; VSPG.gk.night = !!sec; VSPG.gk.cheer = 0; }
       var run = { handle: null, ended: false, stopped: false };
       c.run = run;
       var api = {
@@ -473,6 +602,12 @@
           if (k) VSPG.sfx.play(k);
           run.lastScore = n;
           scoreEl.textContent = String(n);
+          if (recordLine(n, best0) === "beat" && !run.beat) {
+            // 🏆 K3 the record passed: the line lights up and the crowd stands up (once per game)
+            run.beat = true;
+            if (VSPG.gk) VSPG.gk.cheer = Date.now();
+            if (VSPG.sfx) VSPG.sfx.play("star");
+          }
         },
         setLives: function (n) {
           if (current !== c || c.run !== run) return;
@@ -517,11 +652,17 @@
         if (current !== c || c.run !== run || run.ended || run.stopped || api.paused || def.pausable === false) return;
         api.paused = true;
         if (run.handle && typeof run.handle.pause === "function") try { run.handle.pause(); } catch (e) {}
-        overlay('<h3 class="jg-ov-title">' + esc(t("fr.pause")) + "</h3>", "sleep", t("fr.resume"), function () {
+        var resumeRun = function () {
           if (c.run !== run || run.stopped) return;
           api.paused = false;
           if (run.handle && typeof run.handle.resume === "function") try { run.handle.resume(); } catch (e) {}
-        });
+        };
+        var o = overlay('<h3 class="jg-ov-title">' + esc(t("fr.pause")) + "</h3>", "sleep", t("fr.resume"), resumeRun);
+        // ❓ K2 how it is played, from the pause (it was a button of the bar)
+        var how = document.createElement("button");
+        how.type = "button"; how.className = "jg-btn ghost jg-ov-leave jg-help"; how.textContent = "❓ " + t("g6.how");
+        how.onclick = function () { closeOverlay(); api.paused = false; showHelp(); };
+        o.querySelector(".jg-ov-box").appendChild(how);
       };
       run.api = api;
       try {

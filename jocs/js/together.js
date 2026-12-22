@@ -63,11 +63,25 @@
     return c;
   };
 
+  /** 🎮 K7 (app 02.00.01) what this phone saw of the goal: this week and the one before («La setmana passada…»). */
+  G.seen = function () { var o = P._get("goal_seen", {}) || {}; return { week: Number(o.week) || 0, sum: Number(o.sum) || 0, target: Number(o.target) || 0, prev: o.prev || null }; };
+  G.see = function (week, sum, target) {
+    var o = G.seen();
+    var prev = o.week && o.week < week ? { week: o.week, sum: o.sum, target: o.target } : o.prev;
+    P._set("goal_seen", { week: week, sum: Math.max(sum, o.week === week ? o.sum : 0), target: target, prev: prev });
+  };
+  /** The line of last week, or "" (only what this phone saw). Pure over [seen]. */
+  G.lastLine = function (seen, week) {
+    var x = seen && seen.week === week - 1 ? seen : seen && seen.prev && seen.prev.week === week - 1 ? seen.prev : null;
+    if (!x || !(x.target > 0)) return "";
+    return x.sum >= x.target ? t("g6.last_ok", x.sum) : t("g6.last_ko", x.sum, x.target);
+  };
   T.goalCard = function () {
-    var iso = P.today(), g = P.challenge.game(iso), mine = G.mine(iso);
+    var iso = P.today(), g = P.challenge.game(iso), mine = G.mine(iso), last = G.lastLine(G.seen(), P.challenge.week(iso));
     return '<section class="jg-daily jg-goal"><h2>' + esc(t("g5.club_title")) + "</h2><p>" + esc(t("g5.club_text", G.target(iso), P.title(g))) + "</p>" +
       '<div id="jg-goal-live"><div class="jg-spinner small"></div></div>' +
-      "<p>" + esc(mine > 0 ? t("g5.club_mine", mine) : t("g5.club_none", P.title(g))) + "</p></section>";
+      "<p>" + esc(mine > 0 ? t("g5.club_mine", mine) : t("g5.club_none", P.title(g))) + "</p>" +
+      (last ? '<p class="jg-small jg-lastweek">' + esc(last) + "</p>" : "") + "</section>";
   };
   T.bindGoal = function (root) {
     var box = root.querySelector("#jg-goal-live");
@@ -84,6 +98,7 @@
         }).join("");
       }
       box.innerHTML = html;
+      G.see(P.challenge.week(iso), tot.sum, target);
       var c = G.reward(tot, iso);
       if (c) VSPG.toast(t("g5.club_prize", c.title));
     }, function () { if (box.isConnected) box.innerHTML = '<p class="jg-small">' + esc(t("g5.club_offline")) + "</p>"; });
@@ -126,11 +141,16 @@
   };
   W.add = function (g, iso) { iso = iso || P.today(); P._set("word", { day: iso, g: W.guesses(iso).concat([g]) }); };
 
+  /** 🎮 K6 (app 02.00.01) done today, and how. */
+  T.wordStatus = function () {
+    var iso = P.today(), w = W.of(iso), gs = W.guesses(iso);
+    return { done: W.done(gs, w), res: gs.length ? (gs.indexOf(w) >= 0 ? gs.length : "X") + "/" + W.TRIES : "" };
+  };
   T.wordCard = function () {
-    var iso = P.today(), w = W.of(iso), gs = W.guesses(iso), done = W.done(gs, w);
-    return '<section class="jg-daily"><h2>' + esc(t("g5.word_title")) + "</h2><p>" +
+    var iso = P.today(), w = W.of(iso), gs = W.guesses(iso), done = W.done(gs, w), st = T.wordStatus();
+    return '<section class="jg-daily"><h2>' + esc(t("g5.word_title")) + VSPG.hub.state(done, st.res) + "</h2><p>" +
       esc(gs.indexOf(w) >= 0 ? t("g5.word_done_ok", gs.length) : done ? t("g5.word_done_ko", w) : t("g5.word_text")) + "</p>" +
-      (done ? "" : '<button type="button" class="jg-btn outline" data-go="paraula">' + esc(t("g5.word_play")) + "</button>") + "</section>";
+      (done ? "" : '<div class="jg-row"><button type="button" class="jg-btn primary" data-go="paraula">' + esc(t("g5.word_play")) + "</button></div>") + "</section>";
   };
 
   T.renderWord = function () {
@@ -233,9 +253,18 @@
     })).then(function (lists) { return [].concat.apply([], lists); });
   };
 
+  /** 🎮 K6 the club quiz of today: the best round of the day ({day, hits, n}). */
+  Q.today = function (iso) { var o = P._get("cq", {}) || {}; return o.day === (iso || P.today()) ? { hits: Number(o.hits) || 0, n: Number(o.n) || 0 } : null; };
+  Q.save = function (hits, n, iso) {
+    iso = iso || P.today();
+    var o = Q.today(iso);
+    if (!o || hits > o.hits) P._set("cq", { day: iso, hits: hits, n: n });
+  };
+  T.quizStatus = function () { var o = Q.today(); return { done: !!o, res: o ? t("g6.cq_res", o.hits, o.n) : "" }; };
   T.quizCard = function () {
-    return '<section class="jg-daily"><h2>' + esc(t("g5.cq_title")) + "</h2><p>" + esc(t("g5.cq_text")) + "</p>" +
-      '<button type="button" class="jg-btn outline" data-go="quizclub">' + esc(t("fr.play")) + "</button></section>";
+    var st = T.quizStatus();
+    return '<section class="jg-daily"><h2>' + esc(t("g5.cq_title")) + VSPG.hub.state(st.done, st.res) + "</h2><p>" + esc(t("g5.cq_text")) + "</p>" +
+      '<div class="jg-row"><button type="button" class="jg-btn primary" data-go="quizclub">' + esc(t("fr.play")) + "</button></div></section>";
   };
 
   T.renderQuiz = function () {
@@ -248,6 +277,7 @@
       if (!qs.length) {
         box.innerHTML = '<p class="jg-center">' + esc(t("g5.cq_none")) + '</p><div class="jg-center"><button type="button" class="jg-link" id="jg-cqback">' + esc(t("g5.enough")) + "</button></div>";
       } else if (index >= qs.length) {
+        Q.save(hits, qs.length, iso);
         box.innerHTML = '<p class="jg-bigscore">' + esc(t("g5.cq_end", hits, qs.length)) + '</p><div class="jg-row center"><button type="button" class="jg-btn primary" id="jg-cqagain">' + esc(t("g5.cq_again")) +
           '</button></div><div class="jg-center"><button type="button" class="jg-link" id="jg-cqback">' + esc(t("g5.enough")) + "</button></div>";
       } else {

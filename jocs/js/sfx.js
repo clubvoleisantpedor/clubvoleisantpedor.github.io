@@ -82,6 +82,16 @@
       }
       if (PATTERNS[kind]) X.vibrate(PATTERNS[kind]);
     },
+    /** ✨ S16 (app 02.00.01) the golden room's tune (CreditsMusic of the app): asked for with a button, so it plays even with the sounds off. */
+    tune: function () {
+      var c = audio();
+      if (!c) return;
+      try { if (c.state === "suspended") c.resume(); } catch (e) {}
+      var T = [[392, .5], [392, .5], [392, .5], [523.25, 2], [0, .5], [659.25, .5], [587.33, .5], [523.25, .5], [783.99, 2], [0, .5],
+        [659.25, .5], [698.46, .5], [659.25, .5], [587.33, 1], [523.25, 1], [587.33, 1], [392, .5], [392, .5], [523.25, 1], [659.25, 1], [783.99, 1], [1046.5, 3]];
+      var beat = 60 / 140, at = 0.05;
+      T.forEach(function (n) { if (n[0]) { tone(c, n[0], n[0], at, n[1] * beat * 0.95, "triangle", 0.22); tone(c, n[0] * 2, n[0] * 2, at, n[1] * beat * 0.6, "sine", 0.05); } at += n[1] * beat; });
+    },
     /** The end of a game: record > new star > over. */
     endKind: function (record, newStars) { return record ? "record" : newStars > 0 ? "star" : "over"; },
     /** Points from [before] to [after]: hit, hitBig or nothing (a new game). */

@@ -93,9 +93,59 @@
     };
     /** Game background (GameFrame of the app): dark green to club green. */
     K.bg = function (ctx, w, h) {
+      if (K.night) { K.nightCourt(ctx, w, h); return; }
       var g = ctx.createLinearGradient(0, 0, 0, h);
       g.addColorStop(0, K.C.bgTop); g.addColorStop(1, K.C.green);
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      // 🏟️ K1 (app 02.00.01) each game its court (frame.js sets K.court) and, on top, the crowd
+      if (K.court) { K.floor(ctx, w, h, K.court); K.crowd(ctx, w, K.cheer && Date.now() - K.cheer < 2500); }
+    };
+    /** 🌙 S8 (app 02.00.01) the secret path's court: night blue, still stars and faint gold lines (frame.js sets K.night). */
+    K.nightCourt = function (ctx, w, h) {
+      var g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, "#070c24"); g.addColorStop(1, "#16245a");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.save();
+      ctx.fillStyle = "rgba(255,255,255,0.5)";
+      for (var i = 0; i < 40; i++) { var x = ((i * 137) % 997) / 997 * w, y = ((i * 271) % 991) / 991 * h * 0.6; ctx.fillRect(x, y, i % 3 ? 1.5 : 2.5, i % 3 ? 1.5 : 2.5); }
+      var m = w * 0.06, t0 = h * 0.3;
+      ctx.strokeStyle = "rgba(255,210,63,0.22)"; ctx.lineWidth = 2;
+      ctx.strokeRect(m, t0, w - 2 * m, h - t0 + 4);
+      ctx.beginPath(); ctx.moveTo(m, t0 + (h - t0) * 0.33); ctx.lineTo(w - m, t0 + (h - t0) * 0.33); ctx.stroke();
+      ctx.restore();
+    };
+    /** K1 the floor: wood for Toquets, a court with its lines for the others. Faint: the game goes over it. */
+    K.floor = function (ctx, w, h, kind) {
+      ctx.save();
+      if (kind === "toquets") {
+        var top = h * 0.8;
+        ctx.fillStyle = "rgba(201,139,78,0.30)"; ctx.fillRect(0, top, w, h - top);
+        ctx.strokeStyle = "rgba(90,50,20,0.25)"; ctx.lineWidth = 1;
+        for (var y = top + 14; y < h; y += 14) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+        for (var i = 0, x; i < 12; i++) { x = ((i * 97) % 100) / 100 * w; y = top + (i % 4) * 14; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 14); ctx.stroke(); }
+      } else {
+        var m = w * 0.06, t0 = h * 0.3;
+        ctx.fillStyle = "rgba(255,255,255,0.04)"; ctx.fillRect(m, t0, w - 2 * m, h - t0);
+        ctx.strokeStyle = "rgba(255,255,255,0.16)"; ctx.lineWidth = 2;
+        ctx.strokeRect(m, t0, w - 2 * m, h - t0 + 4);
+        ctx.beginPath(); ctx.moveTo(m, t0 + (h - t0) * 0.33); ctx.lineTo(w - m, t0 + (h - t0) * 0.33); ctx.stroke();
+      }
+      ctx.restore();
+    };
+    var FANS = ["#ffd23f", "#ffffff", "#B9F6C0", "#ff8a80", "#90caf9", "#ce93d8"];
+    /** K1 the crowd: a strip of heads at the top; [up] when the record is passed, standing with the arms up. */
+    K.crowd = function (ctx, w, up) {
+      var n = Math.max(8, Math.round(w / 22)), step = w / n, base = 24;
+      ctx.save();
+      ctx.globalAlpha = up ? 0.75 : 0.28;
+      for (var i = 0; i < n; i++) {
+        var x = step * (i + 0.5), lift = up ? 4 + (i % 3) * 2 : 0, c = FANS[(i * 5) % FANS.length];
+        ctx.fillStyle = c;
+        ctx.beginPath(); ctx.arc(x, base - 12 - lift, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(x - 6, base - 6 - lift, 12, 10 + lift);
+        if (up) { ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 6, base - 5 - lift); ctx.lineTo(x - 9, base - 17 - lift); ctx.moveTo(x + 6, base - 5 - lift); ctx.lineTo(x + 9, base - 17 - lift); ctx.stroke(); }
+      }
+      ctx.restore();
     };
     /** Text at (x, y) of the screen, never mirrored (MIRALL flips the stage, not the texts). */
     K.text = function (ctx, api, w, s, x, y, size, color, align, base) {

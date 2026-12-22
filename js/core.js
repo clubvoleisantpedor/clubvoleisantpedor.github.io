@@ -15,7 +15,7 @@
   VSP.CLUB_ID = 206572812;
   VSP.SEASON = "2627";
   /** Web version = the service worker cache name: keep it in sync by hand with CACHE in sw.js. */
-  VSP.WEB_VERSION = "vsp-v111";
+  VSP.WEB_VERSION = "vsp-v113";
 
   // ---------- teams (ClubConfig.ALL_TEAMS, same order and names as the app)
   VSP.TEAMS = [
@@ -358,7 +358,9 @@
     return {
       off: (Array.isArray(o.desactivades) ? o.desactivades : []).map(function (s) { return String(s).trim(); }).filter(Boolean),
       message: String(o.missatge || "").trim().slice(0, 300),
-      level: o.nivell === "avis" ? "avis" : "info"
+      level: o.nivell === "avis" ? "avis" : "info",
+      // 🔑 S10 (app 02.00.01) the board's clue in the secret room: where a code is hidden and until when
+      pista_codi: typeof o.pista_codi === "string" ? o.pista_codi : "", pista_fins: Number(o.pista_fins) || 0
     };
   };
 

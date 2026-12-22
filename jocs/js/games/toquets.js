@@ -112,7 +112,6 @@
     function draw() {
       var c = S.ctx, w = S.w, h = S.h;
       gk.bg(c, w, h);
-      gk.text(c, api, w, String(touches), w / 2, 24, 120, "rgba(255,255,255,0.25)", "center", "top");
       // net
       c.fillStyle = "rgba(255,255,255,0.15)";
       c.fillRect(0, h - gk.px(6), w, gk.px(6));

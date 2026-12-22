@@ -8,6 +8,7 @@
  *     style: "green" (default) | "spiker" (headband) | "stripes" | "champion" (arms, shoes, stars)
  *            | "legend" (golden champion: the Pili Llegenda of the secret path)
  *     prop:  festivity costume: "santa" | "bunny" | "mask" | "rose" | "chestnuts" | "party" | "sparkler" | "senyera" | "glasses" | "crown" (secret room)
+ *            | "barretina" | "tophat" | "headphones" | "cape" (👗 S12 the secret wardrobe, app 02.00.01)
  *     shadow: true draws the shadow under her (mascot use, not for a flying ball)
  *   VSPG.setupCanvas(canvas, w, h) -> ctx scaled for devicePixelRatio (CSS px units)
  *   VSPG.piliWidget(el, size, opts) -> { set(opts), stop() }: an animated Pili (bounce + blink) in el
@@ -86,6 +87,11 @@
     }
     if (style === "spiker") {
       [[2, 84, 20, 86], [-4, 108, 16, 108], [4, 132, 22, 128]].forEach(function (l) { seg(l[0], l[1], l[2], l[3], 5, "rgba(30,140,52,0.85)"); });
+    }
+    if (prop === "cape") {
+      // 👗 S12 (app 02.00.01) the golden cape of the golden room, behind the ball
+      filled([44, 70, 156, 70, 194, 194, 6, 194, 44, 70], LEGEND); line([44, 70, 156, 70, 194, 194, 6, 194, 44, 70], 3);
+      filled([60, 96, 140, 96, 168, 190, 32, 190, 60, 96], "#FFA000");
     }
     if (prop === "bunny") {
       [[72, -14], [128, 14]].forEach(function (e) {
@@ -211,6 +217,20 @@
       line([62, 40, 56, 2, 80, 22, 100, -12, 120, 22, 144, 2, 138, 40, 62, 40], 3);
       ctx.fillStyle = "#FFA000"; ctx.fillRect(62, 32, 76, 8);
       [78, 100, 122].forEach(function (gx) { circle(gx, 30, 4.5, BRIGHT); });
+    } else if (prop === "barretina") {
+      // 👗 S12 the secret wardrobe (Pili.kt): a red barretina falling to one side
+      filled([56, 42, 62, 14, 90, -2, 130, -4, 162, 10, 178, 34, 166, 46, 150, 30, 144, 42, 56, 42], "#C62828");
+      line([56, 42, 62, 14, 90, -2, 130, -4, 162, 10, 178, 34, 166, 46, 150, 30, 144, 42, 56, 42], 3);
+      filled([56, 32, 144, 32, 144, 44, 56, 44, 56, 32], "#8E0000");
+    } else if (prop === "tophat") {
+      filled([72, 34, 76, -26, 124, -26, 128, 34, 72, 34], "#212121");
+      filled([74, 16, 126, 16, 127, 28, 73, 28, 74, 16], GREEN);
+      line([72, 34, 76, -26, 124, -26, 128, 34, 72, 34], 3);
+      oval(100, 36, 50, 9, "#212121"); oval(100, 36, 50, 9, INK, 3);
+    } else if (prop === "headphones") {
+      line([24, 100, 28, 42, 66, 8, 134, 8, 172, 42, 176, 100], 9, INK);
+      line([24, 100, 28, 42, 66, 8, 134, 8, 172, 42, 176, 100], 4, "#424242");
+      [22, 178].forEach(function (hx) { oval(hx, 110, 14, 24, "#263238"); oval(hx, 110, 8, 15, GREEN); });
     } else if (prop === "glasses") {
       circle(78, 112, 16, INK, 4); circle(122, 112, 16, INK, 4);
       seg(94, 110, 106, 110, 4, INK, true); seg(62, 108, 44, 102, 4); seg(138, 108, 156, 102, 4);

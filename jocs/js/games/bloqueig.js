@@ -117,7 +117,6 @@
       var c = S.ctx, w = S.w, h = S.h, C = gk.C, px = gk.px;
       var st = state;
       gk.bg(c, w, h);
-      gk.text(c, api, w, String(st.score), w / 2, 8, 110, "rgba(255,255,255,0.25)", "center", "top");
       var floor = h * F.FLOOR, netX = w * F.NET_X, netTop = h * F.NET_TOP;
       // floor and block zone (good: light, perfect: stronger)
       c.fillStyle = gk.rgba("#E07B39", 0.35); c.fillRect(0, floor, w, h - floor);

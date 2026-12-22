@@ -479,7 +479,8 @@
     sp("dia_partit", "🏐"),
     sp("club_unit", "🤝"),   // 🤝 J7 (app 01.80.00) the goal of the whole club reached (together.js)   // 🏐 app 01.68.02: a game on a day the club plays (web since vsp-v89: P.matchDay)
     // 🥚 app 01.68.04: the caga tió, the 12 grapes (web since vsp-v90: P.eggs4) and the app's manual read to the end
-    sp("tio_nadal", "🪵"), sp("any_nou", "🍇"), sp("rata_biblioteca", "🤓")
+    sp("tio_nadal", "🪵"), sp("any_nou", "🍇"), sp("rata_biblioteca", "🤓"),
+    sp("sala_daurada", "✨")   // ✨ S16 (app 02.00.01) the golden room
   ];
   P.REGULAR = P.ALBUM.filter(function (c) { return !c.festivity; });
   /** Festive and special stickers (the album's last section). */
@@ -938,6 +939,38 @@
     return null;
   };
 
+  // ---------------------------------------------------------------- 🎮 K3 / K6 / K10 (app 02.00.01)
+  /** K3 the line under the score: {kind: "to" | "tie" | "beat", n}, or null without a record yet. Pure. */
+  P.recordLine = function (score, best) {
+    if (!(best > 0)) return null;
+    if (score > best) return { kind: "beat", n: score - best };
+    if (score === best) return { kind: "tie", n: 0 };
+    return { kind: "to", n: best - score };
+  };
+  /** K6 the days a game was played (the last 14), for the dots of the week. */
+  P.playDays = function () { return strList(get("days", [])).filter(P.validDay); };
+  P.markPlayDay = function (iso) {
+    var d = P.playDays();
+    if (d.indexOf(iso) >= 0) return;
+    d.push(iso); d.sort();
+    set("days", d.slice(-14));
+  };
+  /** K6 Monday to Sunday of the week of [today]: true where a game was played. Pure. */
+  P.weekDots = function (days, today) {
+    var e = P.epochDay(today), mon = e - (((e + 3) % 7) + 7) % 7, on = {}, out = [];
+    (days || []).forEach(function (d) { on[P.epochDay(d)] = 1; });
+    for (var i = 0; i < 7; i++) out.push(!!on[mon + i] && mon + i <= e);
+    return out;
+  };
+  /** K10 «Sorprèn-me»: a random open game and, one time in three, a variant it has open (night or turbo). Pure. */
+  P.surprise = function (bests, rnd) {
+    var open = P.IDS.filter(function (g) { return P.unlocked(g, bests); });
+    var g = open[Math.min(open.length - 1, Math.floor(rnd() * open.length))];
+    var vs = ["NIT", "TURBO"].filter(function (v) { return P.variantUnlocked(v, g, bests); });
+    var v = vs.length && rnd() < 1 / 3 ? vs[Math.min(vs.length - 1, Math.floor(rnd() * vs.length))] : "NORMAL";
+    return { game: g, variant: v };
+  };
+
   /** Records a daily challenge game; true if it is today's best. */
   P.recordDaily = function (score, today) {
     score = P.cap("diari", score);
@@ -1178,6 +1211,7 @@
     if (!mode.weekly) { P.challenge.record(g, score, today); P.weekRank.record(g, score, today); }
     if (!mode.weekly && VSPG.together) VSPG.together.goal.record(g, score, today);   // 🤝 J7 the goal of the whole club
     P.recordToday(g, score, today);
+    P.markPlayDay(today);   // 🎮 K6 the dots of the week
     // 🎯 missions (not in the secret weekly challenge, as the app)
     var missions = mode.weekly ? [] : P.missionsAfter(g, score, mode.variant);
     var dailyBest = false;
