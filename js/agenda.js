@@ -477,6 +477,8 @@
       (VSP.sharePoster ? '<button class="btn ghost small" id="m-poster">' + esc(VSP.t("poster.btn")) + '</button><button class="btn ghost small" id="m-story">' + esc(VSP.t("poster.story")) + "</button>" : "") +
       "</div></section>" +
       '<section id="m-fitxa" class="fitxa" hidden></section>' +
+      // 🙋 vsp-v117 (app 02.00.02 L2) who keeps the score / films it (js/participa.js)
+      (!m.played && !m.tournament && VSP.volunteersBox ? '<section><h2>' + esc(VSP.t("vol.title")) + '</h2><div class="chips" id="m-vol"></div></section>' : "") +
       (conv ? '<section id="conv-sec"></section>' : "") +
       (carpool ? '<section id="cp-sec"><h2>' + esc(VSP.t("cp.title")) + '</h2><div id="cp"><div class="empty">' + esc(VSP.t("common.loading")) + "</div></div></section>" : "");
     // 📋 vsp-v105 the digital match sheet, if this match has one (js/actes.js)
@@ -485,6 +487,7 @@
       if (s && l.indexOf(String(m.id)) >= 0) s.outerHTML = '<a class="btn ghost small" href="#acta/' + esc(m.id) + '" data-href="#acta/' + esc(m.id) + '">📋 ' + esc(VSP.t("ac.title")) + "</a>";
     });
     if (VSP.actes) VSP.actes.match(m, $("m-fitxa"));   // 🔮 🏁 vsp-v107
+    if ($("m-vol")) VSP.volunteersBox(m, $("m-vol"));
     if ($("m-ics")) $("m-ics").onclick = function () {
       VSP.download("partit-" + m.date + ".ics", "text/calendar;charset=utf-8", VSP.ics(m));
     };

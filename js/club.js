@@ -342,11 +342,14 @@
         (photos.length > 1 ? '<button class="lb-prev" aria-label="' + esc(VSP.t("gal.prev")) + '">‹</button><button class="lb-next" aria-label="' + esc(VSP.t("gal.next")) + '">›</button>' : "") +
         '<div class="lb-img"><div class="empty" style="color:#fff">' + esc(VSP.t("common.loading")) + '</div></div><div class="lb-n">' + (i + 1) + " / " + photos.length + "</div>" +
         (captions[src] ? '<div class="lb-cap">' + esc(captions[src]) + "</div>" : "") +
-        '<div class="lb-act"><button type="button" class="lb-play" aria-label="' + esc(VSP.t("gal.slides")) + '">' + (timer ? "⏸" : "▶️") + '</button><button type="button" class="lb-save" aria-label="' + esc(VSP.t("gal.save")) + '">⬇️</button><button type="button" class="lb-share" aria-label="' + esc(VSP.t("gal.share")) + '">📤</button></div>';
+        '<div class="lb-act"><button type="button" class="lb-play" aria-label="' + esc(VSP.t("gal.slides")) + '">' + (timer ? "⏸" : "▶️") + '</button><button type="button" class="lb-save" aria-label="' + esc(VSP.t("gal.save")) + '">⬇️</button><button type="button" class="lb-share" aria-label="' + esc(VSP.t("gal.share")) + '">📤</button>' +
+        (VSP.askRemoval ? '<button type="button" class="lb-rm" aria-label="' + esc(VSP.t("rm.ask")) + '" title="' + esc(VSP.t("rm.ask")) + '">🙈</button>' : "") + '</div><div class="lb-rm-holder"></div>';
       box.querySelector(".lb-close").onclick = close;
       box.querySelector(".lb-save").onclick = save;
       box.querySelector(".lb-play").onclick = function () { play(!timer); };
       box.querySelector(".lb-share").onclick = share;
+      // 🙈 vsp-v117 (app 02.00.06 AN7) ask the editors to remove this photo (js/participa.js)
+      if (box.querySelector(".lb-rm")) box.querySelector(".lb-rm").onclick = function (ev) { ev.stopPropagation(); play(false); VSP.askRemoval(box.querySelector(".lb-rm-holder"), src, albumTitle); };
       if (photos.length > 1) {
         box.querySelector(".lb-prev").onclick = function () { i = (i + photos.length - 1) % photos.length; show(); };
         box.querySelector(".lb-next").onclick = function () { i = (i + 1) % photos.length; show(); };
@@ -876,6 +879,7 @@
       '<label class="check"><input type="checkbox" id="pp-ok"> ' + esc(VSP.t("pp.permission")) + "</label>" +
       '<p class="meta">' + esc(VSP.t("pp.only_yours")) + "</p>" +
       '<button class="btn primary" type="submit">' + esc(VSP.t("common.send")) + '</button><div class="err" id="pp-err" role="alert"></div><div class="ok" id="pp-ok-msg" role="status"></div></form></section>' +
+      '<div id="pp-answers"></div>' +   // 📷 vsp-v117 (app 02.00.03 F3/F4) what the club answered
       "<section><h2>" + esc(VSP.t("pp.mine")) + '</h2><div id="pp-mine"><div class="empty">' + esc(VSP.t("common.loading")) + "</div></div></section>";
     function showFiles() {
       if (!$("pp-list")) return;
@@ -889,6 +893,7 @@
       this.value = ""; showFiles();
     };
     function mine() {
+      if (VSP.photoAnswers) VSP.photoAnswers($("pp-answers"));
       VSP.token().then(function () {
         return VSP.fs.query({ from: [{ collectionId: "fotos_proposades" }], select: { fields: ["thumb", "text", "equip", "created", "owner"].map(function (f) { return { fieldPath: f }; }) },
           where: { fieldFilter: { field: { fieldPath: "owner" }, op: "EQUAL", value: { stringValue: VSP.uid() } } }, limit: 50 });

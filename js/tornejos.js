@@ -301,7 +301,7 @@
         '<div class="row">' + (maps ? '<a class="btn ghost small" href="' + esc(maps) + '" target="_blank" rel="noopener">' + esc(VSP.t("common.directions")) + "</a>" : "") +
         (/^https:\/\//.test(t.enllac || "") ? '<a class="btn ghost small" href="' + esc(t.enllac) + '" target="_blank" rel="noopener">' + esc(VSP.t("tor.link")) + "</a>" : "") +
         '<button class="btn ghost small" type="button" id="tor-share">' + esc(VSP.t("tor.share")) + "</button></div></section>" +
-        signupHtml() + liveHtml() + afterHtml() +
+        signupHtml() + liveHtml() + '<section id="tor-shifts" hidden></section>' + afterHtml() +
         ((t.grups || []).length ? "<section><h2>" + esc(VSP.t("tor.groups")) + "</h2>" + t.grups.map(function (g) {
           return '<button type="button" class="tgroup' + (only === g.id ? " on" : "") + '" data-g="' + esc(g.id) + '" aria-pressed="' + (only === g.id) + '">' +
             T.dot(g.color) + "<b>" + esc(g.nom) + '</b> <span class="meta">' + esc(VSP.teamName(Number(g.equip))) + "</span>" +
@@ -315,6 +315,7 @@
         (ms.length ? ms.map(function (m) { return matchRow(t, m); }).join("") : '<div class="empty">' + esc(VSP.t("tor.no_matches")) + "</div>") + "</section>" +
         standingsHtml();
       VSP.each("[data-g]", function (b) { b.onclick = function () { var g = b.getAttribute("data-g"); only = only === g ? null : g; draw(); }; }, el);
+      if (VSP.shiftsBox) VSP.shiftsBox(t, el.querySelector("#tor-shifts"));   // 🙋 vsp-v117 (app 02.00.06 AN5)
       if (el.querySelector("#tor-all")) el.querySelector("#tor-all").onclick = function () { only = null; draw(); };
       // 📷 its photo or poster (fotos/{id}, as the gallery), loaded once
       var ph = el.querySelector("#tor-photo");

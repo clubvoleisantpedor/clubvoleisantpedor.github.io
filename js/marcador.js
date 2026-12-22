@@ -653,6 +653,7 @@
       '<section><h2><span class="live-dot" aria-hidden="true"></span> ' + esc(T("idx.live_now")) + ' <button type="button" class="btn ghost small" id="sc-refresh" style="float:right">' + esc(T("common.update")) + "</button></h2>" +
       '<div id="sc-live">' + (VSP.liveHtml || '<div class="empty">' + esc(T(VSP.liveHtml === undefined ? "common.loading" : "home.no_live")) + "</div>") + "</div></section>" +
       '<section id="sc-today-sec"' + (ms.length ? "" : " hidden") + '><h2>' + esc(T("sc.today")) + '</h2><div id="sc-today"></div></section>' +
+      '<section id="sc-vol" hidden></section>' +   // 🙋 vsp-v117 (app 02.00.06 MA1) who keeps the score of the coming matches, ★ first
       '<section class="form"><h2>' + esc(T("sc.match")) + '</h2>' +
       // 🏐 vsp-v116 WM1 (app 02.00.04 MS1): our team and its rivals in one tap (★ first); the format by category
       '<p class="meta">' + esc(T("sc.pick_team")) + '</p><div class="chips" id="sc-teams"></div><div class="chips" id="sc-rivals" hidden></div>' +
@@ -713,6 +714,7 @@
     drawTeams();
     if ($("sc-by")) $("sc-by").onchange = function () { VSP.store("sc_by", this.checked ? "1" : "0"); };
     drawToday(); $("sc-refresh").onclick = refreshList;
+    if (VSP.volunteersList) VSP.volunteersList($("sc-vol"));   // 🙋 vsp-v117
     ["sc-h", "sc-a"].forEach(function (id) { $(id).oninput = function () { if (sel.isq != null) { sel = { isq: null, team: usTeam }; VSP.each("#sc-today .btn", function (b) { b.classList.remove("primary"); }); who(); } }; });
     if (chosen) pick(chosen); else who();
     $("sc-go").onclick = function () {

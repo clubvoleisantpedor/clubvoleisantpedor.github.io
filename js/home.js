@@ -309,6 +309,8 @@
         var l = VSP.lastOfTeam(VSP.matches, id, t);
         return '<div class="nextm"><span class="info">★ ' + esc(VSP.teamName(id)) + " · " + esc(VSP.t("home.g_no_next")) + "</span>" + lastChip(l) + trainChip(id) + "</div>";
       }).join("");
+    // 🙋 vsp-v117 (app 02.00.06 AN3) «No vindré» to the next training of my teams (js/participa.js)
+    if (VSP.absenceBlock) { $("next").insertAdjacentHTML("beforeend", '<div id="absences"></div>'); VSP.absenceBlock($("absences")); }
     // 📅 the whole season of each ★ team in the phone's calendar (files written by .github/workflows/calendaris.yml)
     var cal = favs.filter(function (id) { return VSP.calTeams.indexOf(id) >= 0; });
     if (cal.length) $("next").innerHTML += '<div class="calsub"><p class="muted">' + esc(VSP.t("cal.text")) + '</p><div class="row">' + cal.map(function (id) {
@@ -498,6 +500,19 @@
     loadLive();
     setInterval(function () { if (!document.hidden) loadLive(); }, 60000);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) loadLive(); });
+    // 📋 vsp-v117 (app 02.00.06 MA3) paste the code in one tap, and say at once whether it is good
+    if ($("code-paste")) {
+      if (!navigator.clipboard || !navigator.clipboard.readText) $("code-paste").hidden = true;
+      else $("code-paste").onclick = function () {
+        navigator.clipboard.readText().then(function (t) { var c = VSP.codeIn(t); $("code-in").value = c || String(t || "").trim().slice(0, 200); check(); }, function () {});
+      };
+    }
+    function check() {
+      var v = $("code-in").value.trim();
+      $("code-err").textContent = !v ? "" : VSP.codeIn(v) ? "✅ " + VSP.t("home.code_ok") : VSP.t("home.code_bad");
+      $("code-err").classList.toggle("good", !!VSP.codeIn(v));
+    }
+    $("code-in").addEventListener("input", check);
     $("code-f").onsubmit = function (ev) {
       ev.preventDefault();
       var m = /vsp-[a-z0-9]{6,32}/.exec(String($("code-in").value || "").toLowerCase());
