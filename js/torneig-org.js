@@ -449,6 +449,8 @@
         '<button class="btn ' + (t.publicat ? "ghost" : "primary") + '" id="cf-pub" type="button">' + (t.publicat ? "🔒 Torna'l a amagar" : "🌐 Publica'l") + "</button></div>");
       h.push('<div class="card form"><b>📄 Edició següent</b><p class="meta">Copia la configuració (informació, normativa, categories, tasques) a una edició nova, amagada i sense inscripcions.</p>' +
         '<label for="cf-ned">Any</label><input id="cf-ned" maxlength="4" value="' + (Number(D.ed) + 1) + '"><p><button class="btn ghost" id="cf-dup" type="button">Crea l\'edició</button></p></div>');
+      h.push('<div class="card form" style="border-color:#c62828"><b>🗑️ Esborra aquesta edició</b><p class="meta">Esborra el torneig ' + esc(D.ed) + ' sencer: inscripcions i contactes, calendari, resultats, anuncis, tasques, comptes i voluntaris. No es pot desfer.</p>' +
+        '<label for="cf-del">Escriu l\'any per confirmar-ho</label><input id="cf-del" maxlength="4" inputmode="numeric"><p><button class="btn ghost" id="cf-delgo" type="button">Esborra-ho tot</button></p><p id="cf-delmsg" class="meta"></p></div>');
     }
     box.innerHTML = h.join("");
     $("cf").addEventListener("submit", function (e) {
@@ -484,6 +486,12 @@
       if (!t.publicat && !armed) { armed = true; this.textContent = "Segur? Tothom el podrà veure. Toca un altre cop"; return; }
       saveT({ publicat: !t.publicat }).then(rerender, fail);
     });
+    // 🗑️ per fer proves: primer les subcol·leccions (Firestore no les esborra soles), després el document
+    on("cf-delgo", "click", function () {
+      if ($("cf-del").value.trim() !== String(D.ed)) { $("cf-delmsg").textContent = "Escriu " + D.ed + " per confirmar-ho."; return; }
+      var b = this; b.disabled = true; $("cf-delmsg").textContent = "Esborrant…";
+      O.deleteEdition(D.ed).then(function () { location.href = location.pathname; }, function (e) { b.disabled = false; $("cf-delmsg").textContent = VSP.errText(e); });
+    });
     on("cf-dup", "click", function () {
       var ed = $("cf-ned").value.trim(); if (!/^\d{4}$/.test(ed)) return;
       VSP.fs.get("torneig/" + ed).then(function (x) {
@@ -495,6 +503,14 @@
       }).catch(fail);
     });
   }
+  O.SUBS = ["inscripcions", "contactes", "dades", "anuncis", "privat", "taula", "voluntaris", "interessats"];
+  O.deleteEdition = function (ed) {
+    var base = "torneig/" + ed + "/";
+    return Promise.all(O.SUBS.map(function (c) {
+      return VSP.fs.list(base + c).catch(function () { return []; })
+        .then(function (l) { return Promise.all(l.map(function (d) { return VSP.fs.del(base + c + "/" + d.id); })); });
+    })).then(function () { return VSP.fs.del("torneig/" + ed); });
+  };
   // TW9 el cartell en una imatge (canvas)
   function poster() {
     var t = D.t, c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
