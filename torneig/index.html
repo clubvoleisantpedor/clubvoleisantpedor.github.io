@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<script src="../js/mudanca.js"></script>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Torneig · Club Vòlei Santpedor</title>
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0f5132">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="../css/torneig.css">
+<script src="../js/llengua.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/torneig.js"></script>
+<script src="../js/torneig-org.js"></script>
+</head>
+<body>
+<!-- 🏆 vsp-v119 torneig propi del club (js/torneig.js, js/torneig-org.js): amagat fins que un administrador el publiqui -->
+<main class="trn" id="trn">
+  <header class="trn-hero" id="trn-hero">
+    <a href="../" class="trn-logo"><img src="../live/logo.jpg" alt="Escut del Club Vòlei Santpedor"></a>
+    <div>
+      <span class="chip" id="trn-phase">…</span>
+      <h1 id="trn-name">Torneig</h1>
+      <p id="trn-when" class="trn-when"></p>
+      <p id="trn-count" class="trn-count" hidden></p>
+    </div>
+  </header>
+  <nav class="trn-tabs" id="trn-tabs" aria-label="Seccions del torneig" hidden></nav>
+  <div id="trn-banner"></div>
+  <section id="trn-body" aria-live="polite"><p class="meta">Carregant…</p></section>
+</main>
+<div id="trn-tv" class="trn-tv" hidden></div>
+<div id="trn-print" class="trn-print" hidden></div>
+</body>
+</html>

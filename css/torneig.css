@@ -1,0 +1,64 @@
+/* 🏆 vsp-v119 torneig propi del club (torneig/index.html) — sobre css/app.css */
+.trn { max-width:860px; }
+.trn-hero { display:flex; gap:14px; align-items:flex-start; background:linear-gradient(160deg,#0f5132,#1e8c34); color:#fff;
+  border-radius:0 0 20px 20px; padding:18px 16px 20px; margin:0 -16px; }
+.trn-hero h1 { margin:6px 0 2px; font-size:calc(26px * var(--fs)); line-height:1.1; }
+.trn-hero .chip { background:#b9f6c0; color:#1a1a1a; font-weight:600; }
+.trn-logo img { width:52px; height:52px; border-radius:50%; box-shadow:0 0 0 3px #b9f6c0; }
+.trn-when { margin:2px 0 0; color:#e3f3e8; }
+.trn-count { margin:6px 0 0; font-weight:600; color:#b9f6c0; }
+.trn-tabs { display:flex; gap:6px; overflow-x:auto; padding:10px 0; position:sticky; top:0; background:var(--bg); z-index:3; }
+.trn-tabs a { flex:none; text-decoration:none; color:var(--text); background:var(--chip); border-radius:999px; padding:8px 12px; min-height:40px;
+  display:inline-flex; align-items:center; font-size:calc(14px * var(--fs)); }
+.trn-tabs a[aria-current=page] { background:var(--chip-on); color:var(--chip-on-ink); }
+.trn-tabs a.org { border:1px dashed #b08900; }
+.trn h2 { font-size:calc(20px * var(--fs)); margin:18px 0 6px; }
+.trn h3 { font-size:calc(16px * var(--fs)); margin:14px 0 4px; }
+.trn-md p { margin:6px 0; } .trn-md ul { margin:6px 0; padding-left:20px; }
+.trn-stat { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+.trn-stat .card { margin:0; }
+.trn-stat b { display:block; font-size:calc(24px * var(--fs)); }
+.trn-bar { height:8px; border-radius:8px; background:var(--chip); overflow:hidden; margin-top:6px; }
+.trn-bar i { display:block; height:100%; background:#1e8c34; }
+.trn-bar.full i { background:#c62828; }
+.trn-m { display:grid; grid-template-columns:52px minmax(0,1fr) auto; gap:8px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
+.trn-m:first-child { border-top:0; }
+.trn-m .h { font-weight:700; } .trn-m .p { font-size:calc(12px * var(--fs)); color:var(--muted); }
+.trn-m .s { font-weight:700; white-space:nowrap; }
+.trn-m.mine { background:var(--soft); border-radius:8px; padding-inline:6px; }
+.trn-m .w { font-weight:700; }
+table.trn-tab { width:100%; border-collapse:collapse; font-size:calc(14px * var(--fs)); }
+.trn-tab th, .trn-tab td { padding:6px 4px; border-bottom:1px solid var(--line); text-align:center; }
+.trn-tab th:nth-child(2), .trn-tab td:nth-child(2) { text-align:left; }
+.trn-ann { border-left:4px solid #1e8c34; }
+.trn-ann.chg { border-left-color:#c62828; }
+.trn-ann.pin { background:var(--soft); }
+.trn-warn { background:var(--warn-bg, #fff4d6); color:var(--warn-ink, #5c4300); border-radius:12px; padding:10px 12px; margin-top:8px; }
+.trn-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px; }
+.trn-row .btn { padding:8px 12px; min-height:40px; }
+.trn-ins { display:grid; gap:4px; }
+.trn-ins .top { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.trn-st { border-radius:999px; padding:2px 10px; font-size:calc(12px * var(--fs)); font-weight:600; background:var(--chip); }
+.trn-st.acceptada { background:#b9f6c0; color:#1a1a1a; } .trn-st.espera { background:#ffe082; color:#1a1a1a; }
+.trn-st.rebutjada, .trn-st.baixa { background:#ffcdd2; color:#1a1a1a; }
+.trn textarea { min-height:90px; }
+.trn .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+.trn-hp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+.trn-sp { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.trn-sp img { max-height:40px; max-width:120px; }
+.trn-poster { max-width:100%; border-radius:12px; margin-top:8px; }
+/* 📺 TW8 pantalla del pavelló */
+.trn-tv { position:fixed; inset:0; background:#06281a; color:#fff; padding:3vh 4vw; overflow:hidden; font-size:2.2vh; z-index:20; }
+.trn-tv h1 { font-size:5vh; margin:0 0 1vh; } .trn-tv h2 { font-size:3.6vh; color:#b9f6c0; margin:2vh 0 1vh; }
+.trn-tv .tv-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(30vw,1fr)); gap:2vh 3vw; }
+.trn-tv .tv-m { display:flex; justify-content:space-between; gap:2vw; font-size:3vh; padding:1vh 0; border-bottom:1px solid #1e5a3c; }
+.trn-tv .tv-m b { color:#ffcc00; }
+.trn-tv table { width:100%; font-size:2.8vh; border-collapse:collapse; } .trn-tv td, .trn-tv th { padding:.6vh 1vw; text-align:left; }
+.trn-tv .tv-foot { position:absolute; bottom:2vh; left:4vw; right:4vw; display:flex; justify-content:space-between; color:#9fc9b1; }
+/* 🖨️ TO13 */
+.trn-print { padding:16px; color:#000; background:#fff; }
+.trn-print .sheet { page-break-after:always; }
+.trn-print table { width:100%; border-collapse:collapse; } .trn-print td, .trn-print th { border:1px solid #000; padding:6px; text-align:left; }
+@media print { body > main, .no-print { display:none !important; } .trn-print { display:block !important; } }
+@media (max-width:560px) { .trn .two { grid-template-columns:minmax(0,1fr); } .trn-m { grid-template-columns:44px minmax(0,1fr) auto; } }
+.trn a.chip { text-decoration:none; color:var(--text); padding:6px 12px; }
