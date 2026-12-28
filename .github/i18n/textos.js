@@ -941,6 +941,8 @@ export default {
   "idx.c_lost": ["🧦 Objectes perduts", "🧦 Objetos perdidos", "🧦 Lost & found"],
   "idx.c_lost_sub": ["Has perdut o trobat alguna cosa?", "¿Has perdido o encontrado algo?", "Lost or found something?"],
   "idx.c_try_sub": ["Entrenament de prova gratuït per a nous jugadors/es", "Entrenamiento de prueba gratuito para nuevos jugadores/as", "Free trial training for new players"],
+  "idx.c_serie": ["📺 T'agrada la sèrie? Prova el vòlei", "📺 ¿Te gusta la serie? Prueba el vóley", "📺 Like the series? Try volleyball"],
+  "idx.c_serie_sub": ["Les jugades de Haikyu!! explicades, on veure-la en català i el cartell", "Las jugadas de Haikyu!! explicadas, dónde verla y el cartel", "The Haikyu!! plays explained, where to watch it and the poster"],
   "idx.c_gallery": ["🖼️ Galeria de fotos", "🖼️ Galería de fotos", "🖼️ Photo gallery"],
   "idx.c_gallery_sub": ["Àlbums del club", "Álbumes del club", "The club’s albums"],
   "idx.c_propose_sub": ["Perquè surti a la galeria", "Para que salga en la galería", "For the gallery"],

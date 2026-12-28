@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<script src="../js/mudanca.js"></script>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>T'agrada la sèrie? Prova el vòlei · Club Vòlei Santpedor</title>
+<meta name="description" content="Has vist Haikyu!! al SX3? Al Club Vòlei Santpedor t'expliquem les jugades de veritat i pots venir a provar-ho gratis.">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0f5a22">
+<meta property="og:title" content="🏐 T'agrada la sèrie? Prova el vòlei · Club Vòlei Santpedor">
+<meta property="og:description" content="Les jugades de la sèrie explicades, on veure-la en català i un entrenament de prova gratuït.">
+<meta property="og:image" content="https://clubvoleisantpedor.github.io/live/logo.jpg">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="../css/serie.css">
+<script src="../js/llengua.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/serie-dades.js"></script>
+<script src="../js/vendor/qrcode.min.js"></script>
+<script src="../js/serie.js"></script>
+</head>
+<body>
+<!-- 📺 vsp-v120 la sèrie de vòlei com a porta d'entrada al club (HC1, HC2, HC5 i la Guia: HV1 HV3 HG1 HG3 HG4 HG6).
+     Cap imatge, personatge, música ni text de la sèrie: només el vòlei que s'hi veu, amb paraules i dibuixos nostres. -->
+<main class="ser">
+  <header class="ser-hero">
+    <div class="ser-hero-text">
+      <a href="../" class="ser-logo"><img src="../live/logo.jpg" alt="Escut del Club Vòlei Santpedor"></a>
+      <h1 id="s-h1">T'agrada la sèrie? Prova el vòlei</h1>
+      <p id="s-lead">Si has vist Haikyu!! al SX3, ja saps com enganxa el vòlei. Al club t'expliquem les jugades de veritat i pots venir a provar-ho, gratis.</p>
+      <p><a class="btn primary ser-cta" href="../provar/" id="s-cta">🏐 Vull provar el vòlei</a></p>
+    </div>
+    <svg class="ser-court" viewBox="0 0 520 300" role="img" aria-labelledby="s-court-t">
+      <title id="s-court-t">L'atac ràpid: la recepció va a la col·locadora, que la deixa curta; la central ja és a l'aire</title>
+      <rect x="10" y="20" width="500" height="260" rx="8" class="c-floor"/>
+      <line x1="260" y1="20" x2="260" y2="280" class="c-net"/>
+      <line x1="177" y1="20" x2="177" y2="280" class="c-line"/>
+      <line x1="343" y1="20" x2="343" y2="280" class="c-line"/>
+      <path id="s-path" d="M70 230 Q150 150 225 190 Q232 140 212 118 L330 210" class="c-path"/>
+      <circle cx="70" cy="230" r="15" class="c-p"/><text x="70" y="236" class="c-t">L</text>
+      <circle cx="225" cy="190" r="15" class="c-s"/><text x="225" y="196" class="c-t">C</text>
+      <circle cx="205" cy="118" r="15" class="c-p"/><text x="205" y="124" class="c-t">R</text>
+      <circle r="8" class="c-ball"><animateMotion dur="3.2s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.6;1" calcMode="linear"><mpath href="#s-path"/></animateMotion></circle>
+      <text x="300" y="240" class="c-lab" id="s-quick-lab">atac ràpid</text>
+    </svg>
+  </header>
+  <nav class="ser-nav" aria-label="Apartats">
+    <a href="#on" id="n-on">📺 On veure-la</a><a href="#jugades" id="n-j">⚡ Jugades</a><a href="#regles" id="n-r">📜 Regles</a>
+    <a href="#glossari" id="n-g">📖 Paraules</a><a href="#posicio" id="n-p">🧭 La teva posició</a><a href="#cartell" id="n-c">🖼️ Cartell</a>
+  </nav>
+  <section id="on" class="ser-sec"></section>
+  <section id="jugades" class="ser-sec"></section>
+  <section id="regles" class="ser-sec"></section>
+  <section id="glossari" class="ser-sec"></section>
+  <section id="posicio" class="ser-sec"></section>
+  <section id="cartell" class="ser-sec">
+    <h2 id="p-h">🖼️ Cartell per a escoles i biblioteca</h2>
+    <p id="p-intro" class="meta">Tria el cartell, descarrega'l i imprimeix-lo o comparteix-lo. Porta un codi QR a «Vull provar el vòlei».</p>
+    <div class="row ser-variants" id="p-variants"></div>
+    <canvas id="p-canvas" width="1080" height="1350" class="ser-poster" aria-label="Cartell"></canvas>
+    <p class="row"><a class="btn primary" id="p-dl" href="#" download="cartell-volei-santpedor.png">⬇️ Descarrega el cartell</a></p>
+    <div id="p-qr" hidden></div>
+  </section>
+  <section class="ser-sec ser-end">
+    <p><a class="btn primary ser-cta" href="../provar/" id="s-cta2">🏐 Vull provar el vòlei</a></p>
+    <p class="meta" id="s-rights">La sèrie Haikyu!! no és del club. En aquesta pàgina no hi ha imatges, música ni personatges de la sèrie: només el vòlei que s'hi veu, explicat per nosaltres.</p>
+    <p><a href="../">← Club Vòlei Santpedor</a></p>
+  </section>
+</main>
+</body>
+</html>
